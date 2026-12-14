@@ -1,0 +1,402 @@
+import React from 'react';
+import { ArrowLeft, CheckCircle2, Cpu, Flame, Gauge, Scale, TrendingDown } from 'lucide-react';
+import {
+  calculateVramBreakdown,
+  generateIsoFlopFrontier,
+  GPU_CLUSTERS,
+  MODEL_SPECS,
+  type QuantizationLevel,
+} from '@/engine/ai/vramScaling';
+import { getEffectiveCloudApiPrice, previewWeeklyEconomics } from '@/engine/game/economyEngine';
+import { useGameStore } from '@/store/gameStore';
+
+export const Lab3VramDeploy: React.FC = () => {
+  const state = useGameStore();
+  const { stack, applyLab3Result, setActiveView, enterScene } = state;
+  const preview = previewWeeklyEconomics(state);
+
+  const [modelId, setModelId] = React.useState(stack.activeModelSpecId || 'm-14b');
+  const [gpuId, setGpuId] = React.useState(stack.activeGpuId || GPU_CLUSTERS[0].id);
+  const [quant, setQuant] = React.useState<QuantizationLevel>(stack.quantization);
+  const [ctxLen, setCtxLen] = React.useState(stack.deployContextLength);
+  const [batchSize, setBatchSize] = React.useState(stack.deployBatchSize);
+  const [trafficMTok, setTrafficMTok] = React.useState(Math.max(40, Math.round(preview.totalMillionTokens || 80)));
+  const [computeExp, setComputeExp] = React.useState(21.8); // 10^21.8 FLOPs
+
+  const selectedModel = MODEL_SPECS.find((m) => m.id === modelId) ?? MODEL_SPECS[2];
+  const selectedGpu = GPU_CLUSTERS.find((g) => g.id === gpuId) ?? GPU_CLUSTERS[0];
+  const effectiveApiPrice = getEffectiveCloudApiPrice(stack);
+
+  const breakdown = React.useMemo(
+    () =>
+      calculateVramBreakdown({
+        model: selectedModel,
+        gpu: selectedGpu,
+        quantization: quant,
+        contextLength: ctxLen,
+        batchSize,
+        cloudApiPricePer1MTokensRmb: effectiveApiPrice,
+        weeklyMillionTokens: trafficMTok,
+      }),
+    [selectedModel, selectedGpu, quant, ctxLen, batchSize, effectiveApiPrice, trafficMTok]
+  );
+
+  const scalingPoints = React.useMemo(
+    () => generateIsoFlopFrontier(Math.pow(10, computeExp)),
+    [computeExp]
+  );
+  const optimalPoint = scalingPoints.find((p) => p.isChinchillaOptimal) ?? scalingPoints[0];
+
+  const passed = !breakdown.isOom && breakdown.estimatedTps >= 20;
+
+  const handleApply = (switchToLocal: boolean) => {
+    applyLab3Result({
+      activeModelSpecId: selectedModel.id,
+      activeGpuId: stack.ownedGpuIds.includes(selectedGpu.id) ? selectedGpu.id : stack.activeGpuId,
+      quantization: quant,
+      deployContextLength: ctxLen,
+      deployBatchSize: batchSize,
+      isOom: breakdown.isOom,
+      estimatedTps: breakdown.estimatedTps,
+      switchToLocal,
+    });
+    setActiveView('world');
+  };
+
+  // VRAM bar percentages capped gracefully for display
+  const denom = Math.max(breakdown.availableVramGB, breakdown.totalRequiredGB);
+  const wPct = (breakdown.weightsGB / denom) * 100;
+  const kvPct = (breakdown.kvCacheGB / denom) * 100;
+  const actPct = (breakdown.activationsGB / denom) * 100;
+  const capLinePct = (breakdown.availableVramGB / denom) * 100;
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-5">
+      {/* Header */}
+      <div className="pixel-panel flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveView('world')}
+            className="pixel-btn flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-slate-200 cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" /> 返回像素世界
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-pixel bg-amber-950 px-2 py-0.5 text-[10px] text-amber-300">
+                LAB 3 // CS336 A2 SYSTEMS + A3 SCALING
+              </span>
+              <h1 className="text-lg font-black text-white">显卡显存方块 (VRAM / INT4 量化) &amp; Chinchilla 算力律</h1>
+            </div>
+            <p className="text-xs text-slate-400">
+              亲手把大模型权重 + KV Cache 塞进显卡显存不爆格（OOM），通关直接拿走皮衣老黄全场显卡 85 折特权！
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => handleApply(stack.ownedGpuIds.length > 0)}
+            className={`flex items-center gap-1.5 px-4 py-2 text-xs font-black cursor-pointer ${
+              passed ? 'pixel-btn-emerald' : 'pixel-btn-amber'
+            }`}
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            <span>
+              {passed
+                ? '架构达标！保存并解锁老黄显卡 85 折 (+500⚡)'
+                : '当前仍 OOM，请用 INT4 量化或换大显存'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => enterScene('nvidia')}
+            className="pixel-btn-cyan px-3 py-2 text-xs font-bold cursor-pointer"
+          >
+            去绿厂找老黄买卡 →
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Left 7 Cols: VRAM Block Stacker & Cloud vs Self-Host Breakeven */}
+        <div className="pixel-panel space-y-4 p-4 lg:col-span-7">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-lime-400" />
+              <h2 className="text-sm font-black text-white">显存占用透视（权重 + KV Cache + 激活开销）</h2>
+            </div>
+            <span
+              className={`font-mono px-2 py-0.5 text-xs font-black ${
+                breakdown.isOom ? 'bg-rose-950 text-rose-300 animate-pulse' : 'bg-emerald-950 text-emerald-300'
+              }`}
+            >
+              {breakdown.isOom
+                ? `🔥 OOM 爆显存！(${breakdown.totalRequiredGB} / ${breakdown.availableVramGB} GB)`
+                : `✓ 安全运行 (${breakdown.totalRequiredGB} / ${breakdown.availableVramGB} GB)`}
+            </span>
+          </div>
+
+          {/* Visual Pixel VRAM Tank */}
+          <div className="pixel-panel-dark p-3">
+            <div className="relative h-12 w-full overflow-hidden border-2 border-slate-700 bg-[#080c18]">
+              <div className="flex h-full w-full">
+                <div
+                  style={{ width: `${wPct}%` }}
+                  className="flex items-center justify-center bg-cyan-500/85 font-mono text-[10px] font-black text-slate-950 transition-all"
+                  title={`模型权重: ${breakdown.weightsGB} GB`}
+                >
+                  {wPct > 12 ? `权重 ${breakdown.weightsGB}G` : ''}
+                </div>
+                <div
+                  style={{ width: `${kvPct}%` }}
+                  className="flex items-center justify-center bg-amber-400/90 font-mono text-[10px] font-black text-slate-950 transition-all"
+                  title={`KV Cache: ${breakdown.kvCacheGB} GB`}
+                >
+                  {kvPct > 12 ? `KV ${breakdown.kvCacheGB}G` : ''}
+                </div>
+                <div
+                  style={{ width: `${actPct}%` }}
+                  className="flex items-center justify-center bg-violet-400/90 font-mono text-[10px] font-black text-slate-950 transition-all"
+                  title={`激活开销: ${breakdown.activationsGB} GB`}
+                />
+              </div>
+              {/* GPU Hardware Ceiling Marker */}
+              <div
+                style={{ left: `${Math.min(99, capLinePct)}%` }}
+                className="absolute inset-y-0 w-1 bg-rose-500 shadow-[0_0_8px_#f43f5e]"
+                title={`显卡显存物理上限: ${breakdown.availableVramGB} GB`}
+              />
+            </div>
+
+            <div className="mt-2 flex flex-wrap justify-between gap-2 font-mono text-[11px] text-slate-300">
+              <span className="text-cyan-300">■ 模型权重: {breakdown.weightsGB} GB</span>
+              <span className="text-amber-300">■ KV Cache: {breakdown.kvCacheGB} GB</span>
+              <span className="text-violet-300">■ 激活/CUDA: {breakdown.activationsGB} GB</span>
+              <span className="text-rose-400">┃ 物理上限: {breakdown.availableVramGB} GB</span>
+            </div>
+          </div>
+
+          {/* Interactive Hardware / Model / Quant Controls */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="pixel-panel-dark p-3">
+              <label className="mb-1.5 block text-xs font-bold text-slate-200">选择测试模型尺寸</label>
+              <select
+                value={modelId}
+                onChange={(e) => setModelId(e.target.value)}
+                className="w-full border border-slate-600 bg-[#0b1020] p-2 text-xs text-white"
+              >
+                {MODEL_SPECS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.paramsB}B 参数 · 基准质分 {m.baseQuality})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="pixel-panel-dark p-3">
+              <label className="mb-1.5 block text-xs font-bold text-slate-200">选择模拟显卡节点</label>
+              <select
+                value={gpuId}
+                onChange={(e) => setGpuId(e.target.value)}
+                className="w-full border border-slate-600 bg-[#0b1020] p-2 text-xs text-white"
+              >
+                {GPU_CLUSTERS.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} · ¥{g.purchaseCostRmb.toLocaleString()}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Quantization Switcher */}
+          <div className="pixel-panel-dark p-3">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="font-bold text-slate-200">模型量化精度（压扁显存方块的魔法！）</span>
+              <span className="font-mono text-emerald-300">
+                有效质量分: {breakdown.effectiveQualityScore} · 吞吐: {breakdown.estimatedTps} tok/s
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(['FP16', 'INT8', 'INT4'] as QuantizationLevel[]).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setQuant(q)}
+                  className={`py-2 text-xs font-black cursor-pointer ${
+                    quant === q ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+                  }`}
+                >
+                  {q} {q === 'FP16' ? '(原版2B)' : q === 'INT8' ? '(省半1B)' : '(极省0.56B)'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Context & Concurrency Sliders */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="pixel-panel-dark p-3">
+              <div className="mb-1 flex justify-between text-xs">
+                <span className="text-slate-300">上下文长度 (Context)</span>
+                <span className="font-mono font-bold text-amber-300">{ctxLen} Tok</span>
+              </div>
+              <input
+                type="range"
+                min={2048}
+                max={32768}
+                step={2048}
+                value={ctxLen}
+                onChange={(e) => setCtxLen(Number(e.target.value))}
+                className="lab-slider w-full"
+              />
+            </div>
+            <div className="pixel-panel-dark p-3">
+              <div className="mb-1 flex justify-between text-xs">
+                <span className="text-slate-300">并发请求数 (Batch Size)</span>
+                <span className="font-mono font-bold text-cyan-300">{batchSize} 并发</span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={32}
+                step={1}
+                value={batchSize}
+                onChange={(e) => setBatchSize(Number(e.target.value))}
+                className="lab-slider w-full"
+              />
+            </div>
+          </div>
+
+          {/* Cloud API vs Self-Hosted Breakeven */}
+          <div className="pixel-panel-dark space-y-2 p-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-bold text-amber-300">
+                <Scale className="h-4 w-4" /> 商业算账：租云 API vs 找老黄买卡
+              </span>
+              <span className="font-mono text-cyan-300">模拟周流量: {trafficMTok}M Tokens</span>
+            </div>
+            <input
+              type="range"
+              min={10}
+              max={300}
+              step={10}
+              value={trafficMTok}
+              onChange={(e) => setTrafficMTok(Number(e.target.value))}
+              className="lab-slider w-full"
+            />
+            <div className="grid grid-cols-3 gap-2 pt-1 text-center font-mono">
+              <div className="bg-[#080c16] p-2">
+                <div className="text-[10px] text-slate-400">云端 API 周成本</div>
+                <div className="text-sm font-black text-sky-300">
+                  ¥{breakdown.cloudApiWeeklyCostRmb.toLocaleString()}
+                </div>
+              </div>
+              <div className="bg-[#080c16] p-2">
+                <div className="text-[10px] text-slate-400">买卡自托管周摊销</div>
+                <div className="text-sm font-black text-lime-300">
+                  ¥{breakdown.selfHostWeeklyCostRmb.toLocaleString()}
+                </div>
+              </div>
+              <div className="bg-[#080c16] p-2">
+                <div className="text-[10px] text-slate-400">买卡回本流量线</div>
+                <div className="text-sm font-black text-amber-300">
+                  ≥ {breakdown.breakEvenWeeklyMillionTokens}M Tok/周
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right 5 Cols: Chinchilla Scaling Law IsoFLOP Sandbox */}
+        <div className="pixel-panel space-y-4 p-4 lg:col-span-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <TrendingDown className="h-4 w-4 text-cyan-400" />
+              <h2 className="text-sm font-black text-white">Chinchilla 算力缩放律 (CS336 A3)</h2>
+            </div>
+            <span className="font-mono text-[10px] text-slate-400">C ≈ 6·N·D</span>
+          </div>
+
+          <p className="text-xs leading-relaxed text-slate-300">
+            假设你有固定一笔算力电费预算 <code>C</code>，是造一个“巨大但没读几本书的模型”，还是“大脑尺寸 N 与训练数据 D 均衡放大”？拖动算力预算观察最优 Loss 甜点！
+          </p>
+
+          <div className="pixel-panel-dark p-3">
+            <div className="mb-1 flex justify-between text-xs">
+              <span className="font-bold text-slate-200">固定总算力预算 (FLOPs)</span>
+              <span className="font-mono font-black text-amber-300">
+                10^{computeExp.toFixed(1)} FLOPs
+              </span>
+            </div>
+            <input
+              type="range"
+              min={20.5}
+              max={23.2}
+              step={0.1}
+              value={computeExp}
+              onChange={(e) => setComputeExp(Number(e.target.value))}
+              className="lab-slider w-full"
+            />
+          </div>
+
+          {/* IsoFLOP Bar/Dot Chart */}
+          <div className="pixel-panel-dark space-y-1.5 p-3">
+            <div className="mb-2 flex items-center justify-between text-[11px]">
+              <span className="font-bold text-cyan-300">同预算不同配比的预测 Loss（越低越聪明）</span>
+              <span className="font-mono text-emerald-300">
+                最优: {optimalPoint.paramsB}B · {optimalPoint.tokensPerParam} tok/param
+              </span>
+            </div>
+            {scalingPoints.map((pt) => {
+              const minL = Math.min(...scalingPoints.map((x) => x.predictedLoss));
+              const maxL = Math.max(...scalingPoints.map((x) => x.predictedLoss));
+              const span = Math.max(0.05, maxL - minL);
+              const barPct = 22 + ((pt.predictedLoss - minL) / span) * 75;
+              return (
+                <div key={pt.paramsB} className="flex items-center gap-2 font-mono text-[11px]">
+                  <span className="w-12 text-slate-300">{pt.paramsB}B</span>
+                  <div className="h-3.5 flex-1 bg-slate-900">
+                    <div
+                      className={`h-full ${
+                        pt.isChinchillaOptimal ? 'bg-emerald-400' : 'bg-cyan-700/80'
+                      }`}
+                      style={{ width: `${barPct}%` }}
+                    />
+                  </div>
+                  <span
+                    className={`w-28 text-right ${
+                      pt.isChinchillaOptimal ? 'font-black text-emerald-300' : 'text-slate-400'
+                    }`}
+                  >
+                    L={pt.predictedLoss.toFixed(3)} {pt.isChinchillaOptimal ? '★最优' : ''}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pixel-panel-dark flex items-start gap-2 p-3 text-xs text-slate-300">
+            <Gauge className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <span>
+              <strong className="text-white">核心规律：</strong>
+              无论算力预算放大多少倍，最优甜点都稳定落在约{' '}
+              <strong className="text-emerald-300">每 1 个参数配 20 个训练 Token</strong> 附近！盲目把参数拉到 60B 却只喂极少数据，Loss 反而会反弹恶化。
+            </span>
+          </div>
+
+          {breakdown.isOom && (
+            <div className="pixel-panel-crimson flex items-start gap-2 p-3 text-xs text-rose-200">
+              <Flame className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <span>
+                当前显存已溢出！试试把上方量化按钮切到 <strong>INT4</strong>，或者把模型换为 <strong>Biz-7B / Pro-14B</strong> 即可瞬间解除 OOM！
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

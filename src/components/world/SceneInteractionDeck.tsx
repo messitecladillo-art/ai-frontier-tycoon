@@ -1,0 +1,426 @@
+import React from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Cpu,
+  Gift,
+  Microscope,
+  Sparkles,
+  Zap,
+  AlertCircle,
+} from 'lucide-react';
+import { GPU_CLUSTERS } from '@/engine/ai/vramScaling';
+import {
+  calculateJensenGpuQuote,
+  COMPANY_SCENES,
+} from '@/engine/game/worldData';
+import type { CompanyId, GameState, LabId, WorldSceneId } from '@/engine/game/types';
+import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
+
+interface SceneInteractionDeckProps {
+  companyId: CompanyId;
+  gameState: GameState;
+  onCompleteAppTask: (companyId: CompanyId) => void;
+  onClaimPerk: (companyId: CompanyId) => void;
+  onBuyGpu: (gpuId: string, creditsToSpend: number) => void;
+  onEnterLab: (lab: LabId) => void;
+  onExitToStreet: (scene: WorldSceneId) => void;
+}
+
+export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
+  companyId,
+  gameState,
+  onCompleteAppTask,
+  onClaimPerk,
+  onBuyGpu,
+  onEnterLab,
+  onExitToStreet,
+}) => {
+  const company = COMPANY_SCENES[companyId];
+  const task = company.appTask;
+  const taskDone = gameState.completedAppTaskIds.includes(task.id);
+  const perkClaimed = company.perk ? gameState.claimedPerkIds.includes(company.perk.id) : true;
+  const labDone = gameState.completedLabs[company.linkedLabId];
+
+  const [selectedOptId, setSelectedOptId] = React.useState<string | null>(null);
+  const [wrongFeedback, setWrongFeedback] = React.useState<string | null>(null);
+  const [creditsSlider, setCreditsSlider] = React.useState<number>(
+    Math.min(gameState.computeCredits, 400)
+  );
+
+  // Reset local selection when switching company scenes
+  React.useEffect(() => {
+    setSelectedOptId(null);
+    setWrongFeedback(null);
+    setCreditsSlider(Math.min(gameState.computeCredits, 600));
+  }, [companyId, gameState.computeCredits]);
+
+  const handleAnswer = (optId: string) => {
+    if (taskDone) return;
+    setSelectedOptId(optId);
+    const opt = task.options.find((o) => o.id === optId);
+    if (!opt) return;
+    if (opt.isCorrect) {
+      setWrongFeedback(null);
+      onCompleteAppTask(companyId);
+    } else {
+      setWrongFeedback(opt.feedback);
+    }
+  };
+
+  const correctOption = task.options.find((o) => o.isCorrect);
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-12">
+      {/* ================= LEFT 7 COLS: APPLICATION LAYER (ZERO MATH, GENERAL PUBLIC) ================= */}
+      <div className="space-y-4 lg:col-span-7">
+        {/* NPC Header & Application Layer Dialogue */}
+        <div className="pixel-panel p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="font-pixel px-2 py-0.5 text-[10px] text-slate-950 font-bold"
+                style={{ backgroundColor: company.accentColor }}
+              >
+                应用层大厅 · APP LAYER
+              </span>
+              <span className="text-xs font-bold text-slate-400">{company.tributeLabel}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onExitToStreet(company.district === 'west' ? 'street_west' : 'street_east')
+              }
+              className="pixel-btn flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-slate-200 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              返回{company.district === 'west' ? '西区硅谷' : '东区国产'}大街
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="pixel-panel-dark flex h-20 w-20 shrink-0 items-center justify-center">
+              <PixelSpritePortrait character={company.npcSprite} size={72} animateWalk />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline gap-2">
+                <h2 className="text-lg font-black text-white">{company.npcName}</h2>
+                <span className="text-xs font-bold" style={{ color: company.accentColor }}>
+                  {company.npcRole}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-400">{company.positioning}</p>
+              <div className="pixel-panel-dark mt-2 border-l-2 p-2.5 text-xs leading-relaxed text-slate-100"
+                   style={{ borderLeftColor: company.accentColor }}>
+                「{company.npcGreeting}」
+              </div>
+            </div>
+          </div>
+
+          {/* Company Ecosystem Perk / Free Open Weight Claim */}
+          {company.perk && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-2 border-cyan-500/40 bg-cyan-950/25 p-3">
+              <div className="flex items-start gap-2.5">
+                <Gift className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" />
+                <div>
+                  <div className="text-xs font-black text-cyan-200">{company.perk.label}</div>
+                  <div className="mt-0.5 text-[11px] text-slate-300">
+                    {company.perk.description}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={perkClaimed}
+                onClick={() => onClaimPerk(companyId)}
+                className={`shrink-0 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                  perkClaimed ? 'pixel-btn opacity-60 text-emerald-300' : 'pixel-btn-cyan'
+                }`}
+              >
+                {perkClaimed ? '✓ 已领取入库' : '免费领取'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Special Section inside NVIDIA GreenCore Tower: Lao Huang's GPU Shop with Credits Offset! */}
+        {company.hasGpuShop && (
+          <div className="pixel-panel-emerald p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Cpu className="h-4 w-4 text-lime-400" />
+                <h3 className="text-sm font-black text-white">
+                  老黄显卡直营店（支持算力积分抵扣！）
+                </h3>
+              </div>
+              <span className="font-mono text-xs font-bold text-lime-300">
+                当前可用积分: {gameState.computeCredits}⚡ (1⚡ = ¥10，最高抵 50%)
+              </span>
+            </div>
+
+            {gameState.gpuDiscountUnlocked && (
+              <div className="mb-3 bg-emerald-950/70 px-3 py-1.5 text-xs font-bold text-emerald-300">
+                ★ 已触发 Lab 3 架构师特权：皮衣老黄给你全场显卡再打 85 折！
+              </div>
+            )}
+
+            {/* Credits Offset Slider */}
+            <div className="pixel-panel-dark mb-3 p-3">
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-200">
+                  本次购卡动用算力积分：
+                  <strong className="font-mono ml-1 text-amber-300">{creditsSlider} ⚡</strong>
+                  <span className="ml-2 text-emerald-400">
+                    (立减 ¥{(creditsSlider * 10).toLocaleString()})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCreditsSlider(gameState.computeCredits)}
+                  className="text-[11px] font-bold text-cyan-300 underline cursor-pointer"
+                >
+                  拉满可用积分
+                </button>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(100, gameState.computeCredits)}
+                step={10}
+                value={Math.min(creditsSlider, gameState.computeCredits)}
+                onChange={(e) => setCreditsSlider(Number(e.target.value))}
+                className="lab-slider w-full"
+              />
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {GPU_CLUSTERS.map((gpu) => {
+                const owned = gameState.stack.ownedGpuIds.includes(gpu.id);
+                const active =
+                  gameState.stack.deployMode === 'local_gpu' &&
+                  gameState.stack.activeGpuId === gpu.id;
+                const quote = calculateJensenGpuQuote(
+                  gpu.purchaseCostRmb,
+                  Math.min(creditsSlider, gameState.computeCredits),
+                  gameState.gpuDiscountUnlocked
+                );
+
+                return (
+                  <div
+                    key={gpu.id}
+                    className={`flex flex-col justify-between p-3 ${
+                      active ? 'border-2 border-lime-400 bg-[#142a18]' : 'pixel-panel-dark'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black text-white">{gpu.name}</span>
+                        <span className="font-mono text-[11px] font-bold text-lime-300">
+                          {gpu.vramGB}GB VRAM
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] text-slate-400">
+                        带宽 {gpu.memoryBandwidthGBs} GB/s · 周电费运维 ¥{gpu.weeklyPowerAndOpsRmb}
+                      </div>
+                      {!owned && (
+                        <div className="mt-2 font-mono text-xs">
+                          <span className="text-slate-500 line-through">
+                            ¥{gpu.purchaseCostRmb.toLocaleString()}
+                          </span>
+                          <span className="ml-2 font-black text-amber-400">
+                            实付 ¥{quote.finalCashRmb.toLocaleString()}
+                          </span>
+                          {quote.usableCredits > 0 && (
+                            <span className="ml-1 text-[10px] text-cyan-300">
+                              +{quote.usableCredits}⚡
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onBuyGpu(gpu.id, Math.min(creditsSlider, gameState.computeCredits))
+                      }
+                      className={`mt-2.5 w-full py-1.5 text-xs font-black cursor-pointer ${
+                        active
+                          ? 'pixel-btn text-lime-300'
+                          : owned
+                          ? 'pixel-btn-cyan'
+                          : 'pixel-btn-amber'
+                      }`}
+                    >
+                      {active
+                        ? '✓ 机房运行中'
+                        : owned
+                        ? '切换启用此显卡'
+                        : `找老黄提货 (¥${quote.finalCashRmb.toLocaleString()})`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Application-Layer Real-Life Scenario Task */}
+        <div className="pixel-panel p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-amber-400" />
+              <h3 className="text-sm font-black text-white">{task.title}</h3>
+            </div>
+            <div className="flex items-center gap-2 font-mono text-xs">
+              <span className="bg-amber-950/70 px-2 py-0.5 font-bold text-amber-300">
+                +¥{task.rewardCashRmb.toLocaleString()}
+              </span>
+              <span className="bg-cyan-950/70 px-2 py-0.5 font-bold text-cyan-300">
+                +{task.rewardCredits}⚡积分
+              </span>
+            </div>
+          </div>
+
+          <p className="pixel-panel-dark mb-3 p-3 text-xs leading-relaxed text-slate-200">
+            {task.scenario}
+          </p>
+
+          <div className="space-y-2">
+            {task.options.map((opt) => {
+              const isPicked = selectedOptId === opt.id;
+              const highlightSuccess = taskDone && opt.isCorrect;
+              const highlightWrong = !taskDone && isPicked && !opt.isCorrect;
+
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={taskDone}
+                  onClick={() => handleAnswer(opt.id)}
+                  className={`flex w-full items-start gap-2.5 p-3 text-left text-xs transition-all cursor-pointer ${
+                    highlightSuccess
+                      ? 'border-2 border-emerald-400 bg-emerald-950/50 text-emerald-100'
+                      : highlightWrong
+                      ? 'border-2 border-rose-500 bg-rose-950/40 text-rose-200'
+                      : 'pixel-panel-dark text-slate-200 hover:border-cyan-400'
+                  }`}
+                >
+                  <span className="font-pixel mt-0.5 uppercase text-cyan-400">{opt.id}.</span>
+                  <span className="leading-relaxed">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {wrongFeedback && (
+            <div className="mt-3 flex items-start gap-2 border-2 border-rose-500/60 bg-rose-950/40 p-2.5 text-xs text-rose-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <span>{wrongFeedback}（别慌，换个思路再选一次！）</span>
+            </div>
+          )}
+
+          {taskDone && correctOption && (
+            <div className="mt-3 space-y-1.5 border-2 border-emerald-500/60 bg-emerald-950/35 p-3 text-xs">
+              <div className="flex items-center gap-1.5 font-black text-emerald-300">
+                <CheckCircle2 className="h-4 w-4" />
+                <span>实战过关！已发放现金与算力积分</span>
+              </div>
+              <p className="text-slate-200">{correctOption.feedback}</p>
+              <p className="border-t border-emerald-800/70 pt-1.5 font-bold text-amber-200">
+                💡 大白话复盘：{task.takeaway}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ================= RIGHT 5 COLS: PRINCIPLE LAYER DEEP DIVE PORTAL (OPTIONAL CS336) ================= */}
+      <div className="space-y-4 lg:col-span-5">
+        <div
+          className={`p-5 ${
+            labDone ? 'pixel-panel-emerald' : 'border-2 border-violet-500/70 bg-[#17132c]'
+          }`}
+          style={{
+            boxShadow: 'inset 2px 2px 0 rgba(196,181,253,0.18), 0 4px 0 #080614',
+          }}
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <span className="font-pixel bg-violet-950 px-2 py-1 text-[10px] text-violet-300">
+              OPTIONAL // 原理层深潜传送门
+            </span>
+            <span
+              className={`px-2 py-0.5 text-[11px] font-bold ${
+                labDone ? 'bg-emerald-900 text-emerald-200' : 'bg-slate-800 text-slate-300'
+              }`}
+            >
+              {labDone ? '★ 已掌握底层原理' : '选修 · 好奇再进'}
+            </span>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-violet-400 bg-violet-950/80">
+              <Microscope className="h-6 w-6 text-violet-300" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-white">{company.deepDiveTitle}</h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
+                {company.deepDiveHook}
+              </p>
+            </div>
+          </div>
+
+          <div className="pixel-panel-dark mt-4 space-y-2 p-3 text-xs">
+            <div className="font-bold text-cyan-300">为什么值得深潜？（绝非枯燥说教）</div>
+            <ul className="space-y-1 text-slate-300">
+              <li>• 全部浏览器本地实时真算，亲手拖拽滑块立刻看透 AI 黑盒</li>
+              <li>• 不强迫通关：就算先跳过，光玩大世界应用层也能正常赚钱买卡</li>
+              <li className="font-bold text-amber-300">• 通关额外奖励：{company.deepDiveRewardLabel}</li>
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onEnterLab(company.linkedLabId)}
+            className="pixel-btn-cyan mt-4 flex w-full items-center justify-center gap-2 py-2.5 text-xs font-black cursor-pointer"
+          >
+            <Zap className="h-4 w-4" />
+            <span>
+              {labDone ? '重温原理实验台' : '揭开黑盒：进入真计算实验台'} (
+              {company.linkedLabId.toUpperCase()})
+            </span>
+          </button>
+        </div>
+
+        {/* Owned Open-Source Weights & Current Compute Summary */}
+        <div className="pixel-panel p-4">
+          <h4 className="mb-2 text-xs font-black text-slate-200">我的生态背包（随时跨厂联动）</h4>
+          <div className="space-y-2 text-xs">
+            <div className="pixel-panel-dark flex items-center justify-between p-2.5">
+              <span className="text-slate-400">已领取开源权重</span>
+              <span className="font-mono font-bold text-cyan-300">
+                {gameState.ownedOpenModels.length > 0
+                  ? gameState.ownedOpenModels.join(' · ')
+                  : '尚未领取（快去开源/深度求索/千问白嫖）'}
+              </span>
+            </div>
+            <div className="pixel-panel-dark flex items-center justify-between p-2.5">
+              <span className="text-slate-400">云端 API 累计折扣</span>
+              <span className="font-mono font-bold text-emerald-300">
+                -{gameState.stack.apiDiscountPct}%
+              </span>
+            </div>
+            <div className="pixel-panel-dark flex items-center justify-between p-2.5">
+              <span className="text-slate-400">自有显卡机柜</span>
+              <span className="font-mono font-bold text-amber-300">
+                {gameState.stack.ownedGpuIds.length > 0
+                  ? `${gameState.stack.ownedGpuIds.length} 套算力节点`
+                  : '暂无（去绿厂找老黄抵扣提货）'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

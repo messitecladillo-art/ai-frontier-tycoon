@@ -1,0 +1,605 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
+import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
+import { advanceWeekPure, createInitialGameState, getEffectiveCloudApiPrice } from '@/engine/game/economyEngine';
+import { CONTRACT_CATALOG, CRISIS_QUESTS } from '@/engine/game/scenarios';
+import { calculateJensenGpuQuote, COMPANY_SCENES } from '@/engine/game/worldData';
+import type { CareerRoute, CompanyId, GameState, LabId, ViewMode, WorldSceneId } from '@/engine/game/types';
+
+interface GameActions {
+  startRoute: (route: CareerRoute, customName?: string) => void;
+  resetGame: () => void;
+  setActiveView: (view: ViewMode) => void;
+  enterScene: (scene: WorldSceneId) => void;
+  dismissCrisisModal: () => void;
+  advanceWeek: () => void;
+
+  // Application-layer open-world actions (100% accessible to general public!)
+  completeAppTask: (companyId: CompanyId) => void;
+  claimCompanyPerk: (companyId: CompanyId) => void;
+  buyGpuAtJensenShop: (gpuId: string, creditsToSpend: number) => { ok: boolean; message: string };
+
+  toggleContract: (contractId: string) => void;
+  setDeployMode: (mode: 'cloud_api' | 'local_gpu') => void;
+  unlockCodex: (ids: string[]) => void;
+
+  // Principle-layer deep-dive CS336 Lab write-backs (optional power-ups!)
+  applyLab0Result: (params: {
+    temperature: number;
+    topP: number;
+    maxContextTokens: number;
+    protectSystemPrompt: boolean;
+    hallucinationRisk: number;
+  }) => void;
+
+  applyLab1Result: (params: {
+    bpeCharsPerToken: number;
+    bpeMergesDone: number;
+    miniModelLoss: number;
+    miniModelTrainedSteps: number;
+  }) => void;
+
+  applyLab2Result: (params: {
+    cleanlinessScore: number;
+    dedupScore: number;
+    poisonLeakCount: number;
+    predictedHallucinationRate: number;
+    retrainedLoss?: number;
+  }) => void;
+
+  applyLab3Result: (params: {
+    activeModelSpecId: string;
+    activeGpuId: string | null;
+    quantization: QuantizationLevel;
+    deployContextLength: number;
+    deployBatchSize: number;
+    isOom: boolean;
+    estimatedTps: number;
+    switchToLocal: boolean;
+  }) => void;
+
+  applyLab5Result: (params: {
+    agentConfig: AgentConfig;
+    passedCaseIds: string[];
+    useLiveApi: boolean;
+    liveApiCreds: LiveApiCredentials;
+  }) => void;
+}
+
+function mergeUnique<T>(existing: T[], incoming: T[]): T[] {
+  const set = new Set(existing);
+  incoming.forEach((item) => set.add(item));
+  return Array.from(set);
+}
+
+function resolveMilestone(
+  state: GameState,
+  questId: string,
+  extraLabDone?: LabId
+): Partial<GameState> {
+  const quest = CRISIS_QUESTS.find((q) => q.id === questId);
+  const already = state.resolvedQuestIds.includes(questId);
+  const patch: Partial<GameState> = {};
+
+  if (extraLabDone) {
+    patch.completedLabs = { ...state.completedLabs, [extraLabDone]: true };
+  }
+  if (quest && !already) {
+    patch.cashRmb = state.cashRmb + quest.bountyRmb;
+    patch.computeCredits = state.computeCredits + quest.creditsBonus;
+    patch.reputation = Math.min(100, state.reputation + quest.reputationBonus);
+    patch.resolvedQuestIds = [...state.resolvedQuestIds, questId];
+    if (state.activeCrisisModalId === questId) {
+      patch.activeCrisisModalId = null;
+    }
+  }
+  return patch;
+}
+
+export const useGameStore = create<GameState & GameActions>()(
+  persist(
+    (set, get) => ({
+      ...createInitialGameState('grad', false),
+
+      startRoute: (route, customName) => {
+        const next = createInitialGameState(route, true);
+        if (customName && customName.trim()) {
+          next.companyName = customName.trim();
+        }
+        next.activeCrisisModalId = 'quest-explore-first';
+        set(next);
+      },
+
+      resetGame: () => {
+        set(createInitialGameState('grad', false));
+      },
+
+      setActiveView: (view) => set({ activeView: view }),
+
+      enterScene: (scene) => {
+        const state = get();
+        set({
+          activeView: 'world',
+          currentScene: scene,
+          visitedSceneIds: mergeUnique(state.visitedSceneIds, [scene]),
+        });
+      },
+
+      dismissCrisisModal: () => set({ activeCrisisModalId: null }),
+
+      advanceWeek: () => {
+        const current = get();
+        const next = advanceWeekPure(current);
+        const lastReport = next.financialHistory[next.financialHistory.length - 1];
+        set({
+          ...next,
+          latestToast: lastReport
+            ? {
+                id: Date.now(),
+                text: `第 ${lastReport.week} 周结算：净利 ${lastReport.netProfitRmb >= 0 ? '+' : ''}¥${lastReport.netProfitRmb.toLocaleString()}${
+                  lastReport.creditsSavedRmb > 0 ? `（算力积分抵扣 ¥${lastReport.creditsSavedRmb}）` : ''
+                }`,
+                tone: lastReport.netProfitRmb >= 0 ? 'amber' : 'rose',
+              }
+            : null,
+        });
+      },
+
+      completeAppTask: (companyId) => {
+        const state = get();
+        const company = COMPANY_SCENES[companyId];
+        if (!company) return;
+        const task = company.appTask;
+        if (state.completedAppTaskIds.includes(task.id)) return;
+
+        const nextCompleted = [...state.completedAppTaskIds, task.id];
+        let milestonePatch: Partial<GameState> = {};
+
+        // Completing your first visit task at OpenAI / DeepSeek resolves Week 1 exploration milestone!
+        if (
+          (companyId === 'openai' || companyId === 'deepseek') &&
+          !state.resolvedQuestIds.includes('quest-explore-first')
+        ) {
+          milestonePatch = resolveMilestone(state, 'quest-explore-first');
+        }
+
+        // Application-layer completion also improves baseline stack quality naturally!
+        const nextStack = { ...state.stack };
+        if (companyId === 'openai' && nextStack.temperature > 0.7) {
+          nextStack.temperature = 0.65;
+          nextStack.protectSystemPrompt = true;
+        } else if (companyId === 'anthropic') {
+          nextStack.ragEnabled = true;
+          nextStack.dataHallucinationBase = Math.max(0.08, nextStack.dataHallucinationBase - 0.06);
+        } else if (companyId === 'kimi') {
+          nextStack.maxContextTokens = Math.max(nextStack.maxContextTokens, 200);
+          nextStack.protectSystemPrompt = true;
+        }
+
+        const baseCash = milestonePatch.cashRmb ?? state.cashRmb;
+        const baseCredits = milestonePatch.computeCredits ?? state.computeCredits;
+        const baseRep = milestonePatch.reputation ?? state.reputation;
+
+        set({
+          ...milestonePatch,
+          cashRmb: baseCash + task.rewardCashRmb,
+          computeCredits: baseCredits + task.rewardCredits,
+          reputation: Math.min(100, baseRep + task.rewardReputation),
+          completedAppTaskIds: nextCompleted,
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, task.unlockCodexIds),
+          stack: nextStack,
+          latestToast: {
+            id: Date.now(),
+            text: `完成「${company.shortName}」实战任务！现金 +¥${task.rewardCashRmb.toLocaleString()} · 算力积分 +${task.rewardCredits}⚡`,
+            tone: 'emerald',
+          },
+        });
+      },
+
+      claimCompanyPerk: (companyId) => {
+        const state = get();
+        const company = COMPANY_SCENES[companyId];
+        if (!company?.perk) return;
+        const perk = company.perk;
+        if (state.claimedPerkIds.includes(perk.id)) return;
+
+        const nextStack = { ...state.stack };
+        let nextCredits = state.computeCredits + (perk.creditsAmount ?? 0);
+        let nextOpenModels = [...state.ownedOpenModels];
+
+        if (perk.openWeightName) {
+          nextOpenModels = mergeUnique(nextOpenModels, [perk.openWeightName]);
+          if (perk.modelSpecId) {
+            nextStack.activeModelSpecId = perk.modelSpecId;
+          }
+        }
+        if (perk.apiDiscountPct) {
+          nextStack.apiDiscountPct = Math.min(55, nextStack.apiDiscountPct + perk.apiDiscountPct);
+        }
+        if (perk.kind === 'safety_shield') {
+          nextStack.dataHallucinationBase = Math.max(0.07, nextStack.dataHallucinationBase - 0.04);
+        }
+        if (perk.kind === 'agent_boost') {
+          nextStack.agentConfig = {
+            ...nextStack.agentConfig,
+            enabledTools: mergeUnique(nextStack.agentConfig.enabledTools, [
+              'search_kb',
+              'calc_quote',
+            ]),
+            maxSteps: Math.max(nextStack.agentConfig.maxSteps, 4),
+          };
+        }
+
+        set({
+          computeCredits: nextCredits,
+          ownedOpenModels: nextOpenModels,
+          claimedPerkIds: [...state.claimedPerkIds, perk.id],
+          stack: nextStack,
+          latestToast: {
+            id: Date.now(),
+            text: `已领取「${company.shortName}」专属生态福利：${perk.label}`,
+            tone: 'cyan',
+          },
+        });
+      },
+
+      buyGpuAtJensenShop: (gpuId, creditsToSpend) => {
+        const state = get();
+        const gpu = GPU_CLUSTERS.find((g) => g.id === gpuId);
+        if (!gpu) return { ok: false, message: '未找到该型号显卡' };
+
+        // Already owned: just activate & auto-configure smart INT4 so non-technical players don't instantly OOM!
+        if (state.stack.ownedGpuIds.includes(gpuId)) {
+          const model = MODEL_SPECS.find((m) => m.id === state.stack.activeModelSpecId) ?? MODEL_SPECS[1];
+          const check = calculateVramBreakdown({
+            model,
+            gpu,
+            quantization: state.stack.quantization,
+            contextLength: state.stack.deployContextLength,
+            batchSize: state.stack.deployBatchSize,
+            cloudApiPricePer1MTokensRmb: getEffectiveCloudApiPrice(state.stack),
+            weeklyMillionTokens: 40,
+          });
+          set({
+            stack: {
+              ...state.stack,
+              activeGpuId: gpuId,
+              deployMode: 'local_gpu',
+              isOom: check.isOom,
+              estimatedTps: check.estimatedTps,
+            },
+            latestToast: { id: Date.now(), text: `机柜已切换至 ${gpu.name}`, tone: 'cyan' },
+          });
+          return { ok: true, message: '已切换显卡' };
+        }
+
+        const safeCredits = Math.min(state.computeCredits, Math.max(0, creditsToSpend));
+        const quote = calculateJensenGpuQuote(
+          gpu.purchaseCostRmb,
+          safeCredits,
+          state.gpuDiscountUnlocked
+        );
+
+        if (state.cashRmb < quote.finalCashRmb) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: `现金还差 ¥${(quote.finalCashRmb - state.cashRmb).toLocaleString()}！去其他大厂做任务赚现金和算力积分吧！`,
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '现金不足' };
+        }
+
+        // Auto-apply INT4 quantization on fresh 24GB 4090 purchase for smooth App-layer playability
+        const nextQuant: QuantizationLevel =
+          gpu.vramGB <= 24 && state.stack.quantization === 'FP16' ? 'INT4' : state.stack.quantization;
+        const model = MODEL_SPECS.find((m) => m.id === state.stack.activeModelSpecId) ?? MODEL_SPECS[1];
+        const vramCheck = calculateVramBreakdown({
+          model,
+          gpu,
+          quantization: nextQuant,
+          contextLength: state.stack.deployContextLength,
+          batchSize: state.stack.deployBatchSize,
+          cloudApiPricePer1MTokensRmb: getEffectiveCloudApiPrice(state.stack),
+          weeklyMillionTokens: 50,
+        });
+
+        const milestonePatch = resolveMilestone(state, 'quest-buy-gpu');
+        const cashBase = milestonePatch.cashRmb ?? state.cashRmb;
+        const creditBase = milestonePatch.computeCredits ?? state.computeCredits;
+
+        set({
+          ...milestonePatch,
+          cashRmb: cashBase - quote.finalCashRmb,
+          computeCredits: creditBase - quote.usableCredits,
+          stack: {
+            ...state.stack,
+            ownedGpuIds: [...state.stack.ownedGpuIds, gpuId],
+            activeGpuId: gpuId,
+            deployMode: 'local_gpu',
+            quantization: nextQuant,
+            isOom: vramCheck.isOom,
+            estimatedTps: vramCheck.estimatedTps,
+          },
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ['vram_kvcache', 'quantization']),
+          latestToast: {
+            id: Date.now(),
+            text: `老黄发货啦！${gpu.name} 已装入基地机柜（消耗 ¥${quote.finalCashRmb.toLocaleString()} + ${quote.usableCredits}⚡积分）`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '采购成功' };
+      },
+
+      toggleContract: (contractId) => {
+        const state = get();
+        const contract = CONTRACT_CATALOG.find((c) => c.id === contractId);
+        if (!contract) return;
+
+        if (state.activeContractIds.includes(contractId)) {
+          set({
+            activeContractIds: state.activeContractIds.filter((id) => id !== contractId),
+            latestToast: { id: Date.now(), text: `已暂停合同：${contract.title}`, tone: 'cyan' },
+          });
+          return;
+        }
+
+        if (contract.requiresAppTaskId && !state.completedAppTaskIds.includes(contract.requiresAppTaskId)) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '签约受阻：请先去「月之暗面咖啡馆」完成长文档速读应用任务！',
+              tone: 'rose',
+            },
+          });
+          return;
+        }
+        if (contract.requiresCleanData && !state.completedLabs.lab2) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '签约受阻：客户要求先通过「宪章书房 · Lab 2 语料净化槽」验收！',
+              tone: 'rose',
+            },
+          });
+          return;
+        }
+        if (contract.requiresPrivateDeploy && (state.stack.deployMode !== 'local_gpu' || state.stack.isOom)) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '签约受阻：请先去「绿厂算力大厦」找皮衣老黄买卡并切换至无 OOM 本地部署！',
+              tone: 'rose',
+            },
+          });
+          return;
+        }
+        if (contract.requiresAgentPassed && !state.completedLabs.lab5) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '签约受阻：请先在基地或「智谱研究院」通关 Lab 5 Agent 实战沙盒！',
+              tone: 'rose',
+            },
+          });
+          return;
+        }
+
+        set({
+          activeContractIds: [...state.activeContractIds, contractId],
+          latestToast: {
+            id: Date.now(),
+            text: `签约成功：${contract.title}（+¥${contract.weeklyRevenueRmb.toLocaleString()}/周）`,
+            tone: 'emerald',
+          },
+        });
+      },
+
+      setDeployMode: (mode) => {
+        const state = get();
+        if (mode === 'local_gpu' && state.stack.ownedGpuIds.length === 0) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '基地还没有显卡！先去西区「绿厂算力大厦」找皮衣老黄用积分抵扣买一张 4090 吧！',
+              tone: 'rose',
+            },
+          });
+          return;
+        }
+        set({
+          stack: {
+            ...state.stack,
+            deployMode: mode,
+            activeGpuId: state.stack.activeGpuId ?? state.stack.ownedGpuIds[0] ?? null,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: mode === 'local_gpu' ? '已切换至本地显卡私有化推理！' : '已切换回云端 API 弹性计费模式',
+            tone: 'cyan',
+          },
+        });
+      },
+
+      unlockCodex: (ids) => {
+        const state = get();
+        set({ unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ids) });
+      },
+
+      // ======================== Principle Layer CS336 Lab Write-backs ========================
+      applyLab0Result: ({ temperature, topP, maxContextTokens, protectSystemPrompt, hallucinationRisk }) => {
+        const state = get();
+        const passed = hallucinationRisk <= 0.08 && protectSystemPrompt && maxContextTokens >= 150;
+        const firstPass = passed && !state.completedLabs.lab0;
+
+        set({
+          cashRmb: state.cashRmb + (firstPass ? 6000 : 0),
+          computeCredits: state.computeCredits + (firstPass ? 300 : 0),
+          completedLabs: passed ? { ...state.completedLabs, lab0: true } : state.completedLabs,
+          stack: {
+            ...state.stack,
+            temperature,
+            topP,
+            maxContextTokens,
+            protectSystemPrompt,
+          },
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, [
+            'temperature',
+            'top_p',
+            'context_window',
+          ]),
+          latestToast: {
+            id: Date.now(),
+            text: firstPass
+              ? '🔍 Lab 0 原理通关！采样与记忆参数已上线（奖励 +¥6,000 · +300⚡积分）'
+              : 'Lab 0 推理参数已同步至业务端',
+            tone: passed ? 'emerald' : 'amber',
+          },
+        });
+      },
+
+      applyLab1Result: ({ bpeCharsPerToken, bpeMergesDone, miniModelLoss, miniModelTrainedSteps }) => {
+        const state = get();
+        const passed = bpeMergesDone >= 12 && miniModelLoss < 1.8 && miniModelTrainedSteps >= 25;
+        const firstPass = passed && !state.completedLabs.lab1;
+
+        set({
+          cashRmb: state.cashRmb + (firstPass ? 12000 : 0),
+          computeCredits: state.computeCredits + (firstPass ? 450 : 0),
+          completedLabs: passed ? { ...state.completedLabs, lab1: true } : state.completedLabs,
+          stack: {
+            ...state.stack,
+            bpeCharsPerToken: Math.max(state.stack.bpeCharsPerToken, bpeCharsPerToken),
+            bpeMergesDone: Math.max(state.stack.bpeMergesDone, bpeMergesDone),
+            miniModelLoss: Math.min(state.stack.miniModelLoss, miniModelLoss),
+            miniModelTrainedSteps: state.stack.miniModelTrainedSteps + miniModelTrainedSteps,
+          },
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ['bpe', 'attention', 'rmsnorm_adamw']),
+          latestToast: {
+            id: Date.now(),
+            text: firstPass
+              ? `🔍 Lab 1 原理通关！词表 ${bpeCharsPerToken}字/Tok 永久省钱（奖励 +¥12,000 · +450⚡积分）`
+              : '微模型与 BPE 词表已更新（达成 ≥12步合并 & Loss<1.8 可领首通奖金）',
+            tone: passed ? 'emerald' : 'amber',
+          },
+        });
+      },
+
+      applyLab2Result: ({
+        cleanlinessScore,
+        dedupScore,
+        poisonLeakCount,
+        predictedHallucinationRate,
+        retrainedLoss,
+      }) => {
+        const state = get();
+        const passed = poisonLeakCount === 0 && cleanlinessScore >= 85;
+        const firstPass = passed && !state.completedLabs.lab2;
+
+        set({
+          cashRmb: state.cashRmb + (firstPass ? 16000 : 0),
+          computeCredits: state.computeCredits + (firstPass ? 450 : 0),
+          completedLabs: passed ? { ...state.completedLabs, lab2: true } : state.completedLabs,
+          stack: {
+            ...state.stack,
+            cleanlinessScore,
+            dedupScore,
+            poisonLeakCount,
+            dataHallucinationBase: predictedHallucinationRate,
+            ragEnabled: passed ? true : state.stack.ragEnabled,
+            miniModelLoss:
+              retrainedLoss !== undefined
+                ? Math.min(state.stack.miniModelLoss, retrainedLoss)
+                : state.stack.miniModelLoss,
+          },
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ['dedup', 'poisoning']),
+          latestToast: {
+            id: Date.now(),
+            text: firstPass
+              ? '🔍 Lab 2 原理通关！毒化清零 + RAG 激活（奖励 +¥16,000 · +450⚡积分）'
+              : '语料清洗配置已同步（毒化=0且干净度≥85可领首通奖金）',
+            tone: passed ? 'emerald' : 'amber',
+          },
+        });
+      },
+
+      applyLab3Result: ({
+        activeModelSpecId,
+        activeGpuId,
+        quantization,
+        deployContextLength,
+        deployBatchSize,
+        isOom,
+        estimatedTps,
+        switchToLocal,
+      }) => {
+        const state = get();
+        const passed = !isOom && estimatedTps >= 20;
+        const firstPass = passed && !state.completedLabs.lab3;
+        const hasOwnedGpu = state.stack.ownedGpuIds.length > 0;
+
+        set({
+          cashRmb: state.cashRmb + (firstPass ? 10000 : 0),
+          computeCredits: state.computeCredits + (firstPass ? 500 : 0),
+          gpuDiscountUnlocked: passed ? true : state.gpuDiscountUnlocked,
+          completedLabs: passed ? { ...state.completedLabs, lab3: true } : state.completedLabs,
+          stack: {
+            ...state.stack,
+            activeModelSpecId,
+            activeGpuId: activeGpuId ?? state.stack.activeGpuId,
+            quantization,
+            deployContextLength,
+            deployBatchSize,
+            isOom,
+            estimatedTps,
+            deployMode: switchToLocal && hasOwnedGpu ? 'local_gpu' : state.stack.deployMode,
+          },
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, [
+            'vram_kvcache',
+            'quantization',
+            'chinchilla',
+          ]),
+          latestToast: {
+            id: Date.now(),
+            text: firstPass
+              ? '🔍 Lab 3 原理通关！皮衣老黄给你永久开通全场显卡 85 折 + 500⚡积分！'
+              : passed
+              ? `显存部署架构已同步（${quantization} · ${estimatedTps} tok/s）`
+              : '当前配置仍会 OOM 爆显存，建议切到 INT4 量化！',
+            tone: passed ? 'emerald' : 'rose',
+          },
+        });
+      },
+
+      applyLab5Result: ({ agentConfig, passedCaseIds, useLiveApi, liveApiCreds }) => {
+        const state = get();
+        const passedAll = passedCaseIds.length >= 3;
+        const milestonePatch = passedAll ? resolveMilestone(state, 'quest-agent-empire', 'lab5') : {};
+
+        set({
+          ...milestonePatch,
+          stack: {
+            ...state.stack,
+            agentConfig,
+            passedAgentCases: passedCaseIds,
+            useLiveApi,
+            liveApiCreds,
+          },
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ['react_agent', 'prompt_injection']),
+          latestToast: {
+            id: Date.now(),
+            text: passedAll
+              ? '🎉 Lab 5 全考题通关！全业务自动化营收 +25% 永久激活（含丰厚奖金与积分）！'
+              : `Agent 配置已保存（当前通过 ${passedCaseIds.length}/3 项考题）`,
+            tone: passedAll ? 'emerald' : 'cyan',
+          },
+        });
+      },
+    }),
+    {
+      name: 'ai-frontier-tycoon-v3-save',
+    }
+  )
+);

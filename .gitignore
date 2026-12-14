@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+*.local
+.env
+.env.*
+
+pixel_chars/*/raw/
+pixel_chars/*/strips/

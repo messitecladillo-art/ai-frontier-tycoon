@@ -1,0 +1,232 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-pixel: 'Silkscreen', 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #0d1020;
+    background-image:
+      radial-gradient(circle at 15% 12%, rgba(34, 211, 238, 0.08), transparent 34%),
+      radial-gradient(circle at 86% 10%, rgba(251, 191, 36, 0.07), transparent 34%),
+      radial-gradient(circle at 50% 95%, rgba(167, 139, 250, 0.06), transparent 42%);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.font-pixel {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.03em;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Crisp 16/32-bit Indie Pixel RPG Panel with stepped bevels */
+.pixel-panel {
+  background-color: #161b30;
+  border: 2px solid #2e385c;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(148, 163, 184, 0.14),
+    inset -2px -2px 0 0 rgba(5, 8, 20, 0.72),
+    0 4px 0 0 #070a15;
+}
+
+.pixel-panel-dark {
+  background-color: #101426;
+  border: 2px solid #252e4d;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(5, 8, 20, 0.8),
+    inset -2px -2px 0 0 rgba(100, 116, 139, 0.12);
+}
+
+.pixel-panel-amber {
+  background-color: #1e1a28;
+  border: 2px solid #b45309;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(251, 191, 36, 0.2),
+    inset -2px -2px 0 0 rgba(12, 8, 20, 0.7),
+    0 4px 0 0 #090710;
+}
+
+.pixel-panel-crimson {
+  background-color: #241322;
+  border: 2px solid #be123c;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(251, 113, 133, 0.22),
+    inset -2px -2px 0 0 rgba(12, 6, 16, 0.7),
+    0 4px 0 0 #09050c;
+}
+
+.pixel-panel-cyan {
+  background-color: #122033;
+  border: 2px solid #0891b2;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(34, 211, 238, 0.22),
+    inset -2px -2px 0 0 rgba(6, 12, 24, 0.7),
+    0 4px 0 0 #060b14;
+}
+
+.pixel-panel-emerald {
+  background-color: #112424;
+  border: 2px solid #059669;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(52, 211, 153, 0.2),
+    inset -2px -2px 0 0 rgba(6, 14, 14, 0.7),
+    0 4px 0 0 #060c0c;
+}
+
+/* Tactile pressable Pixel RPG button */
+.pixel-btn {
+  border: 2px solid #3c4a75;
+  background-color: #212947;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 0 0 rgba(7, 10, 22, 0.65),
+    0 3px 0 0 #070a15;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  background-color: #2a345a;
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(7, 10, 22, 0.6),
+    0 1px 0 0 #070a15;
+}
+
+.pixel-btn-cyan {
+  border: 2px solid #22d3ee;
+  background-color: #0e7490;
+  color: #ecfeff;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(165, 243, 252, 0.35),
+    inset -2px -2px 0 0 rgba(8, 51, 68, 0.8),
+    0 3px 0 0 #051c24;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+}
+
+.pixel-btn-cyan:hover:not(:disabled) {
+  background-color: #0891b2;
+}
+
+.pixel-btn-cyan:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 2px 2px 0 0 rgba(8, 51, 68, 0.8), 0 1px 0 0 #051c24;
+}
+
+.pixel-btn-amber {
+  border: 2px solid #fbbf24;
+  background-color: #b45309;
+  color: #fffbeb;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(254, 243, 199, 0.35),
+    inset -2px -2px 0 0 rgba(69, 26, 3, 0.8),
+    0 3px 0 0 #261002;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+}
+
+.pixel-btn-amber:hover:not(:disabled) {
+  background-color: #d97706;
+}
+
+.pixel-btn-amber:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 2px 2px 0 0 rgba(69, 26, 3, 0.8), 0 1px 0 0 #261002;
+}
+
+.pixel-btn-emerald {
+  border: 2px solid #34d399;
+  background-color: #047857;
+  color: #ecfdf5;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(167, 243, 208, 0.35),
+    inset -2px -2px 0 0 rgba(6, 78, 59, 0.85),
+    0 3px 0 0 #03221a;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+}
+
+.pixel-btn-emerald:hover:not(:disabled) {
+  background-color: #059669;
+}
+
+.pixel-btn-emerald:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 2px 2px 0 0 rgba(6, 78, 59, 0.85), 0 1px 0 0 #03221a;
+}
+
+/* Pixel grid surface */
+.bg-pixel-grid {
+  background-image:
+    linear-gradient(to right, rgba(60, 74, 117, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(60, 74, 117, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0d1020;
+}
+::-webkit-scrollbar-thumb {
+  background: #334168;
+  border: 2px solid #0d1020;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #22d3ee;
+}
+
+/* Custom pixel-styled range slider */
+input[type="range"].lab-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  background: #0d1121;
+  border: 2px solid #334168;
+  outline: none;
+}
+
+input[type="range"].lab-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 20px;
+  background: #22d3ee;
+  border: 2px solid #080c14;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+}
+
+input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+  background: #67e8f9;
+}
+
+@keyframes float-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-pixel-bob {
+  animation: float-bob 1.4s steps(2, end) infinite;
+}
