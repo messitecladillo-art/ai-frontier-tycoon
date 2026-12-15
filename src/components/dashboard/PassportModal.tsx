@@ -6,6 +6,7 @@ import {
   buildJourneyPosterData,
   renderJourneyPosterToCanvas,
 } from '@/engine/game/journeyPoster';
+import { computePerfectionReport } from '@/engine/game/perfectionTracker';
 import {
   ALL_COMPANIES,
   EAST_COMPANIES,
@@ -33,6 +34,7 @@ export const PassportModal: React.FC<PassportModalProps> = ({
   const [showPoster, setShowPoster] = React.useState(false);
   const posterCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const posterData = React.useMemo(() => buildJourneyPosterData(gameState), [gameState]);
+  const perfection = React.useMemo(() => computePerfectionReport(gameState), [gameState]);
 
   React.useEffect(() => {
     if (!open || !showPoster || !posterCanvasRef.current) return;
@@ -136,6 +138,48 @@ export const PassportModal: React.FC<PassportModalProps> = ({
               />
             </div>
           )}
+          {/* Stardew-Style 100% Perfection Tracker */}
+          <div className="pixel-panel-dark space-y-2.5 border-amber-500/45 p-3.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="font-black text-amber-300">
+                  ⭐ 算力纪元 · 100% 完美度追踪器 (Perfection Tracker)
+                </span>
+                <div className="mt-0.5 text-[11px] font-bold" style={{ color: perfection.tierColor }}>
+                  {perfection.tierTitle}
+                </div>
+              </div>
+              <span className="font-mono text-lg font-black" style={{ color: perfection.tierColor }}>
+                {perfection.totalPct}%
+              </span>
+            </div>
+            <div className="h-2.5 w-full border border-slate-700 bg-slate-950">
+              <div
+                className="h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-400 transition-all"
+                style={{ width: `${perfection.totalPct}%` }}
+              />
+            </div>
+            <div className="grid gap-1.5 sm:grid-cols-2 md:grid-cols-4">
+              {perfection.rows.map((r) => (
+                <div
+                  key={r.id}
+                  className={`border px-2 py-1.5 text-[10px] ${
+                    r.pct >= 100
+                      ? 'border-emerald-500/60 bg-emerald-950/30 text-emerald-200'
+                      : 'border-slate-800 bg-[#080d1a] text-slate-300'
+                  }`}
+                >
+                  <div className="flex justify-between gap-1 font-bold">
+                    <span className="truncate">{r.label}</span>
+                    <span className="font-mono text-amber-300">
+                      {r.current}/{r.target}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* 14 Global & China AI Giants Stamp Grid */}
           {groups.map((grp) => (
             <div key={grp.title}>

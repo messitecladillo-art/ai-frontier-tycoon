@@ -1,8 +1,10 @@
-# 算力纪元：AI 全球智算漫游记 (v17.0 Stardew × To the Moon Complete Flagship)
+# 算力纪元：AI 全球智算漫游记 (v18.0 Stardew × To the Moon Complete Flagship)
 
 一款面向大众的 **《星露谷物语》×《去月球》级 2D 写实像素开放世界 RPG + 全真虚拟智算市场 + Stanford CS336 原理实验台 + AI 认知反诈普及平台** Web 游戏。严格区分 **应用层（零公式起步）**、**虚拟市场层（金融与算力博弈）** 与 **原理层（6 大浏览器真算实验台 + 30 秒大白话导读）**，按三阶段成长曲线渐进解锁。
 
-## v17.0 十七代全链路 AI 认知闭环旗舰亮点总览
+## v18.0 十八代星露谷完美度旗舰亮点总览
+- **⭐ 星露谷式「算力纪元 100% 完美度追踪器 (`Perfection Tracker`)」**：集成于护照总控台，实时汇聚 8 大核心维度（14 大厂实战委托 / 6 座 CS336 实验台 / 70♥ 掌门人满心羁绊 / 14 记忆信物 / 20 防坑反诈 / 6 盲测擂台 / 基地装潢与 LV.3 伴侣 / 20 项成就），解锁 5 档传奇头衔直冲 100% 完美造物主！
+- **🏗️ 核心架构三段式极致瘦身**：将三区快轨地图、CS336 实验台目录与电脑工作台全部抽离为独立懒加载组件，首屏主包压入 `< 288 kB`！
 - **🌌 交互式「Embedding 词向量语义空间实验室」**：打通现代 AI 8 大核心原理最后一环（Tokenizer → **Embedding 向量空间** → Self-Attention → Scaling/MoE/VRAM → RAG → RLHF/GRPO → ReAct/MCP Agent → DDPM Diffusion）！支持在 2D 语义星座图任点两词实时测高维余弦相似度 `cos(u, v)`，并实跑经典真向量加减法类比方程（`国王 - 男人 + 女人 ≈ 女王`、`NVIDIA - 显卡 + Transformer ≈ DeepSeek`）！
 - **🎨 纯浏览器 Canvas 真算「Diffusion 扩散去噪显微镜 (AI 画图/生视频底层原理)」**：打破“AI 画画=拼贴素材”误区！采用 DDPM 余弦调度实时演算从 Step 0 纯雪花高斯噪点到 Step 50 像素名画的逐帧反向显影，支持切换 4 张实景原画、随机 Seed 与调节 `CFG Scale (1~16)` 亲眼见证过饱和烧焦伪影！
 - **🏗️ 核心架构模块化瘦身**：将三区快轨与产业链星图抽离为独立懒加载组件 `FastTravelMapModal`，首屏主包进一步压低，零构建警告！
@@ -75,7 +77,7 @@
 ```bash
 npm install
 npm run dev       # 启动本地开发服务 (默认 http://localhost:5173)
-npm run test      # 运行 Vitest 全量自动化测试 (25 suites / 78 tests，含完整 12 周 E2E 战役压测)
+npm run test      # 运行 Vitest 全量自动化测试 (26 suites / 79 tests，含完整 12 周 E2E 战役压测)
 npm run typecheck # TypeScript 严格类型校验
 npm run build     # 生产级代码分割打包 (0 警告)
 ```
