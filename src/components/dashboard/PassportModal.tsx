@@ -1,7 +1,8 @@
 import React from 'react';
-import { Award, CheckCircle2, Download, MapPin, Newspaper, Sparkles, Trophy, X } from 'lucide-react';
+import { Award, CheckCircle2, Download, MapPin, Newspaper, Sparkles, Swords, Trophy, X } from 'lucide-react';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { ACHIEVEMENT_CATALOG } from '@/engine/game/achievements';
+import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
 import {
   buildJourneyPosterData,
   buildStandaloneHtmlChronicle,
@@ -23,6 +24,7 @@ interface PassportModalProps {
   onClose: () => void;
   onJumpScene: (scene: WorldSceneId) => void;
   onJumpLab: (lab: LabId) => void;
+  onOpenCompare?: () => void;
 }
 
 export const PassportModal: React.FC<PassportModalProps> = ({
@@ -31,6 +33,7 @@ export const PassportModal: React.FC<PassportModalProps> = ({
   onClose,
   onJumpScene,
   onJumpLab,
+  onOpenCompare,
 }) => {
   const [showPoster, setShowPoster] = React.useState(false);
   const posterCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -80,6 +83,9 @@ export const PassportModal: React.FC<PassportModalProps> = ({
   const doneAppCount = ALL_COMPANIES.filter((c) =>
     gameState.completedAppTaskIds.includes(c.appTask.id)
   ).length;
+  const doneExhibitsCount = ALL_COMPANIES.filter((c) =>
+    (gameState.inspectedExhibitIds ?? []).includes(HQ_EXHIBITS[c.id].id)
+  ).length;
   const doneLabsCount = Object.values(gameState.completedLabs).filter(Boolean).length;
 
   const groups = [
@@ -108,11 +114,21 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                 全球 AI 生态打卡护照 &amp; CS336 六维大师徽章墙
               </h2>
               <p className="text-xs text-slate-400">
-                已拜访 {visitedCount}/14 大厂商 · 完成应用实战 {doneAppCount}/14 · 深潜 CS336 实验台 {doneLabsCount}/6
+                已拜访 {visitedCount}/14 大厂商 · 应用实战 {doneAppCount}/14 · 总部展品 {doneExhibitsCount}/14 · CS336 实验台 {doneLabsCount}/6
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenCompare && (
+              <button
+                type="button"
+                onClick={onOpenCompare}
+                className="pixel-btn-cyan flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer"
+              >
+                <Swords className="h-3.5 w-3.5" />
+                <span>⚔️ 课堂 / 好友 PK</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowPoster((v) => !v)}
@@ -240,6 +256,7 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                 {grp.list.map((c) => {
                   const visited = gameState.visitedSceneIds.includes(c.id);
                   const appDone = gameState.completedAppTaskIds.includes(c.appTask.id);
+                  const exhibitDone = (gameState.inspectedExhibitIds ?? []).includes(HQ_EXHIBITS[c.id].id);
                   return (
                     <button
                       key={c.id}
@@ -259,7 +276,7 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                       <PixelSpritePortrait character={c.npcSprite} size={52} animateWalk={appDone} />
                       <div className="mt-1 text-xs font-black text-white">{c.shortName}</div>
                       <div className="text-[10px] text-slate-400">{c.npcName}</div>
-                      <div className="mt-1.5 flex items-center gap-1 text-[10px] font-bold">
+                      <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1 text-[10px] font-bold">
                         {appDone ? (
                           <span className="flex items-center gap-0.5 text-emerald-300">
                             <CheckCircle2 className="h-3 w-3" /> 已盖章
@@ -271,6 +288,15 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                         ) : (
                           <span className="text-slate-500">点击瞬移拜访</span>
                         )}
+                        <span
+                          className={`px-1 text-[9px] ${
+                            exhibitDone
+                              ? 'bg-emerald-950/70 text-emerald-300'
+                              : 'bg-amber-950/60 text-amber-300'
+                          }`}
+                        >
+                          {exhibitDone ? '🏛️展品✓' : '✨展品'}
+                        </span>
                       </div>
                     </button>
                   );

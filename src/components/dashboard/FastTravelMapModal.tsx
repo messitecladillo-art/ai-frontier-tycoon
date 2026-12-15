@@ -5,6 +5,7 @@ import {
   FRONTIER_COMPANIES,
   WEST_COMPANIES,
 } from '@/engine/game/worldData';
+import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
 import type { GameState, WorldSceneId } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
@@ -154,6 +155,9 @@ export const FastTravelMapModal: React.FC<FastTravelMapModalProps> = ({
                 {group.list.map((c) => {
                   const done = gameState.completedAppTaskIds.includes(c.appTask.id);
                   const hearts = gameState.friendship[c.id] ?? 0;
+                  const exhibitDone = (gameState.inspectedExhibitIds ?? []).includes(
+                    HQ_EXHIBITS[c.id].id
+                  );
                   return (
                     <button
                       key={c.id}
@@ -166,11 +170,14 @@ export const FastTravelMapModal: React.FC<FastTravelMapModalProps> = ({
                       <PixelSpritePortrait character={c.npcSprite} size={46} animateWalk />
                       <div className="mt-1 text-xs font-black text-white">{c.shortName}</div>
                       <div className="text-[10px] text-slate-400">{c.npcName}</div>
-                      <div className="mt-0.5 text-[10px]">
+                      <div className="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[10px]">
                         <span className={done ? 'text-emerald-300' : 'text-amber-300'}>
                           {done ? '✓ 已通关' : '! 待委托'}
                         </span>
-                        {hearts > 0 && <span className="ml-1 text-rose-400">{hearts}♥</span>}
+                        <span className={exhibitDone ? 'text-cyan-300' : 'text-amber-200/80'}>
+                          {exhibitDone ? '🏛️✓' : '✨展品'}
+                        </span>
+                        {hearts > 0 && <span className="text-rose-400">{hearts}♥</span>}
                       </div>
                     </button>
                   );

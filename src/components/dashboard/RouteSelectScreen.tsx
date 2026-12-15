@@ -2,6 +2,7 @@ import React from 'react';
 import { Building2, Cpu, GraduationCap, Play, Rocket, Save, Sparkles, Terminal, Upload } from 'lucide-react';
 import { ROUTE_PROFILES } from '@/engine/game/scenarios';
 import { withBase } from '@/engine/world/assetUrl';
+import { formatShortRmb, type PeerChallengeSnapshot } from '@/engine/game/snapshotShare';
 import {readGameRecord} from '@/engine/game/communicationStorage';
 import type { CareerRoute, CharacterSpriteId, GameState } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
@@ -9,6 +10,7 @@ import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 interface RouteSelectScreenProps {
   onStart: (route: CareerRoute, companyName: string, classroomSandbox?: boolean) => void;
   onImportSave?: (raw: Partial<GameState>) => { ok: boolean; message: string };
+  incomingChallenge?: PeerChallengeSnapshot | null;
 }
 
 const ALL_STAR_CAST: Array<{
@@ -68,6 +70,7 @@ function readLocalSlots(): SavedSlotSummary[] {
 export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
   onStart,
   onImportSave,
+  incomingChallenge,
 }) => {
   const [selectedRoute, setSelectedRoute] = React.useState<CareerRoute>('grad');
   const [customName, setCustomName] = React.useState('');
@@ -153,6 +156,23 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Incoming Peer / Classroom Challenge Banner (?challenge=...) */}
+        {incomingChallenge && (
+          <div className="pixel-panel-emerald mb-4 flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
+            <div>
+              <div className="font-black text-emerald-200">
+                ⚔️ 收到来自「{incomingChallenge.name}」的 AI 漫游战绩挑战单！（已自动载入你的 PK 榜）
+              </div>
+              <div className="mt-0.5 text-[11px] text-slate-200">
+                对方记录：第 {incomingChallenge.week} 周 · CS336 实验台 {incomingChallenge.labsDone}/6 · 总部展品 {incomingChallenge.exhibitsDone}/14 · 商业估值 {formatShortRmb(incomingChallenge.valuationRmb)} · 完美度 {incomingChallenge.perfectionPct}%
+              </div>
+            </div>
+            <span className="font-pixel bg-emerald-950/80 px-2.5 py-1 text-[10px] text-amber-300">
+              开启漫游后点顶部「PK」即可六维对比
+            </span>
+          </div>
+        )}
 
         {/* Route Choice Cards */}
         <div className="grid gap-4 md:grid-cols-2">

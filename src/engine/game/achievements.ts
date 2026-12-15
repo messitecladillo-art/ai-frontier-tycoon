@@ -1,4 +1,5 @@
 import type { GameState } from './types';
+import { hasUsedPeerChallenge } from './snapshotShare';
 
 export type AchievementCategory = '探索漫游' | '资本算力' | 'CS336 原理' | '小镇温情';
 
@@ -78,6 +79,15 @@ export const ACHIEVEMENT_CATALOG: AchievementDef[] = [
     description: '在星屿手机实战来电中，冷静识破 3 秒 AI 声音克隆诈骗！',
     rewardCredits: 120,
     check: (gs) => (gs.comms?.flags ?? []).includes('antiscam-win'),
+  },
+  {
+    id: 'ach-hq-curator',
+    title: 'AI 博物策展人',
+    emoji: '🏛️',
+    category: '探索漫游',
+    description: '探访并打卡至少 7 座不同全球 AI 巨头总部的专属馆藏展品。',
+    rewardCredits: 100,
+    check: (gs) => (gs.inspectedExhibitIds ?? []).length >= 7,
   },
   {
     id: 'ach-first-gpu',
@@ -273,6 +283,15 @@ export const ACHIEVEMENT_CATALOG: AchievementDef[] = [
     description: '响应星屿日历邀约，亲赴小镇街角与一位好友线下见面。',
     rewardCredits: 80,
     check: (gs) => (gs.comms?.appointments ?? []).some((a) => a.status === 'met'),
+  },
+  {
+    id: 'ach-peer-challenger',
+    title: '以赛促学共进者',
+    emoji: '⚔️',
+    category: '小镇温情',
+    description: '生成个人 PK 分享快照或导入同学/标杆成绩单，参与课堂六维交流对比！',
+    rewardCredits: 60,
+    check: () => hasUsedPeerChallenge(),
   },
 ];
 

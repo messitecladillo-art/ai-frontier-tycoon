@@ -11,6 +11,11 @@ import { getActiveTownFestival } from '@/engine/game/npcSchedule';
 import { isValidSceneId } from '@/engine/game/saveSanitizer';
 import type { ViewMode } from '@/engine/game/types';
 import { loadPlayerPrefs, subscribePlayerPrefs } from '@/engine/game/playerPrefs';
+import {
+  decodeChallengeSnapshot,
+  saveImportedPeerSnapshot,
+  type PeerChallengeSnapshot,
+} from '@/engine/game/snapshotShare';
 import { getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
 import { resumeSaving, saveWarning, watchSaveWarning } from '@/engine/game/communicationStorage';
@@ -27,6 +32,11 @@ const CodexDrawer = React.lazy(() =>
 );
 const PassportModal = React.lazy(() =>
   import('@/components/dashboard/PassportModal').then((m) => ({ default: m.PassportModal }))
+);
+const ClassroomCompareModal = React.lazy(() =>
+  import('@/components/dashboard/ClassroomCompareModal').then((m) => ({
+    default: m.ClassroomCompareModal,
+  }))
 );
 const Lab0Inference = React.lazy(() =>
   import('@/components/labs/Lab0Inference').then((m) => ({ default: m.Lab0Inference }))
@@ -156,6 +166,7 @@ const AchievementWatcher: React.FC = () => {
       teamCount: s.comms.team.length,
       deliveredProjects: s.comms.projects.filter((p) => p.status === 'delivered').length,
       flags: s.comms.flags.length,
+      exhibits: (s.inspectedExhibitIds ?? []).length,
     }))
   );
 
@@ -218,17 +229,34 @@ const PrefsSyncBridge: React.FC = () => {
 const ActiveOverlays: React.FC<{
   codexOpen: boolean;
   passportOpen: boolean;
+  compareOpen: boolean;
+  comparePeerId: string | null;
   onCloseCodex: () => void;
   onClosePassport: () => void;
-}> = ({ codexOpen, passportOpen, onCloseCodex, onClosePassport }) => {
+  onCloseCompare: () => void;
+  onOpenCompare: () => void;
+}> = ({
+  codexOpen,
+  passportOpen,
+  compareOpen,
+  comparePeerId,
+  onCloseCodex,
+  onClosePassport,
+  onCloseCompare,
+  onOpenCompare,
+}) => {
   const activeCutsceneId = useGameStore((s) => s.activeCutsceneId);
-  if (!activeCutsceneId && !codexOpen && !passportOpen) return null;
+  if (!activeCutsceneId && !codexOpen && !passportOpen && !compareOpen) return null;
   return (
     <ActiveOverlaysInner
       codexOpen={codexOpen}
       passportOpen={passportOpen}
+      compareOpen={compareOpen}
+      comparePeerId={comparePeerId}
       onCloseCodex={onCloseCodex}
       onClosePassport={onClosePassport}
+      onCloseCompare={onCloseCompare}
+      onOpenCompare={onOpenCompare}
     />
   );
 };
@@ -236,9 +264,22 @@ const ActiveOverlays: React.FC<{
 const ActiveOverlaysInner: React.FC<{
   codexOpen: boolean;
   passportOpen: boolean;
+  compareOpen: boolean;
+  comparePeerId: string | null;
   onCloseCodex: () => void;
   onClosePassport: () => void;
-}> = ({ codexOpen, passportOpen, onCloseCodex, onClosePassport }) => {
+  onCloseCompare: () => void;
+  onOpenCompare: () => void;
+}> = ({
+  codexOpen,
+  passportOpen,
+  compareOpen,
+  comparePeerId,
+  onCloseCodex,
+  onClosePassport,
+  onCloseCompare,
+  onOpenCompare,
+}) => {
   const state = useGameStore();
   return (
     <>
@@ -275,6 +316,23 @@ const ActiveOverlaysInner: React.FC<{
               onClose={onClosePassport}
               onJumpScene={state.enterScene}
               onJumpLab={state.setActiveView}
+              onOpenCompare={() => {
+                onClosePassport();
+                onOpenCompare();
+              }}
+            />
+          </ErrorBoundary>
+        )}
+        {compareOpen && (
+          <ErrorBoundary scope="panel" title="课堂 PK 对比面板异常保护" onRecover={onCloseCompare}>
+            <ClassroomCompareModal
+              open={compareOpen}
+              gameState={state}
+              initialSelectedPeerId={comparePeerId}
+              onClose={onCloseCompare}
+              onSyncAchievements={state.syncAchievements}
+              onJumpScene={state.enterScene}
+              onJumpView={state.setActiveView}
             />
           </ErrorBoundary>
         )}
@@ -354,15 +412,32 @@ const Game: React.FC = () => {
   );
   const [codexOpen, setCodexOpen] = React.useState(false);
   const [passportOpen, setPassportOpen] = React.useState(false);
+  const [compareOpen, setCompareOpen] = React.useState(false);
+  const [comparePeerId, setComparePeerId] = React.useState<string | null>(null);
+  const [incomingChallenge, setIncomingChallenge] = React.useState<PeerChallengeSnapshot | null>(null);
 
-  // URL Deep-Linking for Teachers & Classroom Demos (?mode=classroom&jump=lab3&scene=deepseek)
+  // URL Deep-Linking for Teachers, Classroom Demos & Peer PK Challenge Links (?mode=classroom&jump=lab3&scene=deepseek&challenge=AFT1_...)
   React.useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
       const mode = params.get('mode');
       const jump = params.get('jump');
       const scene = params.get('scene');
+      const challenge = params.get('challenge');
       const live = useGameStore.getState();
+
+      if (challenge) {
+        const decoded = decodeChallengeSnapshot(challenge);
+        if (decoded.ok) {
+          saveImportedPeerSnapshot(decoded.snapshot);
+          setComparePeerId(decoded.snapshot.id);
+          setIncomingChallenge(decoded.snapshot);
+          if (live.started) {
+            setCompareOpen(true);
+            live.syncAchievements();
+          }
+        }
+      }
 
       if (mode === 'classroom' && !live.started) {
         live.startRoute('grad', 'AI 科普课堂沙盒', true);
@@ -384,8 +459,10 @@ const Game: React.FC = () => {
 
   const openCodex = React.useCallback(() => setCodexOpen(true), []);
   const openPassport = React.useCallback(() => setPassportOpen(true), []);
+  const openCompare = React.useCallback(() => setCompareOpen(true), []);
   const closeCodex = React.useCallback(() => setCodexOpen(false), []);
   const closePassport = React.useCallback(() => setPassportOpen(false), []);
+  const closeCompare = React.useCallback(() => setCompareOpen(false), []);
   const returnToWorld = React.useCallback(() => setActiveView('world'), [setActiveView]);
 
   if (!started) {
@@ -393,7 +470,11 @@ const Game: React.FC = () => {
       <>
         <AudioDirector />
         <PrefsSyncBridge />
-        <RouteSelectScreen onStart={startRoute} onImportSave={importSaveState} />
+        <RouteSelectScreen
+          onStart={startRoute}
+          onImportSave={importSaveState}
+          incomingChallenge={incomingChallenge}
+        />
       </>
     );
   }
@@ -412,7 +493,8 @@ const Game: React.FC = () => {
         <MainConsole
           onOpenCodex={openCodex}
           onOpenPassport={openPassport}
-          externalOverlayOpen={codexOpen || passportOpen}
+          onOpenCompare={openCompare}
+          externalOverlayOpen={codexOpen || passportOpen || compareOpen}
         />
       )}
 
@@ -433,8 +515,12 @@ const Game: React.FC = () => {
       <ActiveOverlays
         codexOpen={codexOpen}
         passportOpen={passportOpen}
+        compareOpen={compareOpen}
+        comparePeerId={comparePeerId}
         onCloseCodex={closeCodex}
         onClosePassport={closePassport}
+        onCloseCompare={closeCompare}
+        onOpenCompare={openCompare}
       />
 
       <OnboardingTourOverlay

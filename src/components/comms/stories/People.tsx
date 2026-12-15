@@ -249,9 +249,11 @@ function LiveCall({ p, call }: { p: DeviceProps; call: Call }) {
   const exchange = start === undefined ? [] : thread.slice(start);
   const line = exchange.filter((m) => m.from === call.person).at(-1);
   const question = exchange.filter((m) => m.from === 'me').at(-1);
+  const lineId = line?.id;
+  const questionId = question?.id;
   useEffect(() => {
-    if (question) bottom.current?.scrollIntoView({ block: 'nearest' });
-  }, [question?.id, line?.id]);
+    if (questionId) bottom.current?.scrollIntoView({ block: 'nearest' });
+  }, [questionId, lineId]);
   useEffect(() => {
     if (incoming) return;
     const timer = window.setInterval(() => tick((t) => t + 1), 1000);

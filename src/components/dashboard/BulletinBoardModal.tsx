@@ -27,14 +27,19 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({
   onCompleteCommission,
   onClaimTermPuzzle,
 }) => {
-  const commissions = getWeeklyBulletinCommissions(gameState.week);
+  const commissions = React.useMemo(
+    () => getWeeklyBulletinCommissions(gameState.week),
+    [gameState.week]
+  );
   const termPuzzles = getWeeklyTermPuzzles(gameState.week);
   const [boardTab, setBoardTab] = React.useState<'prompt' | 'riddle'>('prompt');
   const [activeId, setActiveId] = React.useState<string>(commissions[0]?.id ?? '');
   const [cluesByPuzzle, setCluesByPuzzle] = React.useState<Record<string, 1 | 2 | 3>>({});
   const [wrongGuessByPuzzle, setWrongGuessByPuzzle] = React.useState<Record<string, string[]>>({});
-  const active: BulletinCommission | undefined =
-    commissions.find((c) => c.id === activeId) ?? commissions[0];
+  const active: BulletinCommission | undefined = React.useMemo(
+    () => commissions.find((c) => c.id === activeId) ?? commissions[0],
+    [commissions, activeId]
+  );
 
   const [picks, setPicks] = React.useState<{
     role: string;
@@ -51,7 +56,7 @@ export const BulletinBoardModal: React.FC<BulletinBoardModalProps> = ({
       context: active.slots.context[active.slots.context.length - 1]?.id ?? '',
       format: active.slots.format[active.slots.format.length - 1]?.id ?? '',
     });
-  }, [active?.id, gameState.week]);
+  }, [active]);
 
   if (!open || !active) return null;
 

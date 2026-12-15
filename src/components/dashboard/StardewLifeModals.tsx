@@ -29,13 +29,16 @@ export const MailboxModal: React.FC<MailboxModalProps> = ({
   onClaimLetter,
   onReadLetter,
 }) => {
-  const letters = getUnlockedMailboxLetters(gameState);
+  const letters = React.useMemo(() => getUnlockedMailboxLetters(gameState), [gameState]);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const latestLettersRef = React.useRef({ letters, readLetters: gameState.comms.readLetters });
+  latestLettersRef.current = { letters, readLetters: gameState.comms.readLetters };
 
   React.useEffect(() => {
     if (!open) return;
-    const firstUnread = letters.find((m) => !gameState.comms.readLetters.includes(m.id));
-    setSelectedId(firstUnread?.id ?? letters[letters.length - 1]?.id ?? null);
+    const { letters: currLetters, readLetters } = latestLettersRef.current;
+    const firstUnread = currLetters.find((m) => !readLetters.includes(m.id));
+    setSelectedId(firstUnread?.id ?? currLetters[currLetters.length - 1]?.id ?? null);
   }, [open, letters.length]);
   React.useEffect(() => {
     if (open && selectedId && !gameState.comms.readLetters.includes(selectedId)) onReadLetter(selectedId);

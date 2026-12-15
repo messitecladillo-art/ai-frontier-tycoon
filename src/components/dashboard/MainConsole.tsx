@@ -30,6 +30,7 @@ import {
   Sunset,
   Swords,
   Trophy,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -125,6 +126,7 @@ const QaDebugConsole = React.lazy(() =>
 interface MainConsoleProps {
   onOpenCodex: () => void;
   onOpenPassport: () => void;
+  onOpenCompare?: () => void;
   externalOverlayOpen?: boolean;
 }
 
@@ -137,6 +139,7 @@ function isCompanyScene(scene: WorldSceneId): scene is CompanyId {
 export const MainConsole: React.FC<MainConsoleProps> = ({
   onOpenCodex,
   onOpenPassport,
+  onOpenCompare,
   externalOverlayOpen = false,
 }) => {
   const state = useGameStore();
@@ -305,7 +308,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
     setActiveCrossover(null);
     setFestivalModalOpen(false);
     setCafeShopOpen(false);
-    if (drawer === 'mission') setDrawer('none');
+    setDrawer((curr) => (curr === 'mission' ? 'none' : curr));
   }, [state.currentScene]);
 
   const sceneLabel = isCompanyScene(state.currentScene)
@@ -471,6 +474,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         onOpenBulletin={() => setBulletinOpen(true)}
         onOpenArenaBattle={() => setArenaOpen(true)}
         onInspectExhibit={(cid) => {
+          pixelSfx.coin();
           state.inspectHqExhibit(cid);
           setExhibitCompanyId(cid);
         }}
@@ -658,12 +662,24 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         <button
           type="button"
           onClick={onOpenPassport}
-          title="14 大厂打卡护照 & 20 项成就墙"
+          title="14 大厂打卡护照、馆藏展品 & 30 项成就墙"
           className="pixel-btn flex items-center gap-1 bg-[#0e1326]/90 px-2.5 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
         >
           <Award className="h-3.5 w-3.5 text-amber-400" />
           <span className="hidden sm:inline">护照/成就</span>
         </button>
+
+        {onOpenCompare && (
+          <button
+            type="button"
+            onClick={onOpenCompare}
+            title="课堂 & 好友六维成绩 PK 对比与分享链接"
+            className="pixel-btn flex items-center gap-1 bg-[#0e1326]/90 px-2 py-1.5 text-xs font-bold text-emerald-200 cursor-pointer"
+          >
+            <Users className="h-3.5 w-3.5 text-emerald-400" />
+            <span className="hidden lg:inline">PK</span>
+          </button>
+        )}
 
         <button
           type="button"

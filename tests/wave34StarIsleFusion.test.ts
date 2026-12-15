@@ -69,18 +69,19 @@ describe('Wave 34 (M2): Star Isle × Core Game Deep Fusion, Anti-Scam Call & LLM
     expect(trapPatch.comms?.flags).not.toContain('antiscam-win');
   });
 
-  it('maintains 28 symmetric achievements (4 categories x 7) and unlocks all 4 Star Isle trophies', () => {
-    expect(ACHIEVEMENT_CATALOG.length).toBe(28);
+  it('maintains 30 balanced achievements across all 4 categories and unlocks Star Isle & curator trophies', () => {
+    expect(ACHIEVEMENT_CATALOG.length).toBe(30);
     const counts = new Map<string, number>();
     for (const a of ACHIEVEMENT_CATALOG) {
       counts.set(a.category, (counts.get(a.category) ?? 0) + 1);
     }
     expect(counts.size).toBe(4);
     for (const c of counts.values()) {
-      expect(c).toBe(7);
+      expect(c).toBeGreaterThanOrEqual(7);
     }
 
     const gs = createInitialGameState('grad', true);
+    gs.inspectedExhibitIds = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7'];
     gs.comms.flags.push('antiscam-win');
     gs.comms.photos.push({
       id: 'pic-test',
@@ -102,6 +103,7 @@ describe('Wave 34 (M2): Star Isle × Core Game Deep Fusion, Anti-Scam Call & LLM
 
     const unlockedIds = findNewlyUnlockedAchievements(gs).map((a) => a.id);
     expect(unlockedIds).toContain('ach-phone-antiscam');
+    expect(unlockedIds).toContain('ach-hq-curator');
     expect(unlockedIds).toContain('ach-star-isle-photo');
     expect(unlockedIds).toContain('ach-star-isle-meet');
     expect(unlockedIds).toContain('ach-star-isle-team');

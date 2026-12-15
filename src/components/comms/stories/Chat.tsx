@@ -350,9 +350,10 @@ function ChatRoom({ p, id, group, back }: { p: DeviceProps; id: string; group?: 
   useEffect(() => {
     if (unread && !edit) send({ type: 'read', thread: id });
   }, [send, id, unread, edit]);
+  const lastMessageId = history.at(-1)?.id;
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
-  }, [history.at(-1)?.id, edit, compose]);
+  }, [lastMessageId, edit, compose]);
   const phone = (video: boolean) => {
     if (!c.activeCall) send({ type: 'call', person: id, video });
     open('calls', id);

@@ -48,7 +48,7 @@ describe('v20.0 Master Ecosystem Integrity Audit (All 8 AI Pillars, 14 Giants, A
     expect(AI_HISTORY_EXHIBITS.length).toBe(12);
     expect(AI_TERM_PUZZLES.length).toBe(12);
     expect(ARENA_BATTLE_CASES.length).toBe(8);
-    expect(ACHIEVEMENT_CATALOG.length).toBe(28);
+    expect(ACHIEVEMENT_CATALOG.length).toBe(30);
     expect(AI_SECTOR_ETFS.length).toBe(4);
 
     // Real compute sanity across Embedding, Diffusion, Local Ollama Hardware, and Perfection

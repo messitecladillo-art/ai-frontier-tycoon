@@ -54,13 +54,37 @@ test.describe('AI Frontier Tycoon — Real Browser E2E Verification', () => {
     if (process.env.CAPTURE_QA_DIR) {
       await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_hq_deepseek.png` });
     }
+    // Toggle night lighting inside DeepSeek HQ to verify per-HQ night focal illumination & ambient effects
     await page.keyboard.press('F9');
+    await page.getByRole('button', { name: /切换日\/夜/ }).click();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(500);
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_hq_night_deepseek.png` });
+    }
+    // Toggle back to daytime before Mistral
+    await page.keyboard.press('F9');
+    await page.getByRole('button', { name: /切换日\/夜/ }).click();
     await page.locator('[data-qa-teleport="mistral"]').click();
     await page.keyboard.press('F9');
     await page.waitForTimeout(700);
     if (process.env.CAPTURE_QA_DIR) {
       await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_hq_mistral.png` });
     }
+
+    // 3b. Open Classroom & Peer PK Comparison Modal, verify 6-axis radar + teacher generator
+    await page.getByRole('button', { name: /^PK$/ }).click();
+    const pkDialog = page.getByRole('dialog', { name: '课堂与好友实时成绩 PK 面板' });
+    await expect(pkDialog).toBeVisible({ timeout: 5000 });
+    await expect(pkDialog.getByRole('img', { name: '六维能力雷达对比图' })).toBeVisible();
+    await expect(pkDialog.getByText(/斯坦福 CS336 助教/).first()).toBeVisible();
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_classroom_pk.png` });
+    }
+    await pkDialog.getByRole('button', { name: /课堂直链/ }).click();
+    await expect(pkDialog.getByText(/教师 \/ 科普讲师一键课堂直链生成器/)).toBeVisible();
+    await pkDialog.getByRole('button', { name: '关闭 PK 面板' }).click();
+    await expect(pkDialog).toBeHidden();
 
     // 4. Trigger & defeat 3s AI Voice Cloning Anti-Scam Phone Call
     await page.keyboard.press('F9');
@@ -113,6 +137,28 @@ test.describe('AI Frontier Tycoon — Real Browser E2E Verification', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/?mode=classroom');
     await expect(page.locator('canvas[data-rpg-canvas="true"]')).toBeVisible({ timeout: 8000 });
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('auto-imports incoming ?challenge= peer snapshot URL on title screen with zero errors', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    // Generate a valid challenge snapshot URL via real runtime encoder
+    const { CURATED_BENCHMARK_RIVALS, encodeChallengeSnapshot } = await import(
+      '../src/engine/game/snapshotShare'
+    );
+    const token = encodeChallengeSnapshot({
+      ...CURATED_BENCHMARK_RIVALS[0],
+      name: '清华智算挑战赛冠军',
+    });
+
+    await page.goto(`/?challenge=${encodeURIComponent(token)}`);
+    await expect(page.getByText(/收到来自「清华智算挑战赛冠军」的 AI 漫游战绩挑战单/)).toBeVisible({
+      timeout: 6000,
+    });
     expect(pageErrors).toEqual([]);
   });
 });

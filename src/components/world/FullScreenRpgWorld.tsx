@@ -22,6 +22,8 @@ import {
 } from '@/engine/game/worldData';
 import type { CharacterSpriteId, CompanyId, GameState, LabId, WorldSceneId } from '@/engine/game/types';
 import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
+import { drawHqBespokeAtmosphere } from '@/engine/world/hqAtmosphereRenderer';
+import { loadPlayerPrefs, subscribePlayerPrefs } from '@/engine/game/playerPrefs';
 import {
   ALL_SCENE_ART_IDS,
   drawAmbientWorldParticles,
@@ -159,13 +161,20 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   const [fadeAlpha, setFadeAlpha] = React.useState(0);
   const [touchPadVisible, setTouchPadVisible] = React.useState(false);
   const outfitRef = React.useRef(getOutfitDef(getActiveOutfitId()));
+  const reducedMotionRef = React.useRef(loadPlayerPrefs().reducedMotion);
 
   React.useEffect(() => {
     const syncOutfit = () => {
       outfitRef.current = getOutfitDef(getActiveOutfitId());
     };
     window.addEventListener(WARDROBE_EVENT, syncOutfit);
-    return () => window.removeEventListener(WARDROBE_EVENT, syncOutfit);
+    const unsubPrefs = subscribePlayerPrefs((prefs) => {
+      reducedMotionRef.current = prefs.reducedMotion;
+    });
+    return () => {
+      window.removeEventListener(WARDROBE_EVENT, syncOutfit);
+      unsubPrefs();
+    };
   }, []);
 
   // Preload all 17 realistic character sprites + all 24 studio pixel scenes (WebP-first with PNG fallback!)
@@ -902,6 +911,17 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       // 1. Draw Studio Pixel-Art Background (per-company bespoke PNG/WebP when loaded, graceful fallback to studio hall)
       const artId = getSceneArtId(gs.currentScene, gs);
       drawStudioBackground(ctx, sceneArtRef.current, artId, a.camX, onStreet ? STREET_CAM_Y : 0);
+
+      // 1b. Bespoke Per-HQ Living Micro-Animations & Night Illumination (rendered behind actors & HUD tags)
+      if (isCompanyScene(gs.currentScene)) {
+        drawHqBespokeAtmosphere(
+          ctx,
+          gs.currentScene,
+          now,
+          gs.timeOfDayMinutes,
+          reducedMotionRef.current
+        );
+      }
 
       // 2. Scene-Specific Dynamic Props / Tickers / Trophy Shelf
       if (gs.currentScene === 'home') {
