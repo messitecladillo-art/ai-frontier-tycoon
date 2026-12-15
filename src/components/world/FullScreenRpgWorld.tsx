@@ -360,8 +360,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             ? [
                 {
                   id: 'cat_turing',
-                  x: 264,
-                  y: 282,
+                  x: 224,
+                  y: 296,
                   rx: 28,
                   ry: 24,
                   label: gs.pettedCatToday
@@ -372,8 +372,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
                     onPetCat();
                     actorsRef.current.floatingTags.push({
                       id: performance.now() + 17,
-                      x: 264,
-                      y: 256,
+                      x: 224,
+                      y: 270,
                       text: '🐱 ♥ 喵呜!',
                       color: '#fb923c',
                       bornAt: performance.now(),

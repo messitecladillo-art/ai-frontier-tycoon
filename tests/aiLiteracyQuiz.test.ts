@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { AI_LITERACY_QUIZ, computeAiLiteracyRank } from '@/engine/game/aiLiteracyQuiz';
+import {
+  GIANT_MODEL_PROFILES,
+  rankModelsForUseCase,
+  REAL_WORLD_USE_CASES,
+} from '@/engine/game/modelRadar';
+import { ALL_COMPANIES } from '@/engine/game/worldData';
 import { useGameStore } from '@/store/gameStore';
 
 describe('Phase C: Mass-Adoption AI Literacy Quiz & 5-Tier Rank Engine', () => {
@@ -50,5 +56,31 @@ describe('Phase C: Mass-Adoption AI Literacy Quiz & 5-Tier Rank Engine', () => {
     const maxRank = computeAiLiteracyRank(store.getState());
     expect(maxRank.level).toBe(5);
     expect(maxRank.score).toBe(100);
+  });
+
+  it('ranks all 14 real-world AI giants accurately across all 6 everyday use cases', () => {
+    expect(REAL_WORLD_USE_CASES.length).toBe(6);
+    for (const c of ALL_COMPANIES) {
+      expect(GIANT_MODEL_PROFILES[c.id]).toBeDefined();
+    }
+
+    // Open-weight private local deployment must elevate open-weight champions into top 3
+    const localTop = rankModelsForUseCase('private_local');
+    expect(localTop.length).toBe(14);
+    expect(localTop.slice(0, 3).every((r) => r.profile.openWeight)).toBe(true);
+
+    // Long docs must place DeepMind/Kimi near the very top
+    const longDocsTop3 = rankModelsForUseCase('long_docs')
+      .slice(0, 3)
+      .map((r) => r.companyId);
+    expect(longDocsTop3.some((id) => id === 'deepmind' || id === 'kimi')).toBe(true);
+
+    // Multimedia voice/video must place DeepMind/MiniMax/StepFun/OpenAI at top
+    const mediaTop3 = rankModelsForUseCase('multimedia_voice')
+      .slice(0, 3)
+      .map((r) => r.companyId);
+    expect(mediaTop3.some((id) => id === 'minimax' || id === 'deepmind' || id === 'stepfun')).toBe(
+      true
+    );
   });
 });

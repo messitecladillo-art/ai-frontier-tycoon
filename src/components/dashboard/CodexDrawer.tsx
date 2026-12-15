@@ -4,6 +4,7 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  Compass,
   Copy,
   Cpu,
   Download,
@@ -19,29 +20,39 @@ import {
   computeAiLiteracyRank,
   type QuizCategory,
 } from '@/engine/game/aiLiteracyQuiz';
+import {
+  rankModelsForUseCase,
+  REAL_WORLD_USE_CASES,
+  type RealWorldUseCaseId,
+} from '@/engine/game/modelRadar';
 import { CODEX_ENTRIES } from '@/engine/game/scenarios';
-import type { GameState } from '@/engine/game/types';
+import { COMPANY_SCENES } from '@/engine/game/worldData';
+import type { GameState, WorldSceneId } from '@/engine/game/types';
+import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
 interface CodexDrawerProps {
   open: boolean;
   unlockedIds: string[];
   gameState: GameState;
   onAnswerQuiz: (questionId: string, rewardCredits: number) => { firstTime: boolean };
+  onJumpScene?: (scene: WorldSceneId) => void;
   onClose: () => void;
 }
 
-type HubTab = 'codex' | 'quiz' | 'diploma';
+type HubTab = 'codex' | 'quiz' | 'selector' | 'diploma';
 
 export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   open,
   unlockedIds,
   gameState,
   onAnswerQuiz,
+  onJumpScene,
   onClose,
 }) => {
   const [hubTab, setHubTab] = React.useState<HubTab>('codex');
   const [filterTier, setFilterTier] = React.useState<'ALL' | '应用层必懂' | '原理层深潜'>('ALL');
   const [quizCat, setQuizCat] = React.useState<'ALL' | QuizCategory>('ALL');
+  const [useCaseId, setUseCaseId] = React.useState<RealWorldUseCaseId>('everyday_family');
   const [pickedByQ, setPickedByQ] = React.useState<Record<string, number>>({});
   const [copied, setCopied] = React.useState(false);
   const diplomaCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -265,7 +276,17 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
               }`}
             >
               <Brain className="h-3.5 w-3.5" />
-              <span>防坑闯关 ({answeredIds.length}/{AI_LITERACY_QUIZ.length} · 答题赚⚡)</span>
+              <span>防坑闯关 ({answeredIds.length}/{AI_LITERACY_QUIZ.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('selector')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'selector' ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>14 大模型现实选型</span>
             </button>
             <button
               type="button"
@@ -497,7 +518,120 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
           </>
         )}
 
-        {/* ================= TAB 3: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
+        {/* ================= TAB 3: 14-GIANT REAL-WORLD AI MODEL SELECTOR ================= */}
+        {hubTab === 'selector' && (() => {
+          const activeCase =
+            REAL_WORLD_USE_CASES.find((u) => u.id === useCaseId) ?? REAL_WORLD_USE_CASES[0];
+          const ranked = rankModelsForUseCase(useCaseId);
+          return (
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              <div className="pixel-panel-dark p-3 text-xs">
+                <div className="font-black text-cyan-300">
+                  现实生活到底该选哪家 AI？点选你的真实需求，立刻匹配 Top 推荐：
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {REAL_WORLD_USE_CASES.map((uc) => (
+                    <button
+                      key={uc.id}
+                      type="button"
+                      onClick={() => setUseCaseId(uc.id)}
+                      className={`px-2.5 py-1.5 text-[11px] font-bold cursor-pointer ${
+                        useCaseId === uc.id
+                          ? 'pixel-btn-amber'
+                          : 'pixel-btn text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      {uc.emoji} {uc.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-[11px] text-slate-300">
+                  当前匹配维度：{activeCase.desc}
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                {ranked.map((row, idx) => {
+                  const comp = COMPANY_SCENES[row.companyId];
+                  const isTop3 = idx < 3;
+                  return (
+                    <div
+                      key={row.companyId}
+                      className={`flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center ${
+                        isTop3 ? 'pixel-panel-emerald' : 'pixel-panel-dark'
+                      }`}
+                    >
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span
+                          className={`font-pixel flex h-7 w-7 items-center justify-center text-xs font-black ${
+                            idx === 0
+                              ? 'bg-amber-400 text-slate-950'
+                              : idx < 3
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'bg-slate-800 text-slate-300'
+                          }`}
+                        >
+                          #{idx + 1}
+                        </span>
+                        <PixelSpritePortrait character={comp.npcSprite} size={46} animateWalk={isTop3} />
+                      </div>
+
+                      <div className="min-w-0 flex-1 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-black text-white">{comp.shortName}</span>
+                            <span className="text-[10px] text-cyan-300">
+                              {row.profile.flagshipExample}
+                            </span>
+                            {row.profile.openWeight && (
+                              <span className="bg-emerald-950 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300">
+                                开源可自部署
+                              </span>
+                            )}
+                          </div>
+                          <span className="font-mono text-xs font-black text-amber-300">
+                            匹配度 {row.matchScore}%
+                          </span>
+                        </div>
+
+                        <p className="mt-1 text-[11px] text-slate-200">
+                          <strong className="text-emerald-300">最适合：</strong>
+                          {row.profile.bestForPlainCn}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          <strong className="text-amber-300">避坑提醒：</strong>
+                          {row.profile.watchOutPlainCn}
+                        </p>
+
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-300">
+                          <span>
+                            推理 {row.profile.scores.reasoning} · 长文 {row.profile.scores.longContext} · 代码{' '}
+                            {row.profile.scores.coding} · 多模态 {row.profile.scores.multimodal} · 性价比{' '}
+                            {row.profile.scores.valueForMoney}
+                          </span>
+                          {onJumpScene && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onJumpScene(row.companyId);
+                                onClose();
+                              }}
+                              className="pixel-btn-cyan px-2 py-0.5 text-[10px] font-black cursor-pointer"
+                            >
+                              去拜访 {comp.npcName} →
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ================= TAB 4: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
         {hubTab === 'diploma' && (
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             <div className="pixel-panel-dark p-3.5 text-xs">

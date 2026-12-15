@@ -285,14 +285,14 @@ export function drawHomeDynamicOverlays(
   if (decors.includes('fairy_vinyl_corner')) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 14; i++) {
-      const lx = 52 + i * 41;
-      const ly = 26 + Math.round(Math.sin(i * 0.9) * 5);
-      const glow = 0.45 + ((Math.sin(now / 380 + i * 1.4) + 1) / 2) * 0.55;
+    for (let i = 0; i < 12; i++) {
+      const lx = 58 + i * 48;
+      const ly = 36 + Math.round(Math.sin(i * 0.9) * 4);
+      const glow = 0.32 + ((Math.sin(now / 420 + i * 1.4) + 1) / 2) * 0.48;
       ctx.fillStyle = i % 2 === 0 ? `rgba(253, 224, 71, ${glow.toFixed(2)})` : `rgba(251, 146, 60, ${glow.toFixed(2)})`;
-      ctx.fillRect(lx, ly, 4, 4);
-      ctx.fillStyle = `rgba(254, 240, 138, ${(glow * 0.35).toFixed(2)})`;
-      ctx.fillRect(lx - 2, ly - 2, 8, 8);
+      ctx.fillRect(lx, ly, 2, 2);
+      ctx.fillStyle = `rgba(254, 240, 138, ${(glow * 0.28).toFixed(2)})`;
+      ctx.fillRect(lx - 2, ly - 2, 6, 6);
     }
     ctx.restore();
   }
@@ -315,9 +315,9 @@ export function drawHomeDynamicOverlays(
   }
 
   if (decors.includes('orange_cat_turing')) {
-    // Adorable breathing pixel orange tabby cat "图灵" curled on the home rug!
-    const cx = 264;
-    const cy = 282;
+    // Adorable breathing pixel orange tabby cat "图灵" curled on the cozy rug edge!
+    const cx = 224;
+    const cy = 296;
     const breathe = Math.floor(now / 650) % 2;
     // Soft shadow
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
