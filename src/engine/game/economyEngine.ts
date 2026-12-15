@@ -6,6 +6,7 @@ import type { AIStackState, CareerRoute, CompanyId, GameState, WeeklyFinancialRe
 import {
   computePlayerValuation,
   createInitialVirtualMarket,
+  evaluateOwnModelPerformance,
   getActiveApiProviderSpec,
   getActivePolicyShock,
   getEffectiveRegionPowerMultiplier,
@@ -217,7 +218,38 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
   let gpuLeaseIncomeRmb = 0;
   let regionalBonusRmb = 0;
   let financingCostRmb = 0;
+  let ownModelRevenueRmb = 0;
   const events: string[] = [];
+
+  // Late-game 15th AI Vendor public API revenue & serving cost
+  let ownModelServeCostRmb = 0;
+  if (state.market?.ownModel?.launched) {
+    const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
+    const ownPerf = evaluateOwnModelPerformance({
+      ownModel: state.market.ownModel,
+      market: state.market,
+      miniModelLoss: state.stack.miniModelLoss,
+      bpeCharsPerToken: state.stack.bpeCharsPerToken,
+      cleanlinessScore: state.stack.cleanlinessScore,
+      poisonLeakCount: state.stack.poisonLeakCount,
+      alignmentScore: state.stack.alignmentScore,
+      thinkingBudgetTokens: state.stack.thinkingBudgetTokens,
+      activeModelSpecId: state.stack.activeModelSpecId,
+      ownedGpuIds: state.stack.ownedGpuIds,
+      completedLabsCount,
+      ownedOpenModelsCount: state.ownedOpenModels.length,
+      reputation: state.reputation,
+      isOom: state.stack.isOom,
+    });
+    ownModelRevenueRmb = ownPerf.weeklyPublicRevenueRmb;
+    ownModelServeCostRmb = ownPerf.weeklyServeCostRmb;
+    revenueRmb += ownModelRevenueRmb;
+    if (ownModelRevenueRmb > 0) {
+      events.push(
+        `🏆 第 15 大厂商自研模型「${state.market.ownModel.modelName}」(Arena #${ownPerf.arenaRank} · Elo ${ownPerf.arenaElo}) 对外 API 创收 +¥${ownModelRevenueRmb.toLocaleString()}（份额 ${ownPerf.marketSharePct}%）`
+      );
+    }
+  }
 
   const activePolicy = state.market ? getActivePolicyShock(state.market) : null;
   const regionProfile = state.market
@@ -293,7 +325,8 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     });
     const powerMult = state.market ? getEffectiveRegionPowerMultiplier(state.market) : 1.0;
     const carbonTax = regionProfile.carbonTaxRmbPerGpu * Math.max(1, state.stack.ownedGpuIds.length);
-    apiOrComputeCostRmb = Math.round(vram.selfHostWeeklyCostRmb * powerMult) + carbonTax;
+    apiOrComputeCostRmb =
+      Math.round(vram.selfHostWeeklyCostRmb * powerMult) + carbonTax + ownModelServeCostRmb;
     if (vram.isOom) {
       oomPenaltyRmb = Math.round(revenueRmb * 0.42 + 2500);
       events.push(
@@ -355,6 +388,7 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     gpuLeaseIncomeRmb,
     regionalBonusRmb,
     financingCostRmb,
+    ownModelRevenueRmb,
     activeProviderName,
     netProfitRmb,
     cashAfterRmb: state.cashRmb + netProfitRmb,
@@ -430,6 +464,46 @@ export function advanceWeekPure(state: GameState): GameState {
       };
 
   const finalCash = nextCash + stepped.futuresSettlementCashRmb + stepped.shortMarginCallCashRmb;
+  let updatedMarket = stepped.nextMarket;
+
+  // Refresh live OwnModel Arena ranking & stats for next week
+  if (updatedMarket.ownModel) {
+    const perf = evaluateOwnModelPerformance({
+      ownModel: updatedMarket.ownModel,
+      market: updatedMarket,
+      miniModelLoss: state.stack.miniModelLoss,
+      bpeCharsPerToken: state.stack.bpeCharsPerToken,
+      cleanlinessScore: state.stack.cleanlinessScore,
+      poisonLeakCount: state.stack.poisonLeakCount,
+      alignmentScore: state.stack.alignmentScore,
+      thinkingBudgetTokens: state.stack.thinkingBudgetTokens,
+      activeModelSpecId: state.stack.activeModelSpecId,
+      ownedGpuIds: state.stack.ownedGpuIds,
+      completedLabsCount,
+      ownedOpenModelsCount: state.ownedOpenModels.length,
+      reputation: nextReputation,
+      isOom: state.stack.isOom,
+    });
+    updatedMarket = {
+      ...updatedMarket,
+      openSourceSharePct:
+        updatedMarket.ownModel.launched && updatedMarket.ownModel.strategy === 'open_weight'
+          ? Math.min(78, updatedMarket.openSourceSharePct + 1)
+          : updatedMarket.openSourceSharePct,
+      ownModel: {
+        ...updatedMarket.ownModel,
+        arenaElo: perf.arenaElo,
+        arenaRank: perf.arenaRank,
+        marketSharePct: perf.marketSharePct,
+        githubStars: perf.githubStars,
+        weeklyPublicTokensM: perf.weeklyPublicTokensM,
+        weeklyPublicRevenueRmb: perf.weeklyPublicRevenueRmb,
+        weeklyServeCostRmb: perf.weeklyServeCostRmb,
+        capacityOverloaded: perf.capacityOverloaded,
+      },
+    };
+  }
+
   const enrichedReport: WeeklyFinancialReport = {
     ...report,
     cashAfterRmb: finalCash,
@@ -442,7 +516,7 @@ export function advanceWeekPure(state: GameState): GameState {
     cashRmb: finalCash,
     computeCredits: nextCredits,
     reputation: nextReputation,
-    market: stepped.nextMarket,
+    market: updatedMarket,
     financialHistory: [...state.financialHistory, enrichedReport],
     activeCrisisModalId: gameOutcome === 'playing' && nextCrisis ? nextCrisis.id : null,
     gameOutcome,

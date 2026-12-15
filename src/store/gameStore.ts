@@ -15,13 +15,16 @@ import { calculateJensenGpuQuote, COMPANY_SCENES } from '@/engine/game/worldData
 import {
   computePlayerValuation,
   createInitialVirtualMarket,
+  evaluateOwnModelPerformance,
   FUNDING_ROUNDS,
+  getMidLateUnlockStatus,
   GPU_FUTURE_MARGIN_RATE,
   MARKET_TX_FEE_RATE,
   REGION_MIGRATION_FEE_RMB,
   REGIONAL_PROFILES,
   type ApiProviderId,
   type FundingRoundId,
+  type OwnModelStrategy,
   type RegionId,
 } from '@/engine/game/virtualMarket';
 import type { CareerRoute, CompanyId, GameState, LabId, ViewMode, WorldSceneId } from '@/engine/game/types';
@@ -58,6 +61,25 @@ interface GameActions {
   borrowGpuLoan: (amountRmb: number) => { ok: boolean; message: string };
   repayGpuLoan: (amountRmb: number) => { ok: boolean; message: string };
   migrateDatacenterRegion: (region: RegionId) => { ok: boolean; message: string };
+
+  // V7 Mid/Late-Game: 15th Global AI Vendor & Dynamic Negotiation Perks
+  launchOwnModel: (params: {
+    modelName: string;
+    strategy: OwnModelStrategy;
+    pricePer1MTokensRmb: number;
+  }) => { ok: boolean; message: string };
+  updateOwnModelConfig: (patch: {
+    modelName?: string;
+    strategy?: OwnModelStrategy;
+    pricePer1MTokensRmb?: number;
+  }) => void;
+  recordNegotiationOutcome: (params: {
+    target: 'vc_investor' | 'jensen_gpu';
+    scoreDelta: number;
+    vcDilutionDiscountPct: number;
+    jensenExtraDiscountPct: number;
+    summary: string;
+  }) => void;
 
   applyLab0Result: (params: {
     temperature: number;
@@ -361,11 +383,13 @@ export const useGameStore = create<GameState & GameActions>()(
         const safeCredits = Math.min(state.computeCredits, Math.max(0, creditsToSpend));
         const liveGpuMult =
           state.market?.gpuSpotMultiplier ?? (evt ? evt.gpuShopMultiplier : 1.0);
+        const negotiatedExtraPct = state.market?.negotiation?.jensenExtraDiscountPct ?? 0;
         const quote = calculateJensenGpuQuote(
           gpu.purchaseCostRmb,
           safeCredits,
           state.gpuDiscountUnlocked,
-          liveGpuMult
+          liveGpuMult,
+          negotiatedExtraPct
         );
 
         if (state.cashRmb < quote.finalCashRmb) {
@@ -945,9 +969,11 @@ export const useGameStore = create<GameState & GameActions>()(
           });
           return { ok: false, message: '未达到融资门槛' };
         }
+        const negotiatedDilutionCut = state.market.negotiation?.vcDilutionDiscountPct ?? 0;
+        const effectiveDilutionPct = Math.max(4, spec.dilutionPct - negotiatedDilutionCut);
         const nextEquity = Math.max(
           20,
-          Number(((state.market.capital.founderEquityPct * (100 - spec.dilutionPct)) / 100).toFixed(1))
+          Number(((state.market.capital.founderEquityPct * (100 - effectiveDilutionPct)) / 100).toFixed(1))
         );
         const repBonus = roundId === 'ipo' ? 15 : roundId === 'series_a' ? 10 : roundId === 'pre_a' ? 8 : 5;
         pixelSfx.levelUp();
@@ -963,10 +989,17 @@ export const useGameStore = create<GameState & GameActions>()(
               totalRaisedRmb: state.market.capital.totalRaisedRmb + spec.raiseCashRmb,
               ipoCompleted: state.market.capital.ipoCompleted || roundId === 'ipo',
             },
+            negotiation: {
+              ...state.market.negotiation,
+              vcDilutionDiscountPct: 0,
+              vcLeverageScore: 25,
+            },
           },
           latestToast: {
             id: Date.now(),
-            text: `🦄 恭喜完成「${spec.title}」！到账 +¥${spec.raiseCashRmb.toLocaleString()}（创始人持股 ${nextEquity}%）`,
+            text: `🦄 恭喜完成「${spec.title}」！到账 +¥${spec.raiseCashRmb.toLocaleString()}（实际稀释 ${effectiveDilutionPct}%${
+              negotiatedDilutionCut > 0 ? `，谈判省回 ${negotiatedDilutionCut}% 股权！` : ''
+            }，持股 ${nextEquity}%）`,
             tone: 'emerald',
           },
         });
@@ -1076,6 +1109,189 @@ export const useGameStore = create<GameState & GameActions>()(
           },
         });
         return { ok: true, message: '迁移成功' };
+      },
+
+      launchOwnModel: ({ modelName, strategy, pricePer1MTokensRmb }) => {
+        const state = get();
+        const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
+        const unlock = getMidLateUnlockStatus({
+          week: state.week,
+          ownedGpuIds: state.stack.ownedGpuIds,
+          isOom: state.stack.isOom,
+          completedTasksCount: state.completedAppTaskIds.length,
+          completedLabsCount,
+          completedRoundsCount: state.market.capital.completedRounds.length,
+          ownModelLaunched: state.market.ownModel.launched,
+        });
+        if (!unlock.ownModelUnlocked) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '尚未达到中后期发布门槛：需自有未OOM显卡 + ≥2原理实验台(或6大厂任务) + 第5周(或完成首轮融资)！',
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '尚未达到中后期门槛' };
+        }
+
+        const cleanName = modelName.trim() || 'Pixel-R1-Pro';
+        const clampedPrice = Number(Math.max(2, Math.min(35, pricePer1MTokensRmb)).toFixed(1));
+        const draftOwn = {
+          ...state.market.ownModel,
+          launched: true,
+          modelName: cleanName,
+          strategy,
+          pricePer1MTokensRmb: clampedPrice,
+          launchedWeek: state.week,
+        };
+        const perf = evaluateOwnModelPerformance({
+          ownModel: draftOwn,
+          market: state.market,
+          miniModelLoss: state.stack.miniModelLoss,
+          bpeCharsPerToken: state.stack.bpeCharsPerToken,
+          cleanlinessScore: state.stack.cleanlinessScore,
+          poisonLeakCount: state.stack.poisonLeakCount,
+          alignmentScore: state.stack.alignmentScore,
+          thinkingBudgetTokens: state.stack.thinkingBudgetTokens,
+          activeModelSpecId: state.stack.activeModelSpecId,
+          ownedGpuIds: state.stack.ownedGpuIds,
+          completedLabsCount,
+          ownedOpenModelsCount: state.ownedOpenModels.length,
+          reputation: Math.min(100, state.reputation + 10),
+          isOom: state.stack.isOom,
+        });
+
+        pixelSfx.levelUp();
+        set({
+          reputation: Math.min(100, state.reputation + 10),
+          market: {
+            ...state.market,
+            ownModel: {
+              ...draftOwn,
+              arenaElo: perf.arenaElo,
+              arenaRank: perf.arenaRank,
+              marketSharePct: perf.marketSharePct,
+              githubStars: perf.githubStars,
+              weeklyPublicTokensM: perf.weeklyPublicTokensM,
+              weeklyPublicRevenueRmb: perf.weeklyPublicRevenueRmb,
+              weeklyServeCostRmb: perf.weeklyServeCostRmb,
+              capacityOverloaded: perf.capacityOverloaded,
+            },
+            chronicle: [
+              {
+                week: state.week,
+                epochTitle: '第 15 大厂商入局',
+                headline: `🏆 震撼全球：「${state.companyName}」正式发布 ${cleanName}（${
+                  strategy === 'open_weight' ? '开源权重' : '闭源 API'
+                }），空降 Chatbot Arena #${perf.arenaRank}（Elo ${perf.arenaElo}）！`,
+                supplyChainTrace: `对外定价 ¥${clampedPrice}/1M → 抢占全球 ${perf.marketSharePct}% 份额 → 预计周 API 创收 ¥${perf.weeklyPublicRevenueRmb.toLocaleString()}`,
+                computeDeltaPct: 0,
+                tokenDeltaPct: 0,
+                topGainerTicker: 'YOU',
+                topGainerPct: 100,
+                topLoserTicker: 'OAI',
+                topLoserPct: -3,
+              },
+              ...state.market.chronicle,
+            ].slice(0, 14),
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `🏆 恭喜跻身全球第 15 家 AI 巨头！「${cleanName}」空降 Arena #${perf.arenaRank} (Elo ${perf.arenaElo})！`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '发布成功' };
+      },
+
+      updateOwnModelConfig: (patch) => {
+        const state = get();
+        const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
+        const nextOwn = {
+          ...state.market.ownModel,
+          modelName: patch.modelName !== undefined ? patch.modelName.trim() || state.market.ownModel.modelName : state.market.ownModel.modelName,
+          strategy: patch.strategy ?? state.market.ownModel.strategy,
+          pricePer1MTokensRmb:
+            patch.pricePer1MTokensRmb !== undefined
+              ? Number(Math.max(2, Math.min(35, patch.pricePer1MTokensRmb)).toFixed(1))
+              : state.market.ownModel.pricePer1MTokensRmb,
+        };
+        const perf = evaluateOwnModelPerformance({
+          ownModel: nextOwn,
+          market: state.market,
+          miniModelLoss: state.stack.miniModelLoss,
+          bpeCharsPerToken: state.stack.bpeCharsPerToken,
+          cleanlinessScore: state.stack.cleanlinessScore,
+          poisonLeakCount: state.stack.poisonLeakCount,
+          alignmentScore: state.stack.alignmentScore,
+          thinkingBudgetTokens: state.stack.thinkingBudgetTokens,
+          activeModelSpecId: state.stack.activeModelSpecId,
+          ownedGpuIds: state.stack.ownedGpuIds,
+          completedLabsCount,
+          ownedOpenModelsCount: state.ownedOpenModels.length,
+          reputation: state.reputation,
+          isOom: state.stack.isOom,
+        });
+        pixelSfx.door();
+        set({
+          market: {
+            ...state.market,
+            ownModel: {
+              ...nextOwn,
+              arenaElo: perf.arenaElo,
+              arenaRank: perf.arenaRank,
+              marketSharePct: perf.marketSharePct,
+              githubStars: perf.githubStars,
+              weeklyPublicTokensM: perf.weeklyPublicTokensM,
+              weeklyPublicRevenueRmb: perf.weeklyPublicRevenueRmb,
+              weeklyServeCostRmb: perf.weeklyServeCostRmb,
+              capacityOverloaded: perf.capacityOverloaded,
+            },
+          },
+        });
+      },
+
+      recordNegotiationOutcome: ({
+        target,
+        scoreDelta,
+        vcDilutionDiscountPct,
+        jensenExtraDiscountPct,
+        summary,
+      }) => {
+        const state = get();
+        const prev = state.market.negotiation;
+        if (target === 'vc_investor') {
+          const nextScore = Math.max(0, Math.min(100, prev.vcLeverageScore + scoreDelta));
+          const bestDiscount = Math.max(prev.vcDilutionDiscountPct, vcDilutionDiscountPct);
+          if (bestDiscount > prev.vcDilutionDiscountPct) pixelSfx.coin();
+          set({
+            market: {
+              ...state.market,
+              negotiation: {
+                ...prev,
+                vcLeverageScore: nextScore,
+                vcDilutionDiscountPct: bestDiscount,
+                lastSummary: summary,
+              },
+            },
+          });
+        } else {
+          const nextScore = Math.max(0, Math.min(100, prev.jensenLeverageScore + scoreDelta));
+          const bestExtra = Math.max(prev.jensenExtraDiscountPct, jensenExtraDiscountPct);
+          if (bestExtra > prev.jensenExtraDiscountPct) pixelSfx.coin();
+          set({
+            market: {
+              ...state.market,
+              negotiation: {
+                ...prev,
+                jensenLeverageScore: nextScore,
+                jensenExtraDiscountPct: bestExtra,
+                lastSummary: summary,
+              },
+            },
+          });
+        }
       },
 
       // ======================== Principle Layer CS336 Lab Write-backs ========================
@@ -1303,6 +1519,14 @@ export const useGameStore = create<GameState & GameActions>()(
               capital: {
                 ...fallbackMarket.capital,
                 ...(p.market.capital ?? {}),
+              },
+              ownModel: {
+                ...fallbackMarket.ownModel,
+                ...(p.market.ownModel ?? {}),
+              },
+              negotiation: {
+                ...fallbackMarket.negotiation,
+                ...(p.market.negotiation ?? {}),
               },
             }
           : fallbackMarket;

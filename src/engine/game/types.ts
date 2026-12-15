@@ -87,6 +87,7 @@ export interface WeeklyFinancialReport {
   gpuLeaseIncomeRmb?: number;
   regionalBonusRmb?: number;
   financingCostRmb?: number;
+  ownModelRevenueRmb?: number;
   activeProviderName?: string;
   netProfitRmb: number;
   cashAfterRmb: number;

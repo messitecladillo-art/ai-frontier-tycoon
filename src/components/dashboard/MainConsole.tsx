@@ -352,7 +352,10 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
 
               <div className="space-y-1.5 font-mono text-xs">
                 <div className="flex justify-between text-emerald-300">
-                  <span>+ 在途合同周营收 {state.completedLabs.lab5 ? '(Agent +25%)' : ''}</span>
+                  <span>
+                    + 合同{preview.ownModelRevenueRmb && preview.ownModelRevenueRmb > 0 ? '+自研API' : ''}周营收{' '}
+                    {state.completedLabs.lab5 ? '(Agent +25%)' : ''}
+                  </span>
                   <span>+¥{preview.revenueRmb.toLocaleString()}</span>
                 </div>
                 {preview.eventBonusRmb > 0 && (

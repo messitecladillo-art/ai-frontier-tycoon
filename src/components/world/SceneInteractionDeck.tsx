@@ -43,6 +43,7 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
   const weeklyEvt = pickWeeklyIndustryEvent(gameState.week);
   const gpuMarketMult =
     gameState.market?.gpuSpotMultiplier ?? (weeklyEvt ? weeklyEvt.gpuShopMultiplier : 1.0);
+  const negotiatedJensenPct = gameState.market?.negotiation?.jensenExtraDiscountPct ?? 0;
   const companyAsset = gameState.market?.companies?.[companyId];
 
   const [selectedOptId, setSelectedOptId] = React.useState<string | null>(null);
@@ -196,6 +197,11 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
                   ★ Lab 3 特权生效：老黄全场再打 85 折！
                 </span>
               )}
+              {negotiatedJensenPct > 0 && (
+                <span className="bg-amber-950/80 px-2.5 py-1 text-xs font-bold text-amber-300">
+                  🤝 谈判折上折生效：再减 {negotiatedJensenPct}%！
+                </span>
+              )}
               {gpuMarketMult !== 1.0 && (
                 <span
                   className={`px-2.5 py-1 text-xs font-bold ${
@@ -248,7 +254,8 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
                   gpu.purchaseCostRmb,
                   Math.min(creditsSlider, gameState.computeCredits),
                   gameState.gpuDiscountUnlocked,
-                  gpuMarketMult
+                  gpuMarketMult,
+                  negotiatedJensenPct
                 );
 
                 return (

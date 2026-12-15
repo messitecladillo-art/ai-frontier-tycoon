@@ -179,6 +179,52 @@ export interface AiQuantSignal {
   actionHint: string;
 }
 
+export type OwnModelStrategy = 'closed_api' | 'open_weight';
+
+export interface OwnModelState {
+  launched: boolean;
+  modelName: string;
+  strategy: OwnModelStrategy;
+  pricePer1MTokensRmb: number; // player sets public API price ¥2..¥35
+  arenaElo: number;
+  arenaRank: number; // 1..7 on live global leaderboard
+  marketSharePct: number; // 0..32%
+  githubStars: number;
+  weeklyPublicTokensM: number;
+  weeklyPublicRevenueRmb: number;
+  weeklyServeCostRmb: number;
+  capacityOverloaded: boolean;
+  launchedWeek: number | null;
+}
+
+export interface NegotiationPerksState {
+  vcDilutionDiscountPct: number; // 0..5% off next VC round dilution
+  jensenExtraDiscountPct: number; // 0..8% extra off Jensen GPU shop
+  vcLeverageScore: number; // 0..100
+  jensenLeverageScore: number; // 0..100
+  lastSummary: string | null;
+}
+
+export interface MidLateUnlockStatus {
+  negotiationUnlocked: boolean;
+  negotiationReason: string;
+  ownModelUnlocked: boolean;
+  ownModelChecklist: Array<{ label: string; done: boolean }>;
+  currentPhaseLabel: '前期 · 探索与存活' | '中期 · 资本与谈判' | '后期 · 成为第 15 家 AI 巨头';
+}
+
+export interface ArenaLeaderboardRow {
+  rank: number;
+  id: string;
+  name: string;
+  vendor: string;
+  elo: number;
+  pricePer1MRmb: number;
+  marketSharePct: number;
+  campLabel: string;
+  isPlayer?: boolean;
+}
+
 export interface VirtualMarketState {
   epochIndex: number;
   globalComputeIndex: number;
@@ -199,6 +245,8 @@ export interface VirtualMarketState {
   shortPositions: Partial<Record<CompanyId, ShortPosition>>;
   gpuFutures: GpuFutureContract[];
   capital: CapitalMarketState;
+  ownModel: OwnModelState;
+  negotiation: NegotiationPerksState;
   realizedTradingProfitRmb: number;
   chronicle: MarketChronicleEntry[];
 }
@@ -939,6 +987,28 @@ export function createInitialVirtualMarket(): VirtualMarketState {
       ipoCompleted: false,
       valuationHistoryRmb: [120000],
     },
+    ownModel: {
+      launched: false,
+      modelName: 'Pixel-R1-Pro',
+      strategy: 'open_weight',
+      pricePer1MTokensRmb: 6.5,
+      arenaElo: 1210,
+      arenaRank: 7,
+      marketSharePct: 0,
+      githubStars: 0,
+      weeklyPublicTokensM: 0,
+      weeklyPublicRevenueRmb: 0,
+      weeklyServeCostRmb: 0,
+      capacityOverloaded: false,
+      launchedWeek: null,
+    },
+    negotiation: {
+      vcDilutionDiscountPct: 0,
+      jensenExtraDiscountPct: 0,
+      vcLeverageScore: 20,
+      jensenLeverageScore: 20,
+      lastSummary: null,
+    },
     realizedTradingProfitRmb: 0,
     chronicle: [
       {
@@ -1046,10 +1116,16 @@ export function computePlayerValuation(params: {
   maxGpuLoanLimitRmb: number;
 } {
   const pol = getActivePolicyShock(params.market);
+  const ownModelBonusMult = params.market.ownModel?.launched
+    ? params.market.ownModel.strategy === 'open_weight'
+      ? 2.2
+      : 1.5
+    : 0;
   const baseMultiple =
     5.0 +
     params.market.epochIndex * 0.9 +
     params.completedLabsCount * 0.75 +
+    ownModelBonusMult +
     (params.reputation - 50) * 0.04 +
     (pol ? pol.valuationMultipleDelta : 0);
   const arrMultiple = Number(Math.max(3.5, Math.min(16, baseMultiple)).toFixed(1));
@@ -1065,6 +1141,7 @@ export function computePlayerValuation(params: {
   const techIpPremiumRmb =
     params.completedTasksCount * 42000 +
     params.completedLabsCount * 115000 +
+    (params.market.ownModel?.launched ? Math.max(0, (params.market.ownModel.arenaElo - 1200) * 2800) : 0) +
     Math.max(0, params.reputation - 50) * 3500;
 
   const port = getPortfolioSummary(params.market);
@@ -1194,6 +1271,217 @@ export function generateAiMarketSignals(params: {
   }
 
   return signals;
+}
+
+export function getMidLateUnlockStatus(params: {
+  week: number;
+  ownedGpuIds: string[];
+  isOom: boolean;
+  completedTasksCount: number;
+  completedLabsCount: number;
+  completedRoundsCount: number;
+  ownModelLaunched: boolean;
+}): MidLateUnlockStatus {
+  const negotiationUnlocked =
+    params.week >= 4 ||
+    params.ownedGpuIds.length >= 1 ||
+    params.completedTasksCount >= 4 ||
+    params.completedLabsCount >= 2;
+
+  const hasHealthyGpu = params.ownedGpuIds.length >= 1 && !params.isOom;
+  const hasTechDepth = params.completedLabsCount >= 2 || params.completedTasksCount >= 6;
+  const hasMidStageMaturity = params.week >= 5 || params.completedRoundsCount >= 1;
+
+  const ownModelUnlocked = hasHealthyGpu && hasTechDepth && hasMidStageMaturity;
+
+  const currentPhaseLabel: MidLateUnlockStatus['currentPhaseLabel'] =
+    params.ownModelLaunched || ownModelUnlocked
+      ? '后期 · 成为第 15 家 AI 巨头'
+      : negotiationUnlocked
+      ? '中期 · 资本与谈判'
+      : '前期 · 探索与存活';
+
+  return {
+    negotiationUnlocked,
+    negotiationReason: negotiationUnlocked
+      ? '已达到中期谈判资质，可与一线 VC 合伙人及皮衣老黄正面议价！'
+      : '中期解锁条件（满足任意一条）：拥有 ≥1 张显卡 / 完成 ≥4 家大厂任务 / 通关 ≥2 个原理实验台 / 推进至第 4 周',
+    ownModelUnlocked,
+    ownModelChecklist: [
+      {
+        label: '拥有自有 GPU 机柜且显存未 OOM（需去绿厂买卡）',
+        done: hasHealthyGpu,
+      },
+      {
+        label: '具备模型研发深度（通关 ≥2 个 CS336 实验台 或 完成 ≥6 家大厂实战）',
+        done: hasTechDepth,
+      },
+      {
+        label: '进入中后期阶段（推进至第 5 周 或 完成至少 1 轮 VC 融资）',
+        done: hasMidStageMaturity,
+      },
+    ],
+    currentPhaseLabel,
+  };
+}
+
+export function evaluateOwnModelPerformance(params: {
+  ownModel: OwnModelState;
+  market: VirtualMarketState;
+  miniModelLoss: number;
+  bpeCharsPerToken: number;
+  cleanlinessScore: number;
+  poisonLeakCount: number;
+  alignmentScore: number;
+  thinkingBudgetTokens: number;
+  activeModelSpecId: string;
+  ownedGpuIds: string[];
+  completedLabsCount: number;
+  ownedOpenModelsCount: number;
+  reputation: number;
+  isOom: boolean;
+}): {
+  arenaElo: number;
+  arenaRank: number;
+  marketSharePct: number;
+  weeklyPublicTokensM: number;
+  weeklyPublicRevenueRmb: number;
+  weeklyServeCostRmb: number;
+  capacityOverloaded: boolean;
+  githubStars: number;
+  leaderboard: ArenaLeaderboardRow[];
+} {
+  // Compute real Elo from player's actual CS336 Labs & Hardware investments
+  const lab1Score = Math.max(
+    0,
+    Math.min(55, Math.round((3.65 - params.miniModelLoss) * 18 + (params.bpeCharsPerToken - 1.0) * 18))
+  );
+  const lab2Score = Math.max(
+    0,
+    Math.min(48, Math.round((params.cleanlinessScore - 50) * 0.65 + (params.poisonLeakCount === 0 ? 15 : -8)))
+  );
+  const modelScaleBonus =
+    params.activeModelSpecId === 'm-70b'
+      ? 42
+      : params.activeModelSpecId === 'm-32b'
+      ? 34
+      : params.activeModelSpecId === 'm-14b'
+      ? 24
+      : 14;
+  const gpuTierBonus = params.ownedGpuIds.some((g) => g.includes('h100'))
+    ? 18
+    : params.ownedGpuIds.some((g) => g.includes('a100'))
+    ? 12
+    : params.ownedGpuIds.length >= 2
+    ? 9
+    : params.ownedGpuIds.length === 1
+    ? 5
+    : 0;
+  const lab4Score = Math.max(
+    0,
+    Math.min(58, Math.round((params.alignmentScore - 45) * 0.72 + (params.thinkingBudgetTokens >= 128 ? 20 : 0)))
+  );
+  const ecoBonus = Math.min(28, params.completedLabsCount * 4 + params.ownedOpenModelsCount * 2);
+
+  const arenaElo = Math.round(
+    Math.max(1180, Math.min(1425, 1185 + lab1Score + lab2Score + modelScaleBonus + gpuTierBonus + lab4Score + ecoBonus))
+  );
+
+  // Build competitive leaderboard against the 6 live market API providers
+  const rivalRows: ArenaLeaderboardRow[] = params.market.apiProviders.map((p) => ({
+    rank: 0,
+    id: p.id,
+    name: p.modelTag,
+    vendor: p.name,
+    elo: p.arenaElo,
+    pricePer1MRmb: p.spotPricePer1MTokensRmb,
+    marketSharePct: p.marketSharePct,
+    campLabel: p.camp === 'open' ? '开源生态' : p.camp === 'closed' ? '闭源旗舰' : '均衡路由',
+  }));
+
+  let marketSharePct = 0;
+  let weeklyPublicTokensM = 0;
+  let weeklyPublicRevenueRmb = 0;
+  let weeklyServeCostRmb = 0;
+  let capacityOverloaded = false;
+  let githubStars = params.ownModel.githubStars;
+
+  if (params.ownModel.launched && !params.isOom && params.ownedGpuIds.length > 0) {
+    // Utility = Elo attractiveness / Price attractiveness
+    const price = Math.max(2, Math.min(35, params.ownModel.pricePer1MTokensRmb));
+    const avgMarketPrice = Math.max(4, params.market.tokenPriceIndexRmb);
+    const eloEdge = (arenaElo - 1320) / 14; // positive when beating mid-tier rivals
+    const priceEdge = Math.max(-2.5, Math.min(3.5, (avgMarketPrice - price) / 4.5));
+    const strategyReach = params.ownModel.strategy === 'open_weight' ? 1.2 : 0.95;
+    const rawShare = (4.5 + eloEdge * 1.45 + priceEdge * 2.1 + (params.reputation - 60) * 0.08) * strategyReach;
+    marketSharePct = Number(Math.max(1.2, Math.min(28.5, rawShare)).toFixed(1));
+
+    // Total global public API volume scales with Jevons demand
+    const totalGlobalDemandM = 2800 * params.market.jevonsDemandMultiplier;
+    const rawTokensM = Math.round((totalGlobalDemandM * marketSharePct) / 100);
+
+    // Hardware throughput cap based on owned GPU cluster tier
+    let gpuCapM = 0;
+    for (const gid of params.ownedGpuIds) {
+      if (gid.includes('h100')) gpuCapM += 900;
+      else if (gid.includes('a100')) gpuCapM += 480;
+      else if (gid.includes('4090-2')) gpuCapM += 320;
+      else gpuCapM += 180;
+    }
+    capacityOverloaded = rawTokensM > gpuCapM;
+    weeklyPublicTokensM = Math.min(rawTokensM, gpuCapM);
+
+    // Open-weight earns 72% direct API capture + enterprise private license royalties
+    const directApiRev = Math.round(
+      weeklyPublicTokensM * price * (params.ownModel.strategy === 'open_weight' ? 0.72 : 1.0)
+    );
+    const openWeightRoyalty =
+      params.ownModel.strategy === 'open_weight'
+        ? Math.round(Math.max(0, arenaElo - 1260) * 55 + marketSharePct * 220)
+        : 0;
+    weeklyPublicRevenueRmb = directApiRev + openWeightRoyalty;
+
+    const regionPower = getEffectiveRegionPowerMultiplier(params.market);
+    weeklyServeCostRmb = Math.round(weeklyPublicTokensM * 1.15 * regionPower);
+
+    const starTarget =
+      params.ownModel.strategy === 'open_weight'
+        ? Math.round(Math.max(800, (arenaElo - 1150) * 420 + marketSharePct * 1800))
+        : Math.round(Math.max(200, (arenaElo - 1150) * 90));
+    githubStars = Math.max(params.ownModel.githubStars, starTarget);
+  }
+
+  const allRows: ArenaLeaderboardRow[] = [
+    ...rivalRows,
+    {
+      rank: 0,
+      id: 'player_own_model',
+      name: params.ownModel.modelName,
+      vendor: '★ 本公司自研旗舰（第 15 大厂商）',
+      elo: arenaElo,
+      pricePer1MRmb: params.ownModel.pricePer1MTokensRmb,
+      marketSharePct,
+      campLabel: params.ownModel.strategy === 'open_weight' ? '自研开源' : '自研闭源',
+      isPlayer: true,
+    },
+  ].sort((a, b) => b.elo - a.elo);
+
+  allRows.forEach((row, idx) => {
+    row.rank = idx + 1;
+  });
+  const playerRow = allRows.find((r) => r.isPlayer);
+
+  return {
+    arenaElo,
+    arenaRank: playerRow?.rank ?? 7,
+    marketSharePct,
+    weeklyPublicTokensM,
+    weeklyPublicRevenueRmb,
+    weeklyServeCostRmb,
+    capacityOverloaded,
+    githubStars,
+    leaderboard: allRows,
+  };
 }
 
 export function stepVirtualMarketWeek(

@@ -17,6 +17,7 @@ import {
   Sparkles,
   TrendingDown,
   TrendingUp,
+  Trophy,
   Zap,
 } from 'lucide-react';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
@@ -27,6 +28,7 @@ import {
   getActivePolicyShock,
   getEffectiveRegionPowerMultiplier,
   getGlobalAiMarketCapTrillionUsd,
+  getMidLateUnlockStatus,
   getNextWeekForecast,
   getPortfolioSummary,
   GPU_FUTURE_MARGIN_RATE,
@@ -43,8 +45,9 @@ import { ALL_COMPANIES, COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
 import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
+import { EndgameArenaAndNegotiation } from './EndgameArenaAndNegotiation';
 
-type MarketTab = 'equities' | 'futures' | 'capital' | 'regions' | 'tokens' | 'advisor';
+type MarketTab = 'equities' | 'futures' | 'capital' | 'regions' | 'tokens' | 'advisor' | 'endgame';
 
 const MiniSparkline: React.FC<{ values: number[]; positive: boolean }> = ({ values, positive }) => {
   const pts = values.length >= 2 ? values : [values[0] ?? 100, values[0] ?? 100];
@@ -98,6 +101,15 @@ export const GlobalMarketTerminal: React.FC = () => {
   });
   const activePolicy = getActivePolicyShock(market);
   const forecast = getNextWeekForecast(week);
+  const unlockStatus = getMidLateUnlockStatus({
+    week,
+    ownedGpuIds: stack.ownedGpuIds,
+    isOom: stack.isOom,
+    completedTasksCount: completedAppTaskIds.length,
+    completedLabsCount,
+    completedRoundsCount: market.capital.completedRounds.length,
+    ownModelLaunched: market.ownModel.launched,
+  });
   const aiSignals = generateAiMarketSignals({
     week,
     cashRmb,
@@ -319,6 +331,17 @@ export const GlobalMarketTerminal: React.FC = () => {
             id: 'advisor' as const,
             label: `🤖 AI 量化首席顾问 (${aiSignals.length})`,
             icon: Bot,
+          },
+          {
+            id: 'endgame' as const,
+            label: market.ownModel.launched
+              ? `🏆 第15大厂商 · Arena #${market.ownModel.arenaRank}`
+              : unlockStatus.ownModelUnlocked
+              ? '🏆 发布自研模型与谈判（已解锁！）'
+              : unlockStatus.negotiationUnlocked
+              ? '🏆 大佬谈判室 & 第15厂商（中期）'
+              : '🔒 中后期·谈判与自研模型',
+            icon: Trophy,
           },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -849,6 +872,11 @@ export const GlobalMarketTerminal: React.FC = () => {
                   </div>
                   <span className="font-mono text-xs text-slate-400">
                     任务+实验里程碑：{completedAppTaskIds.length + completedLabsCount}
+                    {market.negotiation.vcDilutionDiscountPct > 0 && (
+                      <strong className="ml-2 text-emerald-300">
+                        🤝 已谈妥稀释 -{market.negotiation.vcDilutionDiscountPct}%
+                      </strong>
+                    )}
                   </span>
                 </div>
 
@@ -1307,6 +1335,9 @@ export const GlobalMarketTerminal: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* ================= TAB 7: MID/LATE-GAME NEGOTIATION & 15TH VENDOR ARENA ================= */}
+      {activeTab === 'endgame' && <EndgameArenaAndNegotiation />}
     </div>
   );
 };

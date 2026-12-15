@@ -965,7 +965,8 @@ export function calculateJensenGpuQuote(
   basePriceRmb: number,
   creditsToSpend: number,
   hasLab3Discount: boolean,
-  marketMultiplier = 1.0
+  marketMultiplier = 1.0,
+  extraNegotiatedDiscountPct = 0
 ): {
   marketPriceRmb: number;
   priceAfterLabDiscount: number;
@@ -974,7 +975,9 @@ export function calculateJensenGpuQuote(
   finalCashRmb: number;
 } {
   const marketPriceRmb = Math.round(basePriceRmb * marketMultiplier);
-  const priceAfterLabDiscount = hasLab3Discount ? Math.round(marketPriceRmb * 0.85) : marketPriceRmb;
+  const labMult = hasLab3Discount ? 0.85 : 1.0;
+  const negMult = 1 - Math.min(0.15, Math.max(0, extraNegotiatedDiscountPct) / 100);
+  const priceAfterLabDiscount = Math.round(marketPriceRmb * labMult * negMult);
   const maxOffsetRmb = Math.floor(priceAfterLabDiscount * 0.5);
   const maxUsableCredits = Math.floor(maxOffsetRmb / 10);
   const usableCredits = Math.max(0, Math.min(Math.floor(creditsToSpend), maxUsableCredits));
