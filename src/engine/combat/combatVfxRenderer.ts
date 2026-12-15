@@ -55,6 +55,12 @@ function resolveStageBackdrop(
   art?: CombatArtAssets
 ): HTMLImageElement | undefined {
   if (!art) return undefined;
+  if (stageId.startsWith('spire_f')) {
+    const floor = Math.max(1, Number.parseInt(stageId.slice(7), 10) || 1);
+    const cycle = [art.bg_mine, art.bg_library, art.bg_abyss, art.bg_tower];
+    const picked = cycle[(floor - 1) % cycle.length];
+    return isImgReady(picked) ? picked : art.bg;
+  }
   switch (stageId) {
     case 'mine_huaqiangbei':
       return isImgReady(art.bg_mine) ? art.bg_mine : art.bg;
@@ -64,6 +70,8 @@ function resolveStageBackdrop(
       return isImgReady(art.bg_abyss) ? art.bg_abyss : art.bg;
     case 'singularity_tower':
       return isImgReady(art.bg_tower) ? art.bg_tower : art.bg;
+    default:
+      return art.bg;
   }
 }
 

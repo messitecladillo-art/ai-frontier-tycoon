@@ -6,6 +6,10 @@ import {
   computeItemEffectiveStats,
   EQUIPMENT_BY_ID,
   GEAR_RARITY_META,
+  rerollGearBonusTrait,
+  rollSoulCardDrop,
+  SOUL_CARD_BY_ID,
+  SOUL_ENCHANT_CARDS,
   type CompanySetBonus,
   type GearActiveSkill,
   type GearRarity,
@@ -42,11 +46,21 @@ export interface RpgCombatState {
   clearedDungeonIds: string[];
   totalKills: number;
   highestCombo: number;
+  ownedSoulCards: Record<string, number>;
+  highestSpireFloor: number;
 
   setClass: (id: RpgClassId) => void;
   equipItem: (uid: string) => void;
   unequipSlot: (slot: GearSlot) => void;
   enhanceItem: (uid: string) => { ok: boolean; msg: string };
+  reforgeItemTrait: (uid: string) => {
+    ok: boolean;
+    msg: string;
+    newTrait?: OwnedGearItem['bonusTrait'];
+  };
+  socketSoulCard: (uid: string, cardId: string) => { ok: boolean; msg: string };
+  unsocketSoulCard: (uid: string) => { ok: boolean; msg: string };
+  grantSoulCard: (cardId: string, count?: number) => void;
   dismantleItem: (uid: string) => { ok: boolean; shardsGained: number };
   forgeEquipment: (templateId: string) => { ok: boolean; msg: string; item?: OwnedGearItem };
   addLootItems: (items: OwnedGearItem[], bonusShards?: number) => void;
@@ -62,6 +76,8 @@ export interface RpgCombatState {
     faction: NeutralFactionId;
     repDelta: number;
     loot: OwnedGearItem[];
+    spireFloor?: number;
+    soulCardDropId?: string;
   }) => void;
   resetCombatProgress: () => void;
 }
@@ -114,7 +130,12 @@ const INITIAL_STATE = {
   clearedDungeonIds: [] as string[],
   totalKills: 0,
   highestCombo: 0,
+  ownedSoulCards: { soul_nvidia: 1 } as Record<string, number>,
+  highestSpireFloor: 0,
 };
+
+const ALL_SOUL_COMPANY_POOL: CompanyId[] = SOUL_ENCHANT_CARDS.map((card) => card.companyId);
+const REFORGE_SHARD_COST = 30;
 
 export function computeHeroCombatProfile(state: {
   classId: RpgClassId;
@@ -256,12 +277,115 @@ export const useRpgCombatStore = create<RpgCombatState>()(
         const nextLevel = item.enhanceLevel + 1;
         set({
           forgeShards: st.forgeShards - cost,
-          inventory: st.inventory.map((i) =>
-            i.uid === uid ? { ...i, enhanceLevel: nextLevel } : i
-          ),
+          inventory: st.inventory.map((i) => (i.uid === uid ? { ...i, enhanceLevel: nextLevel } : i)),
         });
         const tpl = EQUIPMENT_BY_ID[item.templateId];
         return { ok: true, msg: `✨ ${tpl?.name ?? '装备'} 强化成功 → +${nextLevel}！` };
+      },
+
+      reforgeItemTrait: (uid) => {
+        const st = get();
+        const item = st.inventory.find((i) => i.uid === uid);
+        if (!item) return { ok: false, msg: '未找到该装备' };
+        if (st.forgeShards < REFORGE_SHARD_COST) {
+          return {
+            ok: false,
+            msg: `锻造核心不足（洗炼词条需 ${REFORGE_SHARD_COST}，当前 ${st.forgeShards}）`,
+          };
+        }
+        const newTrait = rerollGearBonusTrait(item.rarity, item.bonusTrait);
+        set({
+          forgeShards: st.forgeShards - REFORGE_SHARD_COST,
+          inventory: st.inventory.map((i) => (i.uid === uid ? { ...i, bonusTrait: newTrait } : i)),
+        });
+        const tpl = EQUIPMENT_BY_ID[item.templateId];
+        return {
+          ok: true,
+          msg: `🔄 ${tpl?.name ?? '装备'} 深渊洗炼成功 →「${newTrait.label} +${newTrait.value}」！`,
+          newTrait,
+        };
+      },
+
+      socketSoulCard: (uid, cardId) => {
+        const st = get();
+        const item = st.inventory.find((i) => i.uid === uid);
+        if (!item) return { ok: false, msg: '未找到目标装备' };
+        const card = SOUL_CARD_BY_ID[cardId];
+        if (!card) return { ok: false, msg: '灵魂附魔卡不存在' };
+        if (item.enchantCardId === cardId) {
+          return { ok: false, msg: `该装备已附魔「${card.name}」` };
+        }
+        const currentCards = st.ownedSoulCards ?? {};
+        const available = currentCards[cardId] ?? 0;
+        if (available <= 0) {
+          return {
+            ok: false,
+            msg: `未拥有空闲「${card.name}」，可挑战无尽算力高塔获取！`,
+          };
+        }
+        const nextCards: Record<string, number> = {
+          ...currentCards,
+          [cardId]: Math.max(0, available - 1),
+        };
+        const prevCardId = item.enchantCardId;
+        if (prevCardId && SOUL_CARD_BY_ID[prevCardId]) {
+          nextCards[prevCardId] = (nextCards[prevCardId] ?? 0) + 1;
+        }
+        set({
+          ownedSoulCards: nextCards,
+          inventory: st.inventory.map((i) => (i.uid === uid ? { ...i, enchantCardId: cardId } : i)),
+        });
+        const tpl = EQUIPMENT_BY_ID[item.templateId];
+        const prevCard = prevCardId ? SOUL_CARD_BY_ID[prevCardId] : null;
+        return {
+          ok: true,
+          msg: prevCard
+            ? `💎 已为 ${tpl?.name ?? '装备'} 替换为「${card.name}」，原「${prevCard.name}」已返还卡库！`
+            : `💎 已为 ${tpl?.name ?? '装备'} 附魔「${card.name}」！`,
+        };
+      },
+
+      unsocketSoulCard: (uid) => {
+        const st = get();
+        const item = st.inventory.find((i) => i.uid === uid);
+        if (!item) return { ok: false, msg: '未找到目标装备' };
+        if (!item.enchantCardId) {
+          return { ok: false, msg: '该装备尚未镶嵌灵魂附魔卡' };
+        }
+        const prevCardId = item.enchantCardId;
+        const prevCard = SOUL_CARD_BY_ID[prevCardId];
+        const currentCards = st.ownedSoulCards ?? {};
+        const nextCards: Record<string, number> = {
+          ...currentCards,
+          [prevCardId]: (currentCards[prevCardId] ?? 0) + 1,
+        };
+        set({
+          ownedSoulCards: nextCards,
+          inventory: st.inventory.map((i) => {
+            if (i.uid !== uid) return i;
+            const { enchantCardId: _removed, ...rest } = i;
+            return rest;
+          }),
+        });
+        return {
+          ok: true,
+          msg: `✨ 已卸下灵魂附魔「${prevCard?.name ?? prevCardId}」，已返还至卡库！`,
+        };
+      },
+
+      grantSoulCard: (cardId, count = 1) => {
+        if (!SOUL_CARD_BY_ID[cardId]) return;
+        const safeCount = Math.max(0, Math.floor(count));
+        if (safeCount <= 0) return;
+        set((s) => {
+          const prevCards = s.ownedSoulCards ?? {};
+          return {
+            ownedSoulCards: {
+              ...prevCards,
+              [cardId]: (prevCards[cardId] ?? 0) + safeCount,
+            },
+          };
+        });
       },
 
       dismantleItem: (uid) => {
@@ -270,10 +394,18 @@ export const useRpgCombatStore = create<RpgCombatState>()(
         if (!item) return { ok: false, shardsGained: 0 };
         const equippedUids = new Set(Object.values(st.equipped));
         if (equippedUids.has(uid)) return { ok: false, shardsGained: 0 };
-        const shards =
-          GEAR_RARITY_META[item.rarity].dismantleShards + item.enhanceLevel * 12;
+        const shards = GEAR_RARITY_META[item.rarity].dismantleShards + item.enhanceLevel * 12;
+        const currentCards = st.ownedSoulCards ?? {};
+        const nextCards =
+          item.enchantCardId && SOUL_CARD_BY_ID[item.enchantCardId]
+            ? {
+                ...currentCards,
+                [item.enchantCardId]: (currentCards[item.enchantCardId] ?? 0) + 1,
+              }
+            : currentCards;
         set({
           forgeShards: st.forgeShards + shards,
+          ownedSoulCards: nextCards,
           inventory: st.inventory.filter((i) => i.uid !== uid),
         });
         return { ok: true, shardsGained: shards };
@@ -375,27 +507,85 @@ export const useRpgCombatStore = create<RpgCombatState>()(
         faction,
         repDelta,
         loot,
+        spireFloor,
+        soulCardDropId,
       }) => {
-        set((s) => ({
-          clearedDungeonIds:
-            victory && !s.clearedDungeonIds.includes(dungeonId)
-              ? [...s.clearedDungeonIds, dungeonId]
-              : s.clearedDungeonIds,
-          totalKills: s.totalKills + kills,
-          highestCombo: Math.max(s.highestCombo, maxCombo),
-          forgeShards: s.forgeShards + shardsGained,
-          factionRep: {
-            ...s.factionRep,
-            [faction]: Math.max(-100, Math.min(600, (s.factionRep[faction] ?? 0) + repDelta)),
-          },
-          inventory: [...loot, ...s.inventory].slice(0, 60),
-        }));
+        set((s) => {
+          const spireMatch = /^spire_f(\d+)$/.exec(dungeonId);
+          const effectiveSpireFloor =
+            spireFloor ?? (spireMatch ? Number.parseInt(spireMatch[1], 10) : undefined);
+          const prevHighest = s.highestSpireFloor ?? 0;
+          const nextHighestSpireFloor =
+            victory && effectiveSpireFloor !== undefined
+              ? Math.max(prevHighest, effectiveSpireFloor)
+              : prevHighest;
+
+          const resolvedCardId =
+            soulCardDropId ??
+            (victory && effectiveSpireFloor !== undefined
+              ? rollSoulCardDrop(ALL_SOUL_COMPANY_POOL).id
+              : undefined);
+          const prevCards = s.ownedSoulCards ?? {};
+          const nextSoulCards =
+            victory && resolvedCardId && SOUL_CARD_BY_ID[resolvedCardId]
+              ? {
+                  ...prevCards,
+                  [resolvedCardId]: (prevCards[resolvedCardId] ?? 0) + 1,
+                }
+              : prevCards;
+
+          return {
+            clearedDungeonIds:
+              victory && !s.clearedDungeonIds.includes(dungeonId)
+                ? [...s.clearedDungeonIds, dungeonId]
+                : s.clearedDungeonIds,
+            totalKills: s.totalKills + kills,
+            highestCombo: Math.max(s.highestCombo, maxCombo),
+            forgeShards: s.forgeShards + shardsGained,
+            factionRep: {
+              ...s.factionRep,
+              [faction]: Math.max(-100, Math.min(600, (s.factionRep[faction] ?? 0) + repDelta)),
+            },
+            inventory: [...loot, ...s.inventory].slice(0, 60),
+            highestSpireFloor: nextHighestSpireFloor,
+            ownedSoulCards: nextSoulCards,
+          };
+        });
       },
 
-      resetCombatProgress: () => set({ ...INITIAL_STATE }),
+      resetCombatProgress: () =>
+        set({
+          ...INITIAL_STATE,
+          inventory: STARTER_INVENTORY.map((item) => ({
+            ...item,
+            bonusTrait: item.bonusTrait ? { ...item.bonusTrait } : undefined,
+          })),
+          equipped: { ...INITIAL_STATE.equipped },
+          factionRep: { ...INITIAL_STATE.factionRep },
+          claimedExaltedFactions: [],
+          clearedDungeonIds: [],
+          ownedSoulCards: { ...INITIAL_STATE.ownedSoulCards },
+          highestSpireFloor: 0,
+        }),
     }),
     {
       name: 'ai-frontier-rpg-combat-v1',
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState as Partial<RpgCombatState> | undefined) ?? {};
+        return {
+          ...currentState,
+          ...persisted,
+          ownedSoulCards:
+            persisted.ownedSoulCards && typeof persisted.ownedSoulCards === 'object'
+              ? { ...persisted.ownedSoulCards }
+              : { ...INITIAL_STATE.ownedSoulCards },
+          highestSpireFloor:
+            typeof persisted.highestSpireFloor === 'number' &&
+            Number.isFinite(persisted.highestSpireFloor)
+              ? Math.max(0, Math.floor(persisted.highestSpireFloor))
+              : 0,
+        };
+      },
     }
   )
 );

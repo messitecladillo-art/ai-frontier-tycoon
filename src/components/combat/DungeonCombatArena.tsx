@@ -1,6 +1,11 @@
 import React from 'react';
 import { ArrowRight, Award, Radio, Shield, Sparkles, Swords, X } from 'lucide-react';
-import { pixelSfx } from '@/engine/audio/pixelSfx';
+import {
+  getCurrentBgmTrack,
+  pixelSfx,
+  setBgmTrack,
+  type BgmTrackId,
+} from '@/engine/audio/pixelSfx';
 import { getActiveOutfitId, getOutfitDef } from '@/engine/game/playerWardrobe';
 import type { CharacterSpriteId } from '@/engine/game/types';
 import { getCachedImageAsset, preloadImageAsset } from '@/engine/world/assetPreloader';
@@ -20,7 +25,13 @@ import {
   type CombatSessionState,
   type StyleRank,
 } from '@/engine/combat/actionCombatEngine';
-import { EQUIPMENT_BY_ID, GEAR_RARITY_META, type OwnedGearItem } from '@/engine/combat/equipmentCatalog';
+import {
+  EQUIPMENT_BY_ID,
+  GEAR_RARITY_META,
+  rollSoulCardDrop,
+  type OwnedGearItem,
+  type SoulEnchantCardDef,
+} from '@/engine/combat/equipmentCatalog';
 import {
   getFactionStanding,
   NEUTRAL_FACTIONS,
@@ -65,6 +76,18 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
   const combatArtRef = React.useRef<CombatArtAssets>({});
   const playerSpriteId = React.useMemo(() => getOutfitDef(getActiveOutfitId()).spriteId, []);
   const recordedRef = React.useRef(false);
+  const activeCombatTrackRef = React.useRef<BgmTrackId>('combat_dungeon');
+  const bossBreakPlayedRef = React.useRef(false);
+
+  // Switch seamlessly into procedural 8-bit DNF combat rock BGM & restore overworld track on exit
+  React.useEffect(() => {
+    const prevTrack = getCurrentBgmTrack();
+    activeCombatTrackRef.current = 'combat_dungeon';
+    setBgmTrack('combat_dungeon');
+    return () => {
+      setBgmTrack(prevTrack);
+    };
+  }, []);
 
   const [hud, setHud] = React.useState({
     hp: profile.maxHp,
@@ -84,6 +107,7 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
     cds: { U: 0, I: 0, O: 0, L: 0, K: 0, H: 0, R: 0 },
   });
   const [resultLoot, setResultLoot] = React.useState<OwnedGearItem[]>([]);
+  const [resultSoulCard, setResultSoulCard] = React.useState<SoulEnchantCardDef | null>(null);
   const [repDeltaSummary, setRepDeltaSummary] = React.useState(0);
 
   // Preload player sprite + studio 32-bit combat arena backdrop & mob/boss sprites (WebP-first)
@@ -104,7 +128,7 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
       ['bg_mine', '/combat/dungeon_bg_mine.png'],
       ['bg_library', '/combat/dungeon_bg_library.png'],
       ['bg_abyss', '/combat/dungeon_bg_abyss.png'],
-      ['bg_tower', '/combat/dungeon_bg_abyss.png'],
+      ['bg_tower', '/combat/dungeon_bg_tower.png'],
       ['mob_miner_mech', '/combat/mob_miner_mech.png'],
       ['mob_hallucination_mage', '/combat/mob_hallucination_mage.png'],
       ['mob_neutral_drone', '/combat/mob_neutral_drone.png'],
@@ -145,7 +169,7 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
       else if (k === 'j' || e.key === ' ') {
         e.preventDefault();
         triggerBasicAttack(sessionRef.current);
-        pixelSfx.step();
+        pixelSfx.slash(sessionRef.current.lastComboStep);
       } else if (k === 'k' || k === 'shift') {
         e.preventDefault();
         triggerDodgeDash(sessionRef.current);
@@ -153,19 +177,22 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
       } else if (k === 'u' || k === 'i' || k === 'o' || k === 'l') {
         e.preventDefault();
         const fired = triggerClassSkill(sessionRef.current, k.toUpperCase() as SkillSlotKey);
-        if (fired) pixelSfx.coin();
+        if (fired) {
+          if (k === 'l') pixelSfx.heavyCrit();
+          else pixelSfx.slash(2);
+        }
       } else if (k === 'h') {
         e.preventDefault();
         const fired = triggerEquippedGearSkill(sessionRef.current);
-        if (fired) pixelSfx.coin();
+        if (fired) pixelSfx.heavyCrit();
       } else if (k === 'r') {
         e.preventDefault();
         const fired = triggerFactionAllyStrike(sessionRef.current);
-        if (fired) pixelSfx.levelUp();
+        if (fired) pixelSfx.allyStrike();
       } else if (k === 'f') {
         if (sessionRef.current.goGateOpen) {
           e.preventDefault();
-          if (advanceToNextRoomIfReady(sessionRef.current)) pixelSfx.door();
+          if (advanceToNextRoomIfReady(sessionRef.current)) pixelSfx.portalWarp();
         }
       } else if (k === 'e') {
         e.preventDefault();
@@ -173,7 +200,7 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
         if (picked > 0) {
           pixelSfx.coin();
         } else if (sessionRef.current.goGateOpen && sessionRef.current.lootBeacons.length === 0) {
-          if (advanceToNextRoomIfReady(sessionRef.current)) pixelSfx.door();
+          if (advanceToNextRoomIfReady(sessionRef.current)) pixelSfx.portalWarp();
         }
       }
     };
@@ -205,6 +232,26 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
 
       stepCombatSimulation(s, dt, keysRef.current);
 
+      // Dynamic Combat Music State Machine (Dungeon 138 BPM -> Boss 162 BPM -> Phase-2 Enrage 176 BPM!)
+      const activeBoss = s.units.find((u) => u.kind === 'boss' && u.hp > 0);
+      if (s.phase === 'fighting') {
+        const desiredTrack: BgmTrackId = activeBoss
+          ? activeBoss.bossPhase === 2
+            ? 'combat_boss_p2'
+            : 'combat_boss'
+          : 'combat_dungeon';
+        if (desiredTrack !== activeCombatTrackRef.current) {
+          activeCombatTrackRef.current = desiredTrack;
+          setBgmTrack(desiredTrack);
+        }
+        if (activeBoss && (activeBoss.bossBreakSec ?? 0) > 2.3 && !bossBreakPlayedRef.current) {
+          bossBreakPlayedRef.current = true;
+          pixelSfx.bossBreak();
+        } else if (!activeBoss || (activeBoss.bossBreakSec ?? 0) <= 0.1) {
+          bossBreakPlayedRef.current = false;
+        }
+      }
+
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext('2d');
@@ -223,8 +270,13 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
           protectedNeutralBonus -
           s.neutralProvokedCount * 35;
         const shardsGained = victory ? stage.rewardShards : Math.round(stage.rewardShards * 0.25);
+        const droppedCard =
+          victory && (stage.spireFloor || Math.random() < 0.6)
+            ? rollSoulCardDrop(stage.dropCompanies)
+            : null;
 
         setResultLoot([...s.collectedLoot]);
+        setResultSoulCard(droppedCard);
         setRepDeltaSummary(repDelta);
 
         useRpgCombatStore.getState().recordDungeonResult({
@@ -236,12 +288,14 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
           faction: stage.neutralFaction,
           repDelta,
           loot: s.collectedLoot,
+          spireFloor: stage.spireFloor,
+          soulCardDropId: droppedCard?.id,
         });
         if (victory) {
-          pixelSfx.coin();
+          pixelSfx.levelUp();
           useGameStore.setState((gs) => ({
             computeCredits: gs.computeCredits + stage.rewardCredits,
-            toastMessage: `⚔️ 通关「${stage.name}」！+${stage.rewardCredits}⚡ · +${shardsGained} 锻造核心 · 掉落 ${s.collectedLoot.length} 件装备`,
+            toastMessage: `⚔️ 通关「${stage.name}」！+${stage.rewardCredits}⚡ · +${shardsGained} 锻造核心 · 掉落 ${s.collectedLoot.length} 件装备${droppedCard ? ` · 💎 灵魂卡「${droppedCard.name}」` : ''}`,
           }));
         }
       }
@@ -287,6 +341,7 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
   const handleRestart = () => {
     recordedRef.current = false;
     setResultLoot([]);
+    setResultSoulCard(null);
     sessionRef.current = createCombatSession(stage, profile, neutralFriendly);
   };
 
@@ -304,6 +359,11 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
                 战力 {profile.powerScore}
               </span>
               <span className="text-[11px] font-bold text-slate-300">{stage.name}</span>
+              {stage.spireModifierName && (
+                <span className="rounded-xs border border-fuchsia-400/50 bg-fuchsia-950/60 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
+                  🌌 {stage.spireModifierName}
+                </span>
+              )}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1.5">
@@ -412,6 +472,22 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
                 <div className="mb-2 flex items-center gap-1.5 text-xs font-black text-amber-300">
                   <Sparkles className="h-3.5 w-3.5" /> 本次副本掉落战利品（已自动入包）
                 </div>
+                {resultSoulCard && (
+                  <div
+                    className="mb-2 flex items-center justify-between gap-2 rounded-xs border px-2.5 py-1.5 text-xs"
+                    style={{
+                      borderColor: `${resultSoulCard.accentColor}99`,
+                      backgroundColor: `${resultSoulCard.accentColor}1c`,
+                    }}
+                  >
+                    <span className="font-black text-white">
+                      {resultSoulCard.icon} 💎 掉落灵魂附魔卡：{resultSoulCard.name}
+                    </span>
+                    <span className="font-mono text-[10px] text-amber-200">
+                      可前往军械库镶嵌！
+                    </span>
+                  </div>
+                )}
                 {resultLoot.length === 0 ? (
                   <div className="text-xs text-slate-400">
                     获得开源锻造核心，可在军械库中定向锻造 14 大厂专属神装！

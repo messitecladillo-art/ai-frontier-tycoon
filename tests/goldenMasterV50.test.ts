@@ -30,6 +30,6 @@ describe('v50.0 Golden Master Complete Parity & Asset Gate', () => {
     expect(CURATED_BENCHMARK_RIVALS.length).toBe(4);
 
     const swSrc = fs.readFileSync(path.resolve(process.cwd(), 'public', 'sw.js'), 'utf-8');
-    expect(swSrc).toContain('ai-frontier-tycoon-cache-v56');
+    expect(swSrc).toContain('ai-frontier-tycoon-cache-v58');
   });
 });

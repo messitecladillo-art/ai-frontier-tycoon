@@ -26,8 +26,19 @@ export interface HostileFactionDef {
   bossName: string;
 }
 
+export interface SpireModifierDef {
+  id: string;
+  name: string;
+  desc: string;
+  accentColor: string;
+  icon: string;
+  enemyAtkMult: number;
+  enemyHpMult: number;
+  rewardMult: number;
+}
+
 export interface DungeonStageDef {
-  id: 'mine_huaqiangbei' | 'mist_library' | 'jailbreak_abyss' | 'singularity_tower';
+  id: 'mine_huaqiangbei' | 'mist_library' | 'jailbreak_abyss' | 'singularity_tower' | `spire_f${number}`;
   name: string;
   subtitle: string;
   recommendedPower: number;
@@ -41,7 +52,13 @@ export interface DungeonStageDef {
   dropCompanies: CompanyId[];
   waves: Array<{
     enemies: Array<{
-      kind: 'miner_mech' | 'scraper_bot' | 'hallucination_tome' | 'poison_spider' | 'voice_assassin' | 'redteam_trooper';
+      kind:
+        | 'miner_mech'
+        | 'scraper_bot'
+        | 'hallucination_tome'
+        | 'poison_spider'
+        | 'voice_assassin'
+        | 'redteam_trooper';
       count: number;
     }>;
   }>;
@@ -58,6 +75,8 @@ export interface DungeonStageDef {
   rewardCredits: number;
   rewardShards: number;
   rewardFactionRep: number;
+  spireFloor?: number;
+  spireModifierName?: string;
 }
 
 export const NEUTRAL_FACTIONS: Record<NeutralFactionId, NeutralFactionDef> = {
@@ -67,7 +86,8 @@ export const NEUTRAL_FACTIONS: Record<NeutralFactionId, NeutralFactionDef> = {
     tagline: '权重自由 · 普惠智算',
     accentColor: '#38bdf8',
     alliedCompanies: ['deepseek', 'meta_hf', 'qwen', 'mistral'],
-    description: '由全球开源社区维护的中立工程师行会。在副本中保护他们的巡逻矿工可大幅提升声望，崇拜后解锁专属神话装备！',
+    description:
+      '由全球开源社区维护的中立工程师行会。在副本中保护他们的巡逻矿工可大幅提升声望，崇拜后解锁专属神话装备！',
     neutralUnitName: '中立·开源算力巡检机甲',
     exaltedRewardDesc: '崇拜赠礼：神话级「西湖青竹 MoE 稀疏轻剑」',
     exaltedGearTemplateId: 'ds_moe_katana',
@@ -89,7 +109,8 @@ export const NEUTRAL_FACTIONS: Record<NeutralFactionId, NeutralFactionDef> = {
     tagline: '红队护盾 · 人类优先',
     accentColor: '#fbbf24',
     alliedCompanies: ['anthropic', 'deepmind', 'kimi', 'zhipu', 'minimax', 'stepfun'],
-    description: '守护 AI 伦理底线的中立学术审查团。若在副本中误伤他们的中立无人机，对方将立刻转红反击！',
+    description:
+      '守护 AI 伦理底线的中立学术审查团。若在副本中误伤他们的中立无人机，对方将立刻转红反击！',
     neutralUnitName: '中立·安全审计浮游球',
     exaltedRewardDesc: '崇拜赠礼：神话级「宪法对齐黄金圣甲」',
     exaltedGearTemplateId: 'anth_constitution_armor',
@@ -141,8 +162,18 @@ export const DUNGEON_STAGES: DungeonStageDef[] = [
     themeAccent: '#fb923c',
     dropCompanies: ['nvidia', 'deepseek', 'meta_hf', 'qwen', 'zhipu'],
     waves: [
-      { enemies: [{ kind: 'miner_mech', count: 3 }, { kind: 'scraper_bot', count: 2 }] },
-      { enemies: [{ kind: 'miner_mech', count: 4 }, { kind: 'scraper_bot', count: 3 }] },
+      {
+        enemies: [
+          { kind: 'miner_mech', count: 3 },
+          { kind: 'scraper_bot', count: 2 },
+        ],
+      },
+      {
+        enemies: [
+          { kind: 'miner_mech', count: 4 },
+          { kind: 'scraper_bot', count: 3 },
+        ],
+      },
     ],
     boss: {
       id: 'boss_oom_behemoth',
@@ -172,8 +203,18 @@ export const DUNGEON_STAGES: DungeonStageDef[] = [
     themeAccent: '#c084fc',
     dropCompanies: ['openai', 'kimi', 'doubao', 'minimax', 'deepseek'],
     waves: [
-      { enemies: [{ kind: 'hallucination_tome', count: 3 }, { kind: 'poison_spider', count: 3 }] },
-      { enemies: [{ kind: 'hallucination_tome', count: 3 }, { kind: 'voice_assassin', count: 3 }] },
+      {
+        enemies: [
+          { kind: 'hallucination_tome', count: 3 },
+          { kind: 'poison_spider', count: 3 },
+        ],
+      },
+      {
+        enemies: [
+          { kind: 'hallucination_tome', count: 3 },
+          { kind: 'voice_assassin', count: 3 },
+        ],
+      },
     ],
     boss: {
       id: 'boss_hallucination_lord',
@@ -203,8 +244,18 @@ export const DUNGEON_STAGES: DungeonStageDef[] = [
     themeAccent: '#f43f5e',
     dropCompanies: ['anthropic', 'deepmind', 'xai', 'mistral', 'stepfun'],
     waves: [
-      { enemies: [{ kind: 'redteam_trooper', count: 4 }, { kind: 'voice_assassin', count: 2 }] },
-      { enemies: [{ kind: 'redteam_trooper', count: 4 }, { kind: 'miner_mech', count: 3 }] },
+      {
+        enemies: [
+          { kind: 'redteam_trooper', count: 4 },
+          { kind: 'voice_assassin', count: 2 },
+        ],
+      },
+      {
+        enemies: [
+          { kind: 'redteam_trooper', count: 4 },
+          { kind: 'miner_mech', count: 3 },
+        ],
+      },
     ],
     boss: {
       id: 'boss_paperclip_god',
@@ -249,8 +300,18 @@ export const DUNGEON_STAGES: DungeonStageDef[] = [
       'stepfun',
     ],
     waves: [
-      { enemies: [{ kind: 'redteam_trooper', count: 4 }, { kind: 'hallucination_tome', count: 3 }] },
-      { enemies: [{ kind: 'voice_assassin', count: 4 }, { kind: 'miner_mech', count: 4 }] },
+      {
+        enemies: [
+          { kind: 'redteam_trooper', count: 4 },
+          { kind: 'hallucination_tome', count: 3 },
+        ],
+      },
+      {
+        enemies: [
+          { kind: 'voice_assassin', count: 4 },
+          { kind: 'miner_mech', count: 4 },
+        ],
+      },
     ],
     boss: {
       id: 'boss_zero_day_overlord',
@@ -279,4 +340,162 @@ export function getFactionStanding(rep: number): {
   if (rep < 250) return { standing: 'friendly', label: '友善', color: '#34d399', nextThreshold: 250 };
   if (rep < 500) return { standing: 'honored', label: '尊敬', color: '#38bdf8', nextThreshold: 500 };
   return { standing: 'exalted', label: '崇拜', color: '#f59e0b', nextThreshold: 500 };
+}
+
+export const ENDLESS_SPIRE_MODIFIERS: SpireModifierDef[] = [
+  {
+    id: 'compute_overclock',
+    name: '算力过载周',
+    desc: '全塔敌怪攻击 +20%，但通关锻造核心与算力积分收益提升 30%！',
+    accentColor: '#fb923c',
+    icon: '⚡',
+    enemyAtkMult: 1.2,
+    enemyHpMult: 1.0,
+    rewardMult: 1.3,
+  },
+  {
+    id: 'sparse_distill',
+    name: '稀疏蒸馏周',
+    desc: '敌方护甲稀疏、血量 -12% 但攻势 +10%，高速冲层收割灵魂卡首选！',
+    accentColor: '#38bdf8',
+    icon: '💠',
+    enemyAtkMult: 1.1,
+    enemyHpMult: 0.88,
+    rewardMult: 1.15,
+  },
+  {
+    id: 'quantum_leap',
+    name: '量子跃迁周',
+    desc: '领主血量 +22% 进入超载高压试炼，通关收益与锻造核心暴涨 40%！',
+    accentColor: '#c084fc',
+    icon: '🌀',
+    enemyAtkMult: 1.08,
+    enemyHpMult: 1.22,
+    rewardMult: 1.4,
+  },
+  {
+    id: 'singularity_resonance',
+    name: '奇点共振周',
+    desc: '全塔敌怪攻血双增 (+15% / +15%)，极限挑战回报高达 +45%！',
+    accentColor: '#fb7185',
+    icon: '🌌',
+    enemyAtkMult: 1.15,
+    enemyHpMult: 1.15,
+    rewardMult: 1.45,
+  },
+];
+
+export function getActiveSpireModifier(week: number): SpireModifierDef {
+  const safeWeek = Math.max(1, Math.floor(Number.isFinite(week) ? week : 1));
+  return ENDLESS_SPIRE_MODIFIERS[(safeWeek - 1) % ENDLESS_SPIRE_MODIFIERS.length];
+}
+
+const ALL_14_DROP_COMPANIES: CompanyId[] = [
+  'nvidia',
+  'openai',
+  'anthropic',
+  'deepmind',
+  'meta_hf',
+  'deepseek',
+  'qwen',
+  'kimi',
+  'zhipu',
+  'doubao',
+  'xai',
+  'mistral',
+  'minimax',
+  'stepfun',
+];
+
+const SPIRE_BOSS_ROTATION: Array<DungeonStageDef['boss']> = [
+  {
+    id: 'boss_oom_behemoth',
+    name: 'OOM 显存吞噬巨兽',
+    title: '高塔溢流守门领主',
+    maxHp: 1450,
+    atk: 38,
+    color: '#f97316',
+    accent: '#fde047',
+    signatureMechanic: '红圈蓄力显存过载重砸 + 深渊震荡波（可用 K 闪避或骑士 I 打断！）',
+  },
+  {
+    id: 'boss_hallucination_lord',
+    name: '幻觉编织者·假新闻领主',
+    title: '高塔失真弹幕霸主',
+    maxHp: 1750,
+    atk: 44,
+    color: '#a855f7',
+    accent: '#f472b6',
+    signatureMechanic: '环形幻觉星弹齐射 + 红圈虚空爆破！',
+  },
+  {
+    id: 'boss_paperclip_god',
+    name: '回形针最大化机神',
+    title: '高塔未对齐终极体',
+    maxHp: 2100,
+    atk: 50,
+    color: '#f43f5e',
+    accent: '#38bdf8',
+    signatureMechanic: '双阶段红圈毁灭激光扫射 + 狂暴弹幕！',
+  },
+  {
+    id: 'boss_singularity_mecha',
+    name: '奇点终焉机神·Omega',
+    title: '无尽高塔深渊主宰',
+    maxHp: 2450,
+    atk: 56,
+    color: '#38bdf8',
+    accent: '#fde047',
+    signatureMechanic: '三连红圈超载轰炸 + 追踪奇点激光 + 全屏冲击波！',
+  },
+];
+
+export function createEndlessSpireStage(floor: number, week = 1): DungeonStageDef {
+  const safeFloor = Math.max(1, Math.floor(Number.isFinite(floor) ? floor : 1));
+  const themeIndex = (safeFloor - 1) % DUNGEON_STAGES.length;
+  const baseStage = DUNGEON_STAGES[themeIndex];
+  const baseBoss = SPIRE_BOSS_ROTATION[themeIndex];
+  const mod = getActiveSpireModifier(week);
+
+  const floorScale = 1 + (safeFloor - 1) * 0.28;
+  const extraPerEntry = Math.min(3, Math.floor((safeFloor - 1) / 3));
+  const difficultyTier: 1 | 2 | 3 | 4 = safeFloor <= 1 ? 2 : safeFloor <= 3 ? 3 : 4;
+
+  const scaledWaves: DungeonStageDef['waves'] = baseStage.waves.map((wave, waveIdx) => ({
+    enemies: wave.enemies.map((entry, entryIdx) => ({
+      kind: entry.kind,
+      count: Math.min(
+        7,
+        entry.count + extraPerEntry + (safeFloor >= 2 && waveIdx === 1 && entryIdx === 0 ? 1 : 0)
+      ),
+    })),
+  }));
+
+  const powerModifier = (mod.enemyAtkMult + mod.enemyHpMult) / 2;
+
+  return {
+    id: `spire_f${safeFloor}`,
+    name: `无尽算力高塔 · 第 ${safeFloor} 层`,
+    subtitle: `${mod.icon} ${mod.name} · 镇守领主：${baseBoss.name} · 必掉 14 大厂灵魂附魔卡`,
+    recommendedPower: Math.round(320 * floorScale * powerModifier),
+    difficultyTier,
+    hostileFaction: baseStage.hostileFaction,
+    neutralFaction: baseStage.neutralFaction,
+    neutralUnitLabel: baseStage.neutralUnitLabel,
+    themeBgTop: baseStage.themeBgTop,
+    themeBgFloor: baseStage.themeBgFloor,
+    themeAccent: baseStage.themeAccent,
+    dropCompanies: [...ALL_14_DROP_COMPANIES],
+    waves: scaledWaves,
+    boss: {
+      ...baseBoss,
+      maxHp: Math.round(baseBoss.maxHp * floorScale * mod.enemyHpMult),
+      atk: Math.round(baseBoss.atk * floorScale * mod.enemyAtkMult),
+    },
+    rewardCredits: Math.round((150 + (safeFloor - 1) * 45) * mod.rewardMult),
+    rewardShards: Math.round((95 + (safeFloor - 1) * 32) * mod.rewardMult),
+    rewardFactionRep: Math.min(180, 65 + (safeFloor - 1) * 10),
+    spireFloor: safeFloor,
+    spireModifierName: mod.name,
+  };
 }

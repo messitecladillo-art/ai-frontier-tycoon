@@ -83,7 +83,15 @@ export interface GearActiveSkill {
   desc: string;
   cooldownSec: number;
   vfxColor: string;
-  effect: 'cuda_wave' | 'moe_burst' | 'o1_star' | 'aegis_cleanse' | 'alpha_counter' | 'swarm_nova' | 'flame_nova' | 'sonic_pulse';
+  effect:
+    | 'cuda_wave'
+    | 'moe_burst'
+    | 'o1_star'
+    | 'aegis_cleanse'
+    | 'alpha_counter'
+    | 'swarm_nova'
+    | 'flame_nova'
+    | 'sonic_pulse';
 }
 
 export interface GearStats {
@@ -127,12 +135,25 @@ export interface CompanySetBonus {
   bonus2Stats: GearStats;
 }
 
+export interface SoulEnchantCardDef {
+  id: string;
+  companyId: CompanyId;
+  name: string;
+  title: string;
+  rarity: 'epic' | 'legendary' | 'mythic';
+  accentColor: string;
+  icon: string;
+  stats: GearStats;
+  loreTag: string;
+}
+
 export interface OwnedGearItem {
   uid: string;
   templateId: string;
   rarity: GearRarity;
   enhanceLevel: number; // +0 .. +12
   bonusTrait?: { label: string; stat: keyof GearStats; value: number };
+  enchantCardId?: string;
 }
 
 export const COMPANY_SET_BONUSES: Record<CompanyId, CompanySetBonus> = {
@@ -763,6 +784,168 @@ export const EQUIPMENT_BY_ID: Record<string, EquipmentTemplate> = Object.fromEnt
   EQUIPMENT_CATALOG.map((item) => [item.id, item])
 );
 
+/** 14 unique collectible Boss Soul Enchant Cards (1 per global AI giant!) */
+export const SOUL_ENCHANT_CARDS: SoulEnchantCardDef[] = [
+  {
+    id: 'soul_nvidia',
+    companyId: 'nvidia',
+    name: '皮衣老黄·CUDA 战魂卡',
+    title: '绿厂算力霸权之魂',
+    rarity: 'epic',
+    accentColor: '#84cc16',
+    icon: '💚',
+    stats: { atk: 14, critPct: 7, critDmgPct: 16 },
+    loreTag: '显卡买得越多，暴击省得越多',
+  },
+  {
+    id: 'soul_openai',
+    companyId: 'openai',
+    name: '星门山姆·涌现奇点魂',
+    title: 'AGI 慢思考缩放之魂',
+    rarity: 'mythic',
+    accentColor: '#10b981',
+    icon: '🌀',
+    stats: { atk: 24, critDmgPct: 28, maxMp: 40 },
+    loreTag: 'Scaling Law 指数级涌现压制',
+  },
+  {
+    id: 'soul_anthropic',
+    companyId: 'anthropic',
+    name: '达里奥·宪章圣盾魂',
+    title: '人类对齐安全护栏之魂',
+    rarity: 'mythic',
+    accentColor: '#f59e0b',
+    icon: '🛡️',
+    stats: { maxHp: 140, def: 18, lifestealPct: 6 },
+    loreTag: '红队越狱免疫 · 稳健护盾回血',
+  },
+  {
+    id: 'soul_deepmind',
+    companyId: 'deepmind',
+    name: '德米斯·第37手棋魂',
+    title: 'Transformer 神之一手之魂',
+    rarity: 'mythic',
+    accentColor: '#38bdf8',
+    icon: '⚫',
+    stats: { atk: 18, critPct: 11, critDmgPct: 24 },
+    loreTag: '蒙特卡洛深搜 · 必中要害',
+  },
+  {
+    id: 'soul_meta_hf',
+    companyId: 'meta_hf',
+    name: '小扎·羊驼开源星火魂',
+    title: '权重自由共同体之魂',
+    rarity: 'epic',
+    accentColor: '#0ea5e9',
+    icon: '🦙',
+    stats: { atk: 12, maxHp: 95, lifestealPct: 5 },
+    loreTag: '开源社区共建 · 持久续航吸血',
+  },
+  {
+    id: 'soul_deepseek',
+    companyId: 'deepseek',
+    name: '梁总·鲸鱼 MoE 稀疏魂',
+    title: 'GRPO 极致性价比之魂',
+    rarity: 'mythic',
+    accentColor: '#60a5fa',
+    icon: '🐋',
+    stats: { atk: 20, mpSavePct: 20, cdrPct: 11 },
+    loreTag: '稀疏路由降耗 · 技能无限连发',
+  },
+  {
+    id: 'soul_qwen',
+    companyId: 'qwen',
+    name: '千问·云栈全尺寸魂',
+    title: '东方中文词表百变之魂',
+    rarity: 'legendary',
+    accentColor: '#fb923c',
+    icon: '☁️',
+    stats: { atk: 16, speedPct: 12, cdrPct: 9 },
+    loreTag: '0.5B 到 MoE 随心切换疾速走位',
+  },
+  {
+    id: 'soul_kimi',
+    companyId: 'kimi',
+    name: '杨总·百万星河记忆魂',
+    title: '月之暗面超长上下文之魂',
+    rarity: 'legendary',
+    accentColor: '#a78bfa',
+    icon: '🌙',
+    stats: { maxMp: 75, cdrPct: 12, critPct: 7 },
+    loreTag: '200 万字无损记忆 · 蓝海滔滔',
+  },
+  {
+    id: 'soul_zhipu',
+    companyId: 'zhipu',
+    name: '清言·GLM 智能体魂',
+    title: '清华园产学研全栈之魂',
+    rarity: 'epic',
+    accentColor: '#2dd4bf',
+    icon: '📘',
+    stats: { atk: 13, def: 12, maxHp: 80 },
+    loreTag: '工具调用全能基座 · 攻防兼备',
+  },
+  {
+    id: 'soul_doubao',
+    companyId: 'doubao',
+    name: '火山·高并发音画魂',
+    title: '国民级极速弹性之魂',
+    rarity: 'epic',
+    accentColor: '#f43f5e',
+    icon: '🌋',
+    stats: { speedPct: 14, critPct: 8, mpSavePct: 12 },
+    loreTag: '毫秒首字吐出 · 闪避极速流',
+  },
+  {
+    id: 'soul_xai',
+    companyId: 'xai',
+    name: '马老板·十万卡巨像魂',
+    title: '星舰液冷暴力超算之魂',
+    rarity: 'legendary',
+    accentColor: '#e2e8f0',
+    icon: '🚀',
+    stats: { atk: 26, maxHp: 90, critDmgPct: 15 },
+    loreTag: '122 天极限狂暴面板碾压',
+  },
+  {
+    id: 'soul_mistral',
+    companyId: 'mistral',
+    name: '亚瑟·左岸炽焰钢炮魂',
+    title: '欧洲主权开源精炼之魂',
+    rarity: 'epic',
+    accentColor: '#fb7185',
+    icon: '🔥',
+    stats: { atk: 14, critPct: 9, speedPct: 10 },
+    loreTag: '轻巧高频致命暴击 · 优雅走位',
+  },
+  {
+    id: 'soul_minimax',
+    companyId: 'minimax',
+    name: '闫总·海螺音浪共振魂',
+    title: '稀宇科技全模态声纹之魂',
+    rarity: 'legendary',
+    accentColor: '#ec4899',
+    icon: '🐚',
+    stats: { atk: 16, lifestealPct: 7, maxMp: 45 },
+    loreTag: '高保真声纹虹吸 · 越战越勇',
+  },
+  {
+    id: 'soul_stepfun',
+    companyId: 'stepfun',
+    name: '姜博士·阶跃星图魂',
+    title: '多模态慢思考星象之魂',
+    rarity: 'legendary',
+    accentColor: '#818cf8',
+    icon: '🌌',
+    stats: { atk: 17, critDmgPct: 26, def: 10 },
+    loreTag: '草稿纸推演弱点 · 爆伤破防',
+  },
+];
+
+export const SOUL_CARD_BY_ID: Record<string, SoulEnchantCardDef> = Object.fromEntries(
+  SOUL_ENCHANT_CARDS.map((card) => [card.id, card])
+);
+
 const RANDOM_BONUS_POOL: Array<{ label: string; stat: keyof GearStats; base: number }> = [
   { label: '狂暴算力', stat: 'atk', base: 6 },
   { label: '精准命中', stat: 'critPct', base: 4 },
@@ -772,6 +955,57 @@ const RANDOM_BONUS_POOL: Array<{ label: string; stat: keyof GearStats; base: num
   { label: '厚重机箱', stat: 'maxHp', base: 45 },
   { label: '闪电走位', stat: 'speedPct', base: 6 },
 ];
+
+const REFORGE_BONUS_POOL: Array<{ label: string; stat: keyof GearStats; base: number }> = [
+  { label: '深渊狂暴算力', stat: 'atk', base: 8 },
+  { label: '奇点精准锁定', stat: 'critPct', base: 5 },
+  { label: '超频核爆增幅', stat: 'critDmgPct', base: 12 },
+  { label: '液冷极致急促', stat: 'cdrPct', base: 6 },
+  { label: '纳米生命虹吸', stat: 'lifestealPct', base: 3.5 },
+  { label: '钛金算力机箱', stat: 'maxHp', base: 55 },
+  { label: '光速相位步频', stat: 'speedPct', base: 7 },
+  { label: '量子稀疏节流', stat: 'mpSavePct', base: 8 },
+  { label: '金刚对齐装甲', stat: 'def', base: 7 },
+];
+
+const REFORGE_RARITY_SCALE: Record<GearRarity, number> = {
+  common: 1.0,
+  uncommon: 1.25,
+  rare: 1.55,
+  epic: 2.0,
+  mythic: 2.6,
+};
+
+export function rerollGearBonusTrait(
+  rarity: GearRarity,
+  currentTrait?: OwnedGearItem['bonusTrait']
+): NonNullable<OwnedGearItem['bonusTrait']> {
+  const candidates = currentTrait
+    ? REFORGE_BONUS_POOL.filter((entry) => entry.stat !== currentTrait.stat)
+    : REFORGE_BONUS_POOL;
+  const pool = candidates.length > 0 ? candidates : REFORGE_BONUS_POOL;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  const variance = 0.95 + Math.random() * 0.25;
+  const value = Math.max(1, Math.round(pick.base * REFORGE_RARITY_SCALE[rarity] * variance));
+  return {
+    label: pick.label,
+    stat: pick.stat,
+    value,
+  };
+}
+
+export function rollSoulCardDrop(companyPool: CompanyId[], seedNum?: number): SoulEnchantCardDef {
+  const candidates =
+    companyPool.length > 0
+      ? SOUL_ENCHANT_CARDS.filter((card) => companyPool.includes(card.companyId))
+      : SOUL_ENCHANT_CARDS;
+  const pool = candidates.length > 0 ? candidates : SOUL_ENCHANT_CARDS;
+  const idx =
+    seedNum !== undefined
+      ? Math.abs(Math.floor(seedNum * 73)) % pool.length
+      : Math.floor(Math.random() * pool.length);
+  return pool[idx];
+}
 
 export function computeItemEffectiveStats(item: OwnedGearItem): Required<GearStats> {
   const tpl = EQUIPMENT_BY_ID[item.templateId];
@@ -803,6 +1037,23 @@ export function computeItemEffectiveStats(item: OwnedGearItem): Required<GearSta
 
   if (item.bonusTrait) {
     out[item.bonusTrait.stat] += item.bonusTrait.value;
+  }
+
+  if (item.enchantCardId) {
+    const card = SOUL_CARD_BY_ID[item.enchantCardId];
+    if (card) {
+      const cs = card.stats;
+      out.atk += cs.atk ?? 0;
+      out.def += cs.def ?? 0;
+      out.maxHp += cs.maxHp ?? 0;
+      out.maxMp += cs.maxMp ?? 0;
+      out.critPct += cs.critPct ?? 0;
+      out.critDmgPct += cs.critDmgPct ?? 0;
+      out.speedPct += cs.speedPct ?? 0;
+      out.cdrPct += cs.cdrPct ?? 0;
+      out.mpSavePct += cs.mpSavePct ?? 0;
+      out.lifestealPct += cs.lifestealPct ?? 0;
+    }
   }
   return out;
 }

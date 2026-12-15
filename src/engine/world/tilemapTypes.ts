@@ -23,7 +23,10 @@ export type BuildingArtId =
   | 'bldg_gpu_stall'
   | 'bldg_fountain'
   | 'prop_sakura_tree'
-  | 'prop_park_tree';
+  | 'prop_park_tree'
+  | 'hq_silicon'
+  | 'hq_jiangnan'
+  | 'hq_frontier';
 
 export const ALL_BUILDING_ART_IDS: BuildingArtId[] = [
   'bldg_home_lv1',
@@ -35,6 +38,9 @@ export const ALL_BUILDING_ART_IDS: BuildingArtId[] = [
   'bldg_fountain',
   'prop_sakura_tree',
   'prop_park_tree',
+  'hq_silicon',
+  'hq_jiangnan',
+  'hq_frontier',
 ];
 
 export interface CollisionRect {
@@ -66,9 +72,19 @@ export interface MapBuildingEntity {
     accent: string;
     hotspotId?: string;
   };
+  /** Optional HQ architectural brand crest label (e.g. 'NVIDIA · 绿厂算力') */
+  brandBadge?: string;
+  /** Optional HQ accent color (hex from COMPANY_SCENES) for LED doorway awning & roof crest */
+  brandColor?: string;
+  /** Optional short HQ emblem glyph (e.g. 'GPU', 'o3', 'R1', 'K2') */
+  brandGlyph?: string;
+  /** Optional portal hotspot id that highlights the HQ brand crest when active */
+  brandHotspotId?: string;
   /** Optional warm night-window glow points relative to bottom-center (x, footY) */
   nightLights?: Array<{ dx: number; dy: number; radius: number; color: string }>;
 }
+
+export type MapBuildingDef = MapBuildingEntity;
 
 export type MapPropKind =
   | 'lamp'
@@ -142,8 +158,14 @@ export interface MapPortalHotspot {
   pickupId?: string;
 }
 
+export type RegionalMapTheme = 'town' | 'silicon' | 'jiangnan' | 'frontier';
+export type DistrictMapId = 'street_west' | 'street_east' | 'street_frontier';
+export type OpenWorldMapId = 'town_hub' | DistrictMapId;
+
 export interface WorldMap2D {
-  id: 'town_hub';
+  id: OpenWorldMapId;
+  /** Regional visual theme driving architectural accents, water life & overhead lighting (defaults to 'town') */
+  regionalTheme?: RegionalMapTheme;
   title: string;
   subtitle: string;
   accent: string;
@@ -156,7 +178,7 @@ export interface WorldMap2D {
   /** Default spawn point when entering from home */
   defaultSpawn: { x: number; y: number };
   /** Named spawn points when arriving from specific doors/scenes */
-  spawns: Partial<Record<WorldSceneId | 'default', { x: number; y: number }>>;
+  spawns: Partial<Record<WorldSceneId | 'default' | 'maglev', { x: number; y: number }>>;
   /** Static environmental colliders (water edges, fences, etc.) */
   extraColliders: CollisionRect[];
   buildings: MapBuildingEntity[];
@@ -165,3 +187,5 @@ export interface WorldMap2D {
   pickups: MapPickupNode[];
   portals: MapPortalHotspot[];
 }
+
+export type WorldMapData = WorldMap2D;

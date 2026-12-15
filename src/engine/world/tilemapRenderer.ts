@@ -59,6 +59,32 @@ function tileHash(c: number, r: number): number {
   return (h ^ (h >> 16)) >>> 0;
 }
 
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length === 3) {
+    const r = Number.parseInt(clean[0] + clean[0], 16);
+    const g = Number.parseInt(clean[1] + clean[1], 16);
+    const b = Number.parseInt(clean[2] + clean[2], 16);
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return [r, g, b];
+  } else if (clean.length >= 6) {
+    const r = Number.parseInt(clean.slice(0, 2), 16);
+    const g = Number.parseInt(clean.slice(2, 4), 16);
+    const b = Number.parseInt(clean.slice(4, 6), 16);
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) return [r, g, b];
+  }
+  return [56, 189, 248];
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const [r, g, b] = parseHexRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(2)})`;
+}
+
+function isBrightHex(hex: string): boolean {
+  const [r, g, b] = parseHexRgb(hex);
+  return 0.299 * r + 0.587 * g + 0.114 * b >= 145;
+}
+
 /** Deterministic position along a closed polyline patrol loop */
 export function computeRoamerPosition(
   roamer: MapRoamerNpc,
@@ -487,13 +513,93 @@ const CANAL_KOI_FISH: KoiFishDef[] = [
   },
 ];
 
-/** Renders floating green lily pads, pink lotus blooms, and animated swimming Koi fish inside the canal */
-function drawCanalLife(ctx: CanvasRenderingContext2D, camX: number, camY: number, now: number) {
-  // Quick vertical frustum cull for canal band (y = 736..800)
-  if (736 - camY > RPG_H + 24 || 800 - camY < -24) return;
+const JIANGNAN_LILY_CLUSTERS: LilyCluster[] = [
+  { x: 112, y: 504, hasLotus: true, lotusColor: '#f472b6', phase: 0.3 },
+  { x: 248, y: 522, hasLotus: true, lotusColor: '#fda4af', phase: 1.5 },
+  { x: 364, y: 502, hasLotus: false, lotusColor: '#fbcfe8', phase: 2.4 },
+  { x: 564, y: 518, hasLotus: true, lotusColor: '#f472b6', phase: 0.8 },
+  { x: 676, y: 500, hasLotus: true, lotusColor: '#fbcfe8', phase: 2.1 },
+  { x: 896, y: 520, hasLotus: true, lotusColor: '#fda4af', phase: 1.2 },
+  { x: 1016, y: 502, hasLotus: false, lotusColor: '#f472b6', phase: 2.9 },
+  { x: 1244, y: 518, hasLotus: true, lotusColor: '#f472b6', phase: 0.6 },
+  { x: 1388, y: 504, hasLotus: true, lotusColor: '#fda4af', phase: 1.9 },
+  { x: 1492, y: 524, hasLotus: false, lotusColor: '#fbcfe8', phase: 3.1 },
+];
+
+const JIANGNAN_KOI_FISH: KoiFishDef[] = [
+  {
+    cx: 236,
+    cy: 512,
+    ax: 112,
+    ay: 10,
+    speed: 0.0005,
+    phase: 0.5,
+    body: '#f97316',
+    accent: '#ffedd5',
+    fin: '#fdba74',
+  },
+  {
+    cx: 642,
+    cy: 514,
+    ax: 86,
+    ay: 9,
+    speed: 0.00048,
+    phase: 2.2,
+    body: '#f8fafc',
+    accent: '#ef4444',
+    fin: '#fecaca',
+  },
+  {
+    cx: 964,
+    cy: 511,
+    ax: 88,
+    ay: 10,
+    speed: 0.00054,
+    phase: 1.1,
+    body: '#f59e0b',
+    accent: '#fef3c7',
+    fin: '#fde047',
+  },
+  {
+    cx: 1356,
+    cy: 513,
+    ax: 118,
+    ay: 10,
+    speed: 0.00046,
+    phase: 3.7,
+    body: '#fb7185',
+    accent: '#fff1f2',
+    fin: '#fed7aa',
+  },
+  {
+    cx: 650,
+    cy: 508,
+    ax: 72,
+    ay: 8,
+    speed: 0.00058,
+    phase: 4.8,
+    body: '#ea580c',
+    accent: '#fde047',
+    fin: '#fdba74',
+  },
+];
+
+/** Renders floating green lily pads, pink lotus blooms, and animated swimming Koi fish inside a canal band */
+function drawCanalLifeBand(
+  ctx: CanvasRenderingContext2D,
+  camX: number,
+  camY: number,
+  now: number,
+  yMin: number,
+  yMax: number,
+  lilies: readonly LilyCluster[],
+  koiList: readonly KoiFishDef[]
+) {
+  // Quick vertical frustum cull for canal band
+  if (yMin - camY > RPG_H + 24 || yMax - camY < -24) return;
 
   // 1. Animated swimming Koi fish gliding gently beneath the water sheen
-  for (const koi of CANAL_KOI_FISH) {
+  for (const koi of koiList) {
     const t = now * koi.speed + koi.phase;
     const wx = koi.cx + Math.sin(t) * koi.ax;
     const wy = koi.cy + Math.sin(t * 2) * koi.ay;
@@ -547,7 +653,7 @@ function drawCanalLife(ctx: CanvasRenderingContext2D, camX: number, camY: number
   }
 
   // 2. Floating notched green lily pads & delicate pink lotus flowers
-  for (const pad of CANAL_LILY_CLUSTERS) {
+  for (const pad of lilies) {
     const bob = Math.sin(now / 880 + pad.phase) * 1.1;
     const sx = Math.round(pad.x - camX);
     const sy = Math.round(pad.y + bob - camY);
@@ -614,6 +720,205 @@ function drawCanalLife(ctx: CanvasRenderingContext2D, camX: number, camY: number
       ctx.fillRect(sx - 1, sy - 4, 2, 1);
     }
   }
+}
+
+/** Renders floating green lily pads, pink lotus blooms, and animated swimming Koi fish inside the town canal */
+function drawCanalLife(ctx: CanvasRenderingContext2D, camX: number, camY: number, now: number) {
+  drawCanalLifeBand(ctx, camX, camY, now, 736, 800, CANAL_LILY_CLUSTERS, CANAL_KOI_FISH);
+}
+
+/**
+ * Sleek California Silicon Valley tech-quad courtyard circuit inlays & animated fiber-optic pulses
+ * rendered flush into the limestone central quad around the Silicon fountain.
+ */
+function drawSiliconQuadAccents(
+  ctx: CanvasRenderingContext2D,
+  map: WorldMap2D,
+  camX: number,
+  camY: number,
+  now: number
+) {
+  const fountain = map.buildings.find((b) => b.artId === 'bldg_fountain');
+  const wx = fountain ? fountain.x : 800;
+  const wy = fountain ? fountain.footY - 14 : 554;
+  const cx = Math.round(wx - camX);
+  const cy = Math.round(wy - camY);
+  if (cx < -220 || cx > RPG_W + 220 || cy < -180 || cy > RPG_H + 180) return;
+
+  ctx.save();
+
+  // Outer brushed-titanium octagonal courtyard inlay ring
+  ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 148, 96, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const pulse = 0.55 + ((Math.sin(now / 650) + 1) / 2) * 0.35;
+  ctx.strokeStyle = `rgba(56, 189, 248, ${(0.32 * pulse).toFixed(2)})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 144, 93, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner luminous emerald-cyan fiber-optic fountain collar
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 94, 62, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = `rgba(118, 185, 0, ${(0.45 * pulse).toFixed(2)})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, 94, 62, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 4 PCB-style architectural fiber-optic bus traces radiating N/S/E/W + traveling data packets
+  const packetT = (now / 1400) % 1;
+  const traces: ReadonlyArray<{ x1: number; y1: number; x2: number; y2: number; col: string }> = [
+    { x1: cx - 94, y1: cy, x2: cx - 172, y2: cy, col: '#38bdf8' },
+    { x1: cx + 94, y1: cy, x2: cx + 172, y2: cy, col: '#76b900' },
+    { x1: cx, y1: cy - 62, x2: cx, y2: cy - 118, col: '#38bdf8' },
+    { x1: cx, y1: cy + 62, x2: cx, y2: cy + 114, col: '#a78bfa' },
+  ];
+  for (const tr of traces) {
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.42)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(tr.x1, tr.y1);
+    ctx.lineTo(tr.x2, tr.y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = hexToRgba(tr.col, 0.45);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tr.x1, tr.y1);
+    ctx.lineTo(tr.x2, tr.y2);
+    ctx.stroke();
+
+    // Glowing terminal pad at outer end
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(Math.round(tr.x2) - 4, Math.round(tr.y2) - 4, 8, 8);
+    ctx.fillStyle = tr.col;
+    ctx.fillRect(Math.round(tr.x2) - 2, Math.round(tr.y2) - 2, 4, 4);
+
+    // Animated data packet gliding smoothly along the courtyard trace
+    const px = Math.round(tr.x1 + (tr.x2 - tr.x1) * packetT);
+    const py = Math.round(tr.y1 + (tr.y2 - tr.y1) * packetT);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(px - 2, py - 2, 4, 4);
+    ctx.fillStyle = hexToRgba(tr.col, 0.65);
+    ctx.fillRect(px - 3, py - 3, 6, 6);
+  }
+
+  // 8 brushed-steel tech node chevrons around the outer quad ring
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const nx = Math.round(cx + Math.cos(a) * 144);
+    const ny = Math.round(cy + Math.sin(a) * 93);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(nx - 4, ny - 3, 8, 6);
+    ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#76b900';
+    ctx.fillRect(nx - 2, ny - 1, 4, 2);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Romantic Parisian starburst fountain mosaic + Seine riverside blue-teal shimmering water reflections
+ * for the Frontier Starport district (`regionalTheme === 'frontier'`).
+ */
+function drawFrontierWaterfrontAndPlaza(
+  ctx: CanvasRenderingContext2D,
+  map: WorldMap2D,
+  camX: number,
+  camY: number,
+  now: number
+) {
+  // 1. Subtle Parisian brass & starlight compass medallion under the central Frontier fountain
+  const fountain = map.buildings.find((b) => b.artId === 'bldg_fountain');
+  if (fountain) {
+    const cx = Math.round(fountain.x - camX);
+    const cy = Math.round(fountain.footY - 14 - camY);
+    if (cx > -180 && cx < RPG_W + 180 && cy > -140 && cy < RPG_H + 140) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(49, 46, 129, 0.36)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 134, 88, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(234, 179, 8, 0.62)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 130, 85, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 92, 60, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 12; i++) {
+        const a = (i * Math.PI) / 6;
+        const tx = Math.round(cx + Math.cos(a) * 112);
+        const ty = Math.round(cy + Math.sin(a) * 73);
+        ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#c084fc';
+        ctx.fillRect(tx - 2, ty - 2, 4, 3);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 2. Shimmering blue-teal Seine Starport water glaze & animated starlight wave ribbons
+  const c0 = Math.max(0, Math.floor(camX / TILE_SIZE));
+  const c1 = Math.min(map.cols - 1, Math.ceil((camX + RPG_W) / TILE_SIZE));
+  const r0 = Math.max(0, Math.floor(camY / TILE_SIZE));
+  const r1 = Math.min(map.rows - 1, Math.ceil((camY + RPG_H) / TILE_SIZE));
+
+  ctx.save();
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
+      if (map.tiles[r * map.cols + c] !== 'canal_water') continue;
+      const sx = Math.round(c * TILE_SIZE - camX);
+      const sy = Math.round(r * TILE_SIZE - camY);
+
+      // Rich Parisian Seine blue-teal luminescent depth tint (deeper toward southern open water)
+      const depthAlpha = Math.min(0.32, 0.14 + Math.max(0, r - 23) * 0.045);
+      ctx.fillStyle = `rgba(14, 116, 144, ${depthAlpha.toFixed(2)})`;
+      ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+
+      // Gliding sunlit/starlit turquoise-cyan horizontal shimmer ribbons
+      const h = tileHash(c, r);
+      const phase = now / 520 + c * 0.85 + r * 1.4;
+      const shift = Math.round(Math.sin(phase) * 4);
+      const glintAlpha = 0.24 + ((Math.sin(phase * 1.3 + h) + 1) / 2) * 0.34;
+      ctx.fillStyle = `rgba(125, 211, 252, ${glintAlpha.toFixed(2)})`;
+      ctx.fillRect(sx + 4 + shift, sy + 9 + (h % 6), 11, 1);
+      ctx.fillStyle = `rgba(224, 242, 254, ${(glintAlpha * 0.85).toFixed(2)})`;
+      ctx.fillRect(sx + 16 - shift, sy + 21 + ((h >> 2) % 5), 8, 1);
+
+      // Occasional sparkling starlight glint flecks mirrored in the Seine
+      if ((h + Math.floor(now / 420)) % 5 === 0) {
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.72)';
+        ctx.fillRect(sx + 6 + (h % 18), sy + 6 + ((h >> 4) % 18), 2, 2);
+      }
+
+      // Soft warm golden promenade lantern reflections along the northern waterfront bank (row 24)
+      if (r === 24 && c % 4 === 1) {
+        const wobble = Math.round(Math.sin(now / 380 + c) * 2);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.24)';
+        ctx.fillRect(sx + 10 + wobble, sy + 13, 12, 2);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+        ctx.fillRect(sx + 12 - wobble, sy + 18, 8, 2);
+        ctx.fillRect(sx + 13 + wobble, sy + 23, 6, 2);
+      }
+    }
+  }
+  ctx.restore();
 }
 
 /** Draws carved stone-and-brass corner lantern posts anchoring the 4 corners of both canal bridges */
@@ -849,11 +1154,20 @@ function drawGroundLayer(
     }
   }
 
-  // Pass 2: Central Plaza Golden-Slate Inlaid Compass Mosaic Ring (underneath Fountain & Actors)
-  drawPlazaCompassMosaic(ctx, camX, camY);
-
-  // Pass 3: Living Canal — Animated Swimming Koi Fish + Floating Lily Pads & Lotus Blooms
-  drawCanalLife(ctx, camX, camY, now);
+  // Pass 2 & 3: Regional Ground Medallions & Living Water Life
+  const theme = map.regionalTheme ?? 'town';
+  if (theme === 'town') {
+    // Central Plaza Golden-Slate Inlaid Compass Mosaic Ring (underneath Fountain & Actors)
+    drawPlazaCompassMosaic(ctx, camX, camY);
+    // Living Canal — Animated Swimming Koi Fish + Floating Lily Pads & Lotus Blooms
+    drawCanalLife(ctx, camX, camY, now);
+  } else if (theme === 'silicon') {
+    drawSiliconQuadAccents(ctx, map, camX, camY, now);
+  } else if (theme === 'jiangnan') {
+    drawCanalLifeBand(ctx, camX, camY, now, 480, 544, JIANGNAN_LILY_CLUSTERS, JIANGNAN_KOI_FISH);
+  } else if (theme === 'frontier') {
+    drawFrontierWaterfrontAndPlaza(ctx, map, camX, camY, now);
+  }
 }
 
 function drawBuildingPlaque(
@@ -883,6 +1197,158 @@ function drawBuildingPlaque(
   ctx.fillText(text, cx + 1, cy + 1);
   ctx.fillStyle = active ? '#fef08a' : '#f8fafc';
   ctx.fillText(text, cx, cy);
+}
+
+/**
+ * Renders a sleek, subtle glowing colored accent LED awning strip above an AI Giant HQ's entrance doorway
+ * + a delicate matching floor threshold beacon so every HQ doorway reads instantly at a glance.
+ */
+function drawHqDoorwayLedAwning(
+  ctx: CanvasRenderingContext2D,
+  artId: BuildingArtId,
+  sx: number,
+  sy: number,
+  renderW: number,
+  renderH: number,
+  brandColor: string,
+  isLit: boolean,
+  now: number,
+  active: boolean
+) {
+  const heightRatio =
+    artId === 'hq_silicon'
+      ? 0.255
+      : artId === 'hq_jiangnan'
+        ? 0.235
+        : artId === 'hq_frontier'
+          ? 0.265
+          : 0.25;
+  const widthRatio = artId === 'hq_silicon' ? 0.295 : 0.28;
+  const aw = Math.max(36, Math.round(renderW * widthRatio));
+  const ax = Math.round(sx - aw / 2);
+  const ay = Math.round(sy - renderH * heightRatio);
+  const pulse = 0.78 + ((Math.sin(now / 620 + sx * 0.04) + 1) / 2) * 0.22;
+
+  // Slim dark brushed-aluminum architectural awning housing
+  ctx.fillStyle = 'rgba(9, 13, 26, 0.88)';
+  ctx.fillRect(ax - 2, ay - 2, aw + 4, 6);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.fillRect(ax - 1, ay - 1, aw + 2, 1);
+
+  // Colored LED accent light bar + bright specular filament core
+  ctx.fillStyle = active ? '#fef08a' : brandColor;
+  ctx.fillRect(ax, ay, aw, 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.fillRect(ax + 4, ay, Math.max(4, aw - 8), 1);
+
+  // Tiny crisp glowing end-cap diodes
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(ax, ay, 2, 2);
+  ctx.fillRect(ax + aw - 2, ay, 2, 2);
+
+  // Soft luminous colored canopy glow spill (stronger at dusk/night or when hovering/standing at door)
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const glowAlpha = (active ? 0.44 : isLit ? 0.36 : 0.2) * pulse;
+  const g = ctx.createRadialGradient(sx, ay + 1, 2, sx, ay + 3, Math.round(aw * 0.72));
+  g.addColorStop(0, hexToRgba(brandColor, glowAlpha));
+  g.addColorStop(0.55, hexToRgba(brandColor, glowAlpha * 0.42));
+  g.addColorStop(1, hexToRgba(brandColor, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(sx, ay + 4, Math.round(aw * 0.72), 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle colored entrance doorway mat light bar right at threshold
+  const matAlpha = (active ? 0.34 : isLit ? 0.24 : 0.12) * pulse;
+  ctx.fillStyle = hexToRgba(brandColor, matAlpha);
+  ctx.fillRect(sx - 13, sy - 2, 26, 3);
+  ctx.restore();
+}
+
+/**
+ * Crisp native 12px `FusionPixelZH` architectural roof/facade brand crest badge:
+ * pairs a colored emblem chip (`brandGlyph`) with the localized HQ title (`brandBadge`),
+ * framed in the company's signature `brandColor`.
+ */
+function drawHqBrandCrestBadge(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  brandGlyph: string | undefined,
+  brandBadge: string,
+  brandColor: string,
+  active: boolean,
+  now: number
+) {
+  ctx.save();
+  ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
+  const glyph = brandGlyph?.trim() ?? '';
+  const glyphW = glyph.length > 0 ? Math.ceil(ctx.measureText(glyph).width + 10) : 0;
+  const badgeW = Math.ceil(ctx.measureText(brandBadge).width + 14);
+  const totalW = glyphW + badgeW;
+  const h = 20;
+  const bx = Math.round(cx - totalW / 2);
+  const by = Math.round(cy - h / 2);
+
+  // Subtle ambient colored halo behind crest
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const glowA = active ? 0.28 : 0.14;
+  ctx.fillStyle = hexToRgba(brandColor, glowA);
+  ctx.fillRect(bx - 2, by - 2, totalW + 4, h + 4);
+  ctx.restore();
+
+  // Grounded drop shadow
+  ctx.fillStyle = 'rgba(3, 6, 16, 0.58)';
+  ctx.fillRect(bx + 2, by + 2, totalW, h);
+
+  // Architectural dark slate label chamber
+  ctx.fillStyle = active ? 'rgba(15, 23, 42, 0.96)' : 'rgba(9, 14, 28, 0.9)';
+  ctx.fillRect(bx, by, totalW, h);
+
+  // Left brand glyph crest chip filled in company's signature brandColor
+  if (glyphW > 0) {
+    ctx.fillStyle = active ? '#fef08a' : brandColor;
+    ctx.fillRect(bx + 1, by + 1, glyphW - 1, h - 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+    ctx.fillRect(bx + 1, by + 1, glyphW - 1, 2);
+  }
+
+  // Top metallic highlight rim + crisp framed border
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.fillRect(bx + glyphW + 1, by + 1, badgeW - 2, 1);
+  ctx.strokeStyle = active ? '#fef08a' : brandColor;
+  ctx.lineWidth = active ? 2 : 1.5;
+  ctx.strokeRect(bx + 0.5, by + 0.5, totalW - 1, h - 1);
+
+  // Small downward architectural crest pointer notch anchoring badge to building roofline
+  ctx.fillStyle = active ? '#fef08a' : brandColor;
+  ctx.fillRect(cx - 3, by + h, 6, 2);
+  ctx.fillRect(cx - 1, by + h + 2, 2, 2);
+
+  // Crisp native 12px FusionPixelZH text rendering
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (glyphW > 0) {
+    const gx = Math.round(bx + glyphW / 2);
+    const useDarkInk = active || isBrightHex(brandColor);
+    ctx.fillStyle = useDarkInk ? '#090d1a' : '#f8fafc';
+    ctx.fillText(glyph, gx, cy + 0.5);
+  }
+
+  const tx = Math.round(bx + glyphW + badgeW / 2);
+  ctx.fillStyle = 'rgba(4, 7, 18, 0.9)';
+  ctx.fillText(brandBadge, tx + 1, cy + 1.5);
+  ctx.fillStyle = active ? '#fef08a' : '#f8fafc';
+  ctx.fillText(brandBadge, tx, cy + 0.5);
+
+  // Subtle pulsing live beacon dot when player is hovering or at doorway
+  if (active && Math.floor(now / 360) % 2 === 0) {
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(bx + totalW - 5, by + 3, 2, 2);
+  }
+  ctx.restore();
 }
 
 function drawBuildingEntity(
@@ -984,6 +1450,27 @@ function drawBuildingEntity(
     );
   }
 
+  const isBrandActive = Boolean(
+    (b.brandHotspotId && activeZoneId === b.brandHotspotId) ||
+      (b.plaque?.hotspotId && activeZoneId === b.plaque.hotspotId)
+  );
+
+  // Sleek glowing colored accent LED doorway awning strip for branded AI Giant HQs
+  if (b.brandColor && b.brandBadge) {
+    drawHqDoorwayLedAwning(
+      ctx,
+      chosenArtId,
+      sx,
+      sy,
+      renderW,
+      renderH,
+      b.brandColor,
+      isLit,
+      now,
+      isBrandActive
+    );
+  }
+
   // Nighttime glowing warm window pools
   if (isLit && b.nightLights && !playerBehind) {
     ctx.globalCompositeOperation = 'lighter';
@@ -1001,7 +1488,19 @@ function drawBuildingEntity(
   }
   ctx.restore();
 
-  if (b.plaque) {
+  if (b.brandColor && b.brandBadge) {
+    const crestY = b.plaque ? sy + b.plaque.offsetY : sy - renderH - 12;
+    drawHqBrandCrestBadge(
+      ctx,
+      sx,
+      crestY,
+      b.brandGlyph,
+      b.brandBadge,
+      b.brandColor,
+      isBrandActive,
+      now
+    );
+  } else if (b.plaque) {
     const isActive = Boolean(b.plaque.hotspotId && activeZoneId === b.plaque.hotspotId);
     drawBuildingPlaque(ctx, sx, sy + b.plaque.offsetY, b.plaque.text, b.plaque.accent, isActive);
   }
@@ -1824,6 +2323,149 @@ const BRIDGE_CORNER_POSTS: ReadonlyArray<{ x: number; y: number }> = [
   { x: 862, y: 798 },
 ];
 
+const dynamicBridgePostCache = new WeakMap<WorldMap2D, ReadonlyArray<{ x: number; y: number }>>();
+
+/** Dynamically derives 4 corner lantern posts for each contiguous `wood_bridge` span on non-town canal maps */
+function getBridgeCornerPostsForMap(map: WorldMap2D): ReadonlyArray<{ x: number; y: number }> {
+  const theme = map.regionalTheme ?? 'town';
+  if (theme === 'town') return BRIDGE_CORNER_POSTS;
+  if (theme !== 'jiangnan') return [];
+
+  const cached = dynamicBridgePostCache.get(map);
+  if (cached) return cached;
+
+  const posts: Array<{ x: number; y: number }> = [];
+  const visited = new Uint8Array(map.cols * map.rows);
+  for (let r = 0; r < map.rows; r++) {
+    for (let c = 0; c < map.cols; c++) {
+      const idx = r * map.cols + c;
+      if (visited[idx] || map.tiles[idx] !== 'wood_bridge') continue;
+      let cEnd = c;
+      while (cEnd + 1 < map.cols && map.tiles[r * map.cols + (cEnd + 1)] === 'wood_bridge') {
+        cEnd++;
+      }
+      let rEnd = r;
+      while (rEnd + 1 < map.rows) {
+        let allBridge = true;
+        for (let cc = c; cc <= cEnd; cc++) {
+          if (map.tiles[(rEnd + 1) * map.cols + cc] !== 'wood_bridge') {
+            allBridge = false;
+            break;
+          }
+        }
+        if (!allBridge) break;
+        rEnd++;
+      }
+      for (let rr = r; rr <= rEnd; rr++) {
+        for (let cc = c; cc <= cEnd; cc++) {
+          visited[rr * map.cols + cc] = 1;
+        }
+      }
+      const xLeft = c * TILE_SIZE + 2;
+      const xRight = (cEnd + 1) * TILE_SIZE - 2;
+      const yTop = r * TILE_SIZE + 4;
+      const yBottom = (rEnd + 1) * TILE_SIZE - 2;
+      posts.push(
+        { x: xLeft, y: yTop },
+        { x: xRight, y: yTop },
+        { x: xLeft, y: yBottom },
+        { x: xRight, y: yBottom }
+      );
+    }
+  }
+  dynamicBridgePostCache.set(map, posts);
+  return posts;
+}
+
+/** Subtle drifting golden-cyan starlight motes for Frontier Starport / Silicon sunlit campus */
+function drawAmbientStarlightMotes(
+  ctx: CanvasRenderingContext2D,
+  now: number,
+  isLit: boolean,
+  colors: readonly string[]
+) {
+  ctx.save();
+  const baseAlpha = isLit ? 0.68 : 0.48;
+  for (let i = 0; i < 14; i++) {
+    const speedX = 10 + (i % 4) * 4;
+    const speedY = 6 + (i % 3) * 3;
+    const px = ((now * 0.001 * speedX + i * 89) % (RPG_W + 24)) - 12;
+    const py =
+      ((now * 0.001 * speedY + i * 53 + Math.sin(now / 820 + i * 1.9) * 14) % (RPG_H + 20)) - 10;
+    const twinkle = 0.45 + ((Math.sin(now / 320 + i * 2.3) + 1) / 2) * 0.55;
+    ctx.fillStyle = hexToRgba(colors[i % colors.length], baseAlpha * twinkle);
+    const sz = twinkle > 0.8 ? 3 : 2;
+    ctx.fillRect(Math.round(px), Math.round(py), sz, sz);
+  }
+  ctx.restore();
+}
+
+/** Regional overhead string lights & ambient atmospheric particles (preserves `town_hub` 100%) */
+function drawRegionalOverheadAndAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  map: WorldMap2D,
+  camX: number,
+  camY: number,
+  isLit: boolean,
+  now: number
+) {
+  const theme = map.regionalTheme ?? 'town';
+  if (theme === 'town') {
+    drawOverheadFestiveLights(ctx, camX, camY, isLit, now);
+    drawAmbientSakuraPetals(ctx, now, isLit);
+    return;
+  }
+
+  if (theme === 'silicon') {
+    const siliconBulbs = ['#e0f2fe', '#fef9c3', '#7dd3fc', '#bef264'];
+    // Sleek overhead California campus quad light strands framing the central fountain patio
+    drawFestiveStringLightStrand(ctx, 640, 444, 800, 456, 14, 7, false, siliconBulbs, isLit, now, camX, camY);
+    drawFestiveStringLightStrand(ctx, 800, 456, 960, 444, 14, 7, false, siliconBulbs, isLit, now, camX, camY);
+    drawFestiveStringLightStrand(ctx, 640, 622, 800, 634, 12, 7, false, siliconBulbs, isLit, now, camX, camY);
+    drawFestiveStringLightStrand(ctx, 800, 634, 960, 622, 12, 7, false, siliconBulbs, isLit, now, camX, camY);
+    drawAmbientStarlightMotes(ctx, now, isLit, ['#fef08a', '#bae6fd', '#d9f99d']);
+    return;
+  }
+
+  if (theme === 'jiangnan') {
+    const lanternBulbs = ['#fb923c', '#fde047', '#f87171', '#fef08a'];
+    // Warm vermilion-and-gold Jiangnan water-town lantern strands over both arched canal bridges & tea dock
+    drawFestiveStringLightStrand(ctx, 392, 452, 536, 452, 16, 6, false, lanternBulbs, isLit, now, camX, camY);
+    drawFestiveStringLightStrand(ctx, 1064, 452, 1208, 452, 16, 6, false, lanternBulbs, isLit, now, camX, camY);
+    drawFestiveStringLightStrand(ctx, 704, 424, 896, 424, 18, 8, false, lanternBulbs, isLit, now, camX, camY);
+    drawAmbientSakuraPetals(ctx, now, isLit);
+    return;
+  }
+
+  // theme === 'frontier': Parisian glowing starry string lights across cafe fountain plaza & Seine promenade!
+  const starryBulbs = ['#fef9c3', '#fde68a', '#bae6fd', '#e9d5ff'];
+  // Central Parisian fountain cafe square starry canopy strands
+  drawFestiveStringLightStrand(ctx, 576, 424, 800, 440, 18, 9, false, starryBulbs, isLit, now, camX, camY);
+  drawFestiveStringLightStrand(ctx, 800, 440, 1024, 424, 18, 9, false, starryBulbs, isLit, now, camX, camY);
+  drawFestiveStringLightStrand(ctx, 576, 640, 800, 654, 14, 9, false, starryBulbs, isLit, now, camX, camY);
+  drawFestiveStringLightStrand(ctx, 800, 654, 1024, 640, 14, 9, false, starryBulbs, isLit, now, camX, camY);
+  // Romantic Seine cobblestone promenade overhead starry string light garlands
+  const promenadeAnchors = [160, 352, 544, 736, 864, 1056, 1248, 1440];
+  for (let i = 0; i < promenadeAnchors.length - 1; i++) {
+    drawFestiveStringLightStrand(
+      ctx,
+      promenadeAnchors[i],
+      688,
+      promenadeAnchors[i + 1],
+      688,
+      15,
+      7,
+      false,
+      starryBulbs,
+      isLit,
+      now,
+      camX,
+      camY
+    );
+  }
+  drawAmbientStarlightMotes(ctx, now, isLit, ['#fef9c3', '#bae6fd', '#e9d5ff']);
+}
+
 /**
  * Renders the full 2D Tilemap World with frustum culling, 4-neighbor auto-tiling,
  * living canal koi & lily pads, Y-Sorted depth entities, roof/canopy translucent occlusion,
@@ -1882,7 +2524,7 @@ export function drawTilemapWorld(ctx: CanvasRenderingContext2D, rc: TilemapRende
     });
   }
 
-  for (const post of BRIDGE_CORNER_POSTS) {
+  for (const post of getBridgeCornerPostsForMap(map)) {
     drawList.push({
       y: post.y,
       render: () => drawBridgeLanternPost(ctx, post.x, post.y, camX, camY, isLit, now),
@@ -1934,7 +2576,9 @@ export function drawTilemapWorld(ctx: CanvasRenderingContext2D, rc: TilemapRende
         ctx.stroke();
         ctx.restore();
 
-        drawBuildingPlaque(ctx, sx, sy - 74, '⚡ 算力裂隙地下城', '#c084fc', activeZoneId === portal.id);
+        const riftLabel = map.id === 'town_hub' ? '⚡ 算力裂隙地下城' : portal.label;
+        const riftAccent = map.id === 'town_hub' ? '#c084fc' : portal.accent;
+        drawBuildingPlaque(ctx, sx, sy - 74, riftLabel, riftAccent, activeZoneId === portal.id);
       },
     });
   }
@@ -2030,9 +2674,8 @@ export function drawTilemapWorld(ctx: CanvasRenderingContext2D, rc: TilemapRende
     item.render();
   }
 
-  // 4. Overhead Festive Bunting Pennants, Glowing Fairy String Lights & Drifting Sakura Petals
-  drawOverheadFestiveLights(ctx, camX, camY, isLit, now);
-  drawAmbientSakuraPetals(ctx, now, isLit);
+  // 4. Regional Overhead Festive / Starry String Lights & Atmospheric Particles
+  drawRegionalOverheadAndAtmosphere(ctx, map, camX, camY, isLit, now);
 }
 
 /** Top-right 2D Radar Mini-Map for `town_hub` showing canal, plaza, buildings & live player dot */
@@ -2083,8 +2726,8 @@ export function drawTown2DMinimap(
 
   // Building pins
   for (const b of map.buildings) {
-    if (!b.plaque) continue;
-    ctx.fillStyle = b.plaque.accent;
+    if (!b.plaque && !b.brandColor) continue;
+    ctx.fillStyle = b.brandColor ?? b.plaque?.accent ?? '#38bdf8';
     ctx.fillRect(Math.round(ox + b.x * sx) - 2, Math.round(oy + b.footY * sy) - 3, 4, 4);
   }
 
