@@ -1,6 +1,7 @@
 import { ACHIEVEMENT_CATALOG } from './achievements';
 import { computeAiLiteracyRank } from './aiLiteracyQuiz';
 import { previewWeeklyEconomics } from './economyEngine';
+import { computePerfectionReport } from './perfectionTracker';
 import { computePlayerValuation } from './virtualMarket';
 import { ALL_COMPANIES } from './worldData';
 import type { GameState } from './types';
@@ -197,8 +198,92 @@ export function renderJourneyPosterToCanvas(canvas: HTMLCanvasElement, data: Jou
   ctx.fillStyle = '#64748b';
   ctx.font = 'bold 11px monospace';
   ctx.fillText(
-    `算力纪元：AI 全球智算漫游记 (v10.0) · ${data.routeLabel} · PERSONAL EDITION`,
+    `算力纪元：AI 全球智算漫游记 (v21.0) · ${data.routeLabel} · PERSONAL EDITION`,
     W / 2,
     H - 36
   );
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Generates a self-contained, zero-dependency retro-pixel HTML chronicle page
+ * that players can double-click offline or share with friends/teachers.
+ */
+export function buildStandaloneHtmlChronicle(gs: GameState): string {
+  const data = buildJourneyPosterData(gs);
+  const perfection = computePerfectionReport(gs);
+  const rowsHtml = perfection.rows
+    .map(
+      (r) => `
+      <div class="pill">
+        <div class="pill-head"><span>${escapeHtml(r.label)}</span><strong>${r.current}/${r.target} (${r.pct}%)</strong></div>
+        <div class="bar"><div class="fill" style="width:${r.pct}%"></div></div>
+      </div>`
+    )
+    .join('');
+
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>《算力纪元》纪念册 · ${escapeHtml(data.companyName)}</title>
+<style>
+  body{margin:0;background:#090d1a;color:#e2e8f0;font-family:"Microsoft YaHei","Noto Sans SC",monospace;padding:24px;}
+  .wrap{max-width:860px;margin:0 auto;border:3px solid #f59e0b;background:#111831;padding:28px;box-shadow:0 18px 50px rgba(0,0,0,.6);}
+  .banner{background:#f59e0b;color:#090d1a;text-align:center;font-weight:900;font-size:24px;padding:12px;letter-spacing:2px;}
+  .sub{text-align:center;color:#38bdf8;font-size:13px;margin:10px 0 20px;font-weight:700;}
+  h1{text-align:center;color:#fff;font-size:22px;margin:0 0 8px;}
+  .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0;}
+  .card{border:2px solid #334155;background:#0a0f22;padding:14px;text-align:center;}
+  .card .k{font-size:12px;color:#94a3b8;}
+  .card .v{font-size:18px;font-weight:900;color:#fbbf24;margin-top:6px;}
+  .section{border:1px solid #334155;background:#0a0f22;padding:16px;margin-top:16px;}
+  .section h2{margin:0 0 10px;font-size:15px;color:#38bdf8;}
+  .perf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}
+  .pill{border:1px solid #1e293b;background:#0f172a;padding:10px;font-size:12px;}
+  .pill-head{display:flex;justify-content:space-between;margin-bottom:6px;}
+  .bar{height:8px;background:#020617;border:1px solid #334155;}
+  .fill{height:100%;background:linear-gradient(90deg,#22d3ee,#34d399,#fbbf24);}
+  .quote{margin-top:20px;text-align:center;font-style:italic;color:#94a3b8;font-size:12px;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="banner">《智算时代周刊》 · 个人 AI 漫游典藏纪念册</div>
+    <div class="sub">${escapeHtml(data.issueTag)}</div>
+    <h1>${escapeHtml(data.headline)}</h1>
+    <div class="sub" style="color:#fde68a;margin-top:4px;">${escapeHtml(data.subHeadline)}</div>
+
+    <div class="grid4">
+      <div class="card"><div class="k">公司投后估值</div><div class="v">¥${(data.valuationRmb / 10000).toFixed(1)} 万</div></div>
+      <div class="card"><div class="k">账面现金储备</div><div class="v" style="color:#34d399;">¥${Math.round(data.cashRmb).toLocaleString()}</div></div>
+      <div class="card"><div class="k">AI 认知段位</div><div class="v" style="color:#38bdf8;">${escapeHtml(data.literacyBadge)} (${data.literacyScore}/100)</div></div>
+      <div class="card"><div class="k">星露谷完美度</div><div class="v" style="color:#f472b6;">${perfection.totalPct}%</div></div>
+    </div>
+
+    <div class="section">
+      <h2>★ 核心成果与挚友圈</h2>
+      <p style="margin:6px 0;font-size:13px;color:#fde047;"><strong>旗舰成果：</strong>${escapeHtml(data.ownModelLine)}</p>
+      <p style="margin:6px 0;font-size:13px;color:#a7f3d0;"><strong>学习深度：</strong>14 大厂实战 ${data.completedAppsCount}/14 · CS336 实验台 ${data.completedLabsCount}/6 · 记忆信物 ${data.mementosCount}/14</p>
+      <p style="margin:6px 0;font-size:13px;color:#fda4af;"><strong>智算挚友：</strong>${escapeHtml(data.bestFriends.join(' · '))}</p>
+    </div>
+
+    <div class="section">
+      <h2>⭐ 算力纪元 8 维完美度档案（${escapeHtml(perfection.tierTitle)}）</h2>
+      <div class="perf-grid">${rowsHtml}</div>
+    </div>
+
+    <div class="quote">“真正的 AI 时代不属于高墙之内，而属于每一个好奇、敢试、亲手点亮算力的普通人。”<br/>—— 《算力纪元：AI 全球智算漫游记》 (${new Date().toISOString().slice(0, 10)})</div>
+  </div>
+</body>
+</html>`;
 }

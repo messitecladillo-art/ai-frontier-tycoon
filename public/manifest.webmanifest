@@ -1,0 +1,16 @@
+{
+  "name": "算力纪元：AI 全球智算漫游记",
+  "short_name": "算力纪元 AI RPG",
+  "description": "面向大众的星露谷 × 去月球风格 2D 写实像素 AI 科普开放世界 RPG + 全球虚拟智算市场 + Stanford CS336 原理实验台",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1020",
+  "theme_color": "#0d1020",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

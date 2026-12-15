@@ -4,6 +4,7 @@ import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { ACHIEVEMENT_CATALOG } from '@/engine/game/achievements';
 import {
   buildJourneyPosterData,
+  buildStandaloneHtmlChronicle,
   renderJourneyPosterToCanvas,
 } from '@/engine/game/journeyPoster';
 import { computePerfectionReport } from '@/engine/game/perfectionTracker';
@@ -52,6 +53,18 @@ export const PassportModal: React.FC<PassportModalProps> = ({
     a.href = url;
     a.download = `ai-frontier-weekly-issue-${gameState.week}.png`;
     a.click();
+  };
+
+  const handleDownloadHtmlChronicle = () => {
+    pixelSfx.coin();
+    const html = buildStandaloneHtmlChronicle(gameState);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ai-frontier-chronicle-w${gameState.week}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const visitedCount = ALL_COMPANIES.filter((c) => gameState.visitedSceneIds.includes(c.id)).length;
@@ -121,14 +134,24 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                     实时汇集你的估值、14 巨头挚友、CS336 实验台徽章、自研第 15 巨头与小像素伴侣记忆！
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleDownloadPoster}
-                  className="pixel-btn-emerald flex items-center gap-1.5 px-4 py-2 text-xs font-black cursor-pointer"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>📸 一键保存高清纪念封面 PNG</span>
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadHtmlChronicle}
+                    className="pixel-btn-cyan flex items-center gap-1.5 px-3.5 py-2 text-xs font-black cursor-pointer"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>🌐 导出离线纪念网页 (.html)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadPoster}
+                    className="pixel-btn-emerald flex items-center gap-1.5 px-4 py-2 text-xs font-black cursor-pointer"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>📸 一键保存高清纪念封面 PNG</span>
+                  </button>
+                </div>
               </div>
               <canvas
                 ref={posterCanvasRef}
