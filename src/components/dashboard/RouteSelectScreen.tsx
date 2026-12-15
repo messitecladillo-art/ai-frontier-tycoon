@@ -70,6 +70,7 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
   const [selectedRoute, setSelectedRoute] = React.useState<CareerRoute>('grad');
   const [customName, setCustomName] = React.useState('');
   const [importError, setImportError] = React.useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = React.useState(false);
   const [localSlots] = React.useState<SavedSlotSummary[]>(() => readLocalSlots());
   const fileRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -323,11 +324,41 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
           <div className="mt-2 text-center text-xs font-bold text-rose-400">{importError}</div>
         )}
 
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-400">
           <span className="flex items-center gap-1">
-            <Cpu className="h-3.5 w-3.5 text-cyan-500" /> 通关后支持无尽沙盒继续冲击 IPO &amp; Arena #1 · 8-Bit 音效 · 本地自动存档
+            <Cpu className="h-3.5 w-3.5 text-cyan-500" /> 通关后支持无尽沙盒继续冲击 IPO &amp; Arena #1 · 5 轨混响音景 · 3 槽位本地存档
           </span>
+          <button
+            type="button"
+            onClick={() => setGuideOpen((v) => !v)}
+            className="text-amber-300 underline hover:text-amber-200 cursor-pointer"
+          >
+            {guideOpen ? '收起 v15.0 玩法速览 ▲' : '📖 v15.0 全功能与快捷键速览 ▼'}
+          </button>
         </div>
+
+        {guideOpen && (
+          <div className="pixel-panel-dark mt-2.5 grid gap-2.5 p-3.5 text-left text-[11px] text-slate-300 sm:grid-cols-3">
+            <div>
+              <div className="font-black text-cyan-300">🚶 像素开放世界</div>
+              <p className="mt-1 leading-relaxed">
+                WASD / 点击地面漫游 14 大厂、星光咖啡馆与四季喷泉广场；按 <code className="text-amber-300">1~9</code> 秒开底部星露谷快捷栏，按 <code className="text-amber-300">P</code> 拍拍立得明信片，按 <code className="text-amber-300">T</code> 问随身小像素 AI 导师！
+              </p>
+            </div>
+            <div>
+              <div className="font-black text-amber-300">📈 全真虚拟市场</div>
+              <p className="mt-1 leading-relaxed">
+                14 巨头多空股票 + 4 只 AI 主题 ETF 篮子 + 每周分红 + GPU 期货 + VC 融资敲钟 + 大厂门前快车道下单 + 后期发布你的第 15 巨头旗舰模型并现场试聊！
+              </p>
+            </div>
+            <div>
+              <div className="font-black text-emerald-300">🔬 零门槛科普到 CS336</div>
+              <p className="mt-1 leading-relaxed">
+                内置 20 题防坑反诈、AI 百年简史馆、14 大模型 1v1 横评、30 天成长路线图、现实电脑跑 Ollama 速查器，以及 6 座浏览器真算 CS336 实验台（可导出真实 Python Agent 代码）！
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

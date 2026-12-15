@@ -11,8 +11,8 @@ import { ALL_COMPANIES } from '@/engine/game/worldData';
 import { useGameStore } from '@/store/gameStore';
 
 describe('Phase C: Mass-Adoption AI Literacy Quiz & 5-Tier Rank Engine', () => {
-  it('provides 16 balanced myth-busting questions spanning all 4 literacy categories', () => {
-    expect(AI_LITERACY_QUIZ.length).toBe(16);
+  it('provides 20 balanced myth-busting & anti-scam questions spanning all 4 literacy categories', () => {
+    expect(AI_LITERACY_QUIZ.length).toBe(20);
     const categories = new Set(AI_LITERACY_QUIZ.map((q) => q.category));
     expect(categories.size).toBe(4);
     for (const q of AI_LITERACY_QUIZ) {

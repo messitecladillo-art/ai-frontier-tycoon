@@ -1,8 +1,10 @@
-# 算力纪元：AI 全球智算漫游记 (v14.0 Stardew × To the Moon Complete Flagship)
+# 算力纪元：AI 全球智算漫游记 (v15.0 Stardew × To the Moon Flagship Complete Edition)
 
 一款面向大众的 **《星露谷物语》×《去月球》级 2D 写实像素开放世界 RPG + 全真虚拟智算市场 + Stanford CS336 原理实验台 + AI 认知反诈普及平台** Web 游戏。严格区分 **应用层（零公式起步）**、**虚拟市场层（金融与算力博弈）** 与 **原理层（6 大浏览器真算实验台 + 30 秒大白话导读）**，按三阶段成长曲线渐进解锁。
 
-## v14.0 旗舰亮点总览
+## v15.0 十五代大成旗舰亮点总览
+- **💬 第 15 巨头「自研大模型现场试聊 Playground」**：发布你的旗舰大模型后当场对话试跑（商业报价 / 数学陷阱 / 显存架构 / 红队越狱），回复真实映射你在 Lab 0~5 调校的 `Temperature / 语料排毒 / OOM / GRPO 慢思考 <think> / RLHF 对齐 / MCP 防注入护栏`！
+- **🛡️ 20 道满贯 AI 科普与家庭反诈防坑题库**：新增 AI 换脸视频借钱家庭暗语、2980 元 AI 割韭菜课识破、体检单迷信 AI 边界、企业涉密合同脱敏 4 大高频生活真题！
 - **🎬 《去月球》过场剧院电影感升级 + 全局像素风安全熔断盾 (`ErrorBoundary`) + 首屏 `<300 kB` 极速加载**：过场支持自动播放模式、全键盘操作与主角衣橱穿搭实时同步；Lab 2 Mini-RAG 支持注入你自己粘贴的私有文档实时验证 Top-1 余弦检索；全站级 `ErrorBoundary` 防止极端旧存档白屏并把首屏主包压入 `<300 kB`！
 - **💻 Lab 3 现实工具箱「我家电脑能跑什么本地开源大模型？」**：覆盖 6 档真实设备（`RTX 4060 8GB` / `MacBook 16GB` / `RTX 4090 24GB` / `Mac Studio 64GB` / `A100 80GB` / `8×H100`），用真实 INT4 量化与显存带宽公式速查可流畅跑的开源大模型与一键复制 `ollama run` 命令！
 - **📺 《星露谷》风「智算晨间算力电视台」**：拆门口信箱顺手看晨间 CRT 电视，实时播报四季气候、盛典提醒、下周行业密探风向与看好标的！
@@ -70,7 +72,7 @@
 ```bash
 npm install
 npm run dev       # 启动本地开发服务 (默认 http://localhost:5173)
-npm run test      # 运行 Vitest 全量自动化测试 (22 suites / 73 tests，含完整 12 周 E2E 战役压测)
+npm run test      # 运行 Vitest 全量自动化测试 (23 suites / 74 tests，含完整 12 周 E2E 战役压测)
 npm run typecheck # TypeScript 严格类型校验
 npm run build     # 生产级代码分割打包 (0 警告)
 ```

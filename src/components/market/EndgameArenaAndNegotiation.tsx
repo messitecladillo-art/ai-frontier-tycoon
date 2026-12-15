@@ -17,6 +17,11 @@ import {
   type NegotiationTarget,
   type NegotiationTurn,
 } from '@/engine/ai/negotiationEngine';
+import {
+  PLAYGROUND_PRESETS,
+  runOwnModelPlayground,
+  type OwnModelPlaygroundReply,
+} from '@/engine/game/ownModelPlayground';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import {
   computePlayerValuation,
@@ -64,6 +69,8 @@ export const EndgameArenaAndNegotiation: React.FC = () => {
     market.ownModel.strategy
   );
   const [draftPrice, setDraftPrice] = React.useState(market.ownModel.pricePer1MTokensRmb);
+  const [pgInput, setPgInput] = React.useState(PLAYGROUND_PRESETS[0].prompt);
+  const [pgReply, setPgReply] = React.useState<OwnModelPlaygroundReply | null>(null);
 
   const livePerf = evaluateOwnModelPerformance({
     ownModel: market.ownModel.launched
@@ -587,6 +594,65 @@ export const EndgameArenaAndNegotiation: React.FC = () => {
                       切闭源 API
                     </button>
                   </div>
+                </div>
+
+                {/* Live Playground: Chat Directly With Your Own Launched 15th Giant Model! */}
+                <div className="pixel-panel-dark space-y-2.5 border-cyan-500/45 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-black text-cyan-300">
+                      💬 现场试聊你的第 15 巨头模型「{market.ownModel.modelName}」（真实映射 Lab 0~5 调校参数！）
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPgReply(runOwnModelPlayground(state, pgInput))}
+                      className="pixel-btn-cyan px-3 py-1 text-[11px] font-black cursor-pointer"
+                    >
+                      ▶ 现场试跑回答
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PLAYGROUND_PRESETS.map((pr) => (
+                      <button
+                        key={pr.id}
+                        type="button"
+                        onClick={() => {
+                          setPgInput(pr.prompt);
+                          setPgReply(runOwnModelPlayground(state, pr.prompt));
+                        }}
+                        className="pixel-btn px-2 py-1 text-[10px] font-bold text-slate-200 cursor-pointer"
+                      >
+                        {pr.label}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={pgInput}
+                    onChange={(e) => setPgInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') setPgReply(runOwnModelPlayground(state, pgInput));
+                    }}
+                    placeholder="向你自己训出的第 15 巨头旗舰模型提问..."
+                    className="pixel-panel-dark w-full px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                  {pgReply && (
+                    <div className="space-y-1.5 rounded border border-slate-700 bg-[#070b17] p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-pixel text-[10px] text-amber-300">
+                          实测评级：{pgReply.qualityTag}
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          {pgReply.diagnostics[0]}
+                        </span>
+                      </div>
+                      {pgReply.thinkingTrace && (
+                        <div className="border-l-2 border-violet-400 bg-violet-950/30 p-2 font-mono text-[10px] text-violet-200">
+                          {pgReply.thinkingTrace}
+                        </div>
+                      )}
+                      <div className="text-xs leading-relaxed text-emerald-100">{pgReply.answer}</div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

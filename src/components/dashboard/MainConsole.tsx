@@ -1578,6 +1578,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
               )}
               <button
                 type="button"
+                onClick={onOpenPassport}
+                className="pixel-btn-cyan px-4 py-2 text-xs font-black cursor-pointer"
+              >
+                🗞️ 制作《智算时代周刊》封面 PNG
+              </button>
+              <button
+                type="button"
                 onClick={onOpenCodex}
                 className="pixel-btn px-4 py-2 text-xs font-bold text-amber-200 cursor-pointer"
               >
