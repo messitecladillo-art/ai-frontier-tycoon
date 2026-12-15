@@ -32,6 +32,8 @@ import type { CareerRoute, CompanyId, GameState, LabId, ViewMode, WorldSceneId }
 interface GameActions {
   startRoute: (route: CareerRoute, customName?: string) => void;
   resetGame: () => void;
+  continueEndlessMode: () => void;
+  dismissWeeklyReport: () => void;
   toggleSfxMute: () => void;
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
@@ -197,6 +199,24 @@ export const useGameStore = create<GameState & GameActions>()(
         const muted = get().sfxMuted;
         set({ ...createInitialGameState('grad', false), sfxMuted: muted });
       },
+
+      continueEndlessMode: () => {
+        const state = get();
+        pixelSfx.levelUp();
+        set({
+          endlessMode: true,
+          gameOutcome: 'playing',
+          pendingWeeklyReportWeek: null,
+          maxWeeks: Math.max(state.maxWeeks, state.week + 12),
+          latestToast: {
+            id: Date.now(),
+            text: '♾️ 已进入无尽智算沙盒模式！尽情冲刺 IPO、收购算力集群与 Chatbot Arena #1！',
+            tone: 'amber',
+          },
+        });
+      },
+
+      dismissWeeklyReport: () => set({ pendingWeeklyReportWeek: null }),
 
       toggleSfxMute: () => {
         const nextMuted = !get().sfxMuted;
@@ -1533,6 +1553,8 @@ export const useGameStore = create<GameState & GameActions>()(
         return {
           ...currentState,
           ...p,
+          endlessMode: p.endlessMode ?? false,
+          pendingWeeklyReportWeek: null,
           market: mergedMarket,
         };
       },

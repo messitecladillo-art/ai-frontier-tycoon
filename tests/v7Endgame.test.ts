@@ -169,5 +169,15 @@ describe('V7 Mid/Late-Game Progression: Dynamic Negotiation & 15th Global AI Ven
     });
     expect(perfCheck.leaderboard.length).toBe(7);
     expect(perfCheck.leaderboard.some((r) => r.isPlayer && r.rank <= 4)).toBe(true);
+
+    // Verify Weekly Report modal trigger + Endless Mode transition after victory
+    store.getState().advanceWeek();
+    expect(store.getState().pendingWeeklyReportWeek).toBe(1);
+    store.getState().dismissWeeklyReport();
+    expect(store.getState().pendingWeeklyReportWeek).toBeNull();
+
+    store.getState().continueEndlessMode();
+    expect(store.getState().endlessMode).toBe(true);
+    expect(store.getState().gameOutcome).toBe('playing');
   });
 });

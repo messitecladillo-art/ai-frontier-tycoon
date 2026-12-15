@@ -176,6 +176,8 @@ export interface GameState {
   financialHistory: WeeklyFinancialReport[];
   activeView: ViewMode;
   activeCrisisModalId: string | null;
+  pendingWeeklyReportWeek: number | null;
+  endlessMode: boolean;
   latestToast: { id: number; text: string; tone: 'cyan' | 'amber' | 'emerald' | 'rose' } | null;
   gameOutcome: 'playing' | 'victory' | 'bankrupt';
 }

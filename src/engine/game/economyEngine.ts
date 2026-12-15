@@ -105,6 +105,8 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     financialHistory: [],
     activeView: 'world',
     activeCrisisModalId: null,
+    pendingWeeklyReportWeek: null,
+    endlessMode: false,
     latestToast: null,
     gameOutcome: 'playing',
   };
@@ -416,6 +418,7 @@ export function advanceWeekPure(state: GameState): GameState {
   const nextReputation = Math.max(0, Math.min(100, state.reputation + repDelta));
 
   const appMasteryVictory =
+    !state.endlessMode &&
     nextCash >= state.targetCashRmb &&
     (state.completedLabs.lab5 ||
       (state.completedAppTaskIds.length >= 6 && state.stack.ownedGpuIds.length > 0));
@@ -425,7 +428,7 @@ export function advanceWeekPure(state: GameState): GameState {
     gameOutcome = 'bankrupt';
   } else if (appMasteryVictory) {
     gameOutcome = 'victory';
-  } else if (nextWeek > state.maxWeeks) {
+  } else if (!state.endlessMode && nextWeek > state.maxWeeks) {
     gameOutcome = nextCash >= state.targetCashRmb ? 'victory' : 'bankrupt';
   }
 
@@ -450,7 +453,7 @@ export function advanceWeekPure(state: GameState): GameState {
     : 120000;
 
   const stepped = state.market
-    ? stepVirtualMarketWeek(state.market, Math.min(state.maxWeeks, nextWeek), {
+    ? stepVirtualMarketWeek(state.market, state.endlessMode ? nextWeek : Math.min(state.maxWeeks, nextWeek), {
         completedCompanies,
         ownedOpenModelsCount: state.ownedOpenModels.length,
         playerLocalGpuActive: state.stack.deployMode === 'local_gpu' && !state.stack.isOom,
@@ -512,13 +515,14 @@ export function advanceWeekPure(state: GameState): GameState {
 
   return {
     ...state,
-    week: Math.min(state.maxWeeks, nextWeek),
+    week: state.endlessMode ? nextWeek : Math.min(state.maxWeeks, nextWeek),
     cashRmb: finalCash,
     computeCredits: nextCredits,
     reputation: nextReputation,
     market: updatedMarket,
     financialHistory: [...state.financialHistory, enrichedReport],
     activeCrisisModalId: gameOutcome === 'playing' && nextCrisis ? nextCrisis.id : null,
+    pendingWeeklyReportWeek: enrichedReport.week,
     gameOutcome,
   };
 }

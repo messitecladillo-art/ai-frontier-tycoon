@@ -1,0 +1,188 @@
+import React from 'react';
+import { ArrowRight, Globe, Newspaper, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import {
+  getActivePolicyShock,
+  getMidLateUnlockStatus,
+  WORLD_EPOCHS,
+} from '@/engine/game/virtualMarket';
+import type { GameState } from '@/engine/game/types';
+import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
+
+interface WeeklyReportModalProps {
+  gameState: GameState;
+  onClose: () => void;
+  onOpenMarket: () => void;
+}
+
+export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
+  gameState,
+  onClose,
+  onOpenMarket,
+}) => {
+  const reportWeek = gameState.pendingWeeklyReportWeek;
+  const report =
+    reportWeek !== null
+      ? gameState.financialHistory.find((r) => r.week === reportWeek) ??
+        gameState.financialHistory[gameState.financialHistory.length - 1]
+      : null;
+
+  React.useEffect(() => {
+    if (!report) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Enter') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [report, onClose]);
+
+  if (!report || gameState.gameOutcome !== 'playing') return null;
+
+  const isProfit = report.netProfitRmb >= 0;
+  const epoch = WORLD_EPOCHS[gameState.market.epochIndex] ?? WORLD_EPOCHS[0];
+  const latestChronicle = gameState.market.chronicle[0];
+  const activePolicy = getActivePolicyShock(gameState.market);
+  const completedLabsCount = Object.values(gameState.completedLabs).filter(Boolean).length;
+  const unlock = getMidLateUnlockStatus({
+    week: gameState.week,
+    ownedGpuIds: gameState.stack.ownedGpuIds,
+    isOom: gameState.stack.isOom,
+    completedTasksCount: gameState.completedAppTaskIds.length,
+    completedLabsCount,
+    completedRoundsCount: gameState.market.capital.completedRounds.length,
+    ownModelLaunched: gameState.market.ownModel.launched,
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+      <div
+        className={`w-full max-w-xl p-5 ${
+          isProfit ? 'pixel-panel-emerald' : 'pixel-panel-crimson'
+        }`}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="pixel-panel-dark flex h-16 w-16 shrink-0 items-center justify-center">
+              <PixelSpritePortrait character="founder" size={60} animateWalk />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-pixel bg-black/45 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                  WEEK {report.week} 结算战报
+                </span>
+                <span className="font-pixel bg-cyan-950 px-1.5 py-0.5 text-[10px] text-cyan-300">
+                  {epoch.code} · {epoch.title}
+                </span>
+              </div>
+              <h2 className="mt-1 flex items-center gap-1.5 text-lg font-black text-white">
+                {isProfit ? (
+                  <TrendingUp className="h-5 w-5 text-emerald-400" />
+                ) : (
+                  <TrendingDown className="h-5 w-5 text-rose-400" />
+                )}
+                本周净利润：
+                <span className={isProfit ? 'text-amber-300' : 'text-rose-300'}>
+                  {isProfit ? '+' : ''}¥{report.netProfitRmb.toLocaleString()}
+                </span>
+              </h2>
+              <div className="font-mono text-xs text-slate-300">
+                结算后账面现金：<strong className="text-white">¥{gameState.cashRmb.toLocaleString()}</strong>{' '}
+                · 声誉 {gameState.reputation}/100 · {unlock.currentPhaseLabel}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Receipt Breakdown */}
+        <div className="pixel-panel-dark mt-4 grid gap-2 p-3 font-mono text-xs sm:grid-cols-2">
+          <div className="flex justify-between text-emerald-300">
+            <span>+ 合同/自研 API 营收</span>
+            <span>+¥{report.revenueRmb.toLocaleString()}</span>
+          </div>
+          <div className="flex justify-between text-lime-300">
+            <span>+ 行业/并网/合规红利</span>
+            <span>+¥{report.eventBonusRmb.toLocaleString()}</span>
+          </div>
+          <div className="flex justify-between text-cyan-300">
+            <span>- API / 本地算力电费</span>
+            <span>-¥{report.apiOrComputeCostRmb.toLocaleString()}</span>
+          </div>
+          <div className="flex justify-between text-slate-300">
+            <span>- 固定开支与息费</span>
+            <span>-¥{report.fixedOpsCostRmb.toLocaleString()}</span>
+          </div>
+          {(report.hallucinationPenaltyRmb > 0 || report.oomPenaltyRmb > 0) && (
+            <div className="flex justify-between font-bold text-rose-400 sm:col-span-2">
+              <span>- 幻觉 ({report.effectiveHallucinationPct}%) 与 OOM 事故赔付</span>
+              <span>-¥{(report.hallucinationPenaltyRmb + report.oomPenaltyRmb).toLocaleString()}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Market & World Wire */}
+        {latestChronicle && (
+          <div className="pixel-panel-dark mt-3 space-y-1.5 border-l-2 border-cyan-400 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-black text-cyan-300">
+                <Newspaper className="h-3.5 w-3.5" />
+                第 {gameState.week} 周全球智算快讯
+              </span>
+              <span className="font-mono text-[11px]">
+                <span className="text-emerald-400">
+                  领涨 {latestChronicle.topGainerTicker} ({latestChronicle.topGainerPct >= 0 ? '+' : ''}
+                  {latestChronicle.topGainerPct}%)
+                </span>
+                <span className="mx-1.5 text-slate-600">|</span>
+                <span className="text-rose-400">
+                  领跌 {latestChronicle.topLoserTicker} ({latestChronicle.topLoserPct >= 0 ? '+' : ''}
+                  {latestChronicle.topLoserPct}%)
+                </span>
+              </span>
+            </div>
+            <div className="font-bold text-white">{latestChronicle.headline}</div>
+            {activePolicy && (
+              <div className="text-[11px] text-amber-300">
+                🌍 地缘与能源冲击：{activePolicy.headline}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Events Log */}
+        {report.events.length > 0 && (
+          <div className="mt-3 max-h-24 space-y-1 overflow-y-auto px-1 text-[11px] text-slate-200">
+            {report.events.slice(0, 4).map((ev) => (
+              <div key={ev} className="flex items-start gap-1.5">
+                <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
+                <span>{ev}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenMarket();
+            }}
+            className="pixel-btn-cyan flex items-center gap-1.5 px-3.5 py-2 text-xs font-black cursor-pointer"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            <span>去全球交易所调仓 / 切路由</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="pixel-btn-amber flex items-center gap-1.5 px-5 py-2 text-xs font-black cursor-pointer"
+          >
+            <span>开启第 {gameState.week} 周</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

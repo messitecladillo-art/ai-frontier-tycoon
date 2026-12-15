@@ -57,6 +57,7 @@ interface PixelOpenWorldProps {
   gameState: GameState;
   onEnterScene: (scene: WorldSceneId) => void;
   onEnterLab: (lab: LabId) => void;
+  onOpenMarket: () => void;
 }
 
 function isCompanyId(scene: WorldSceneId): scene is CompanyId {
@@ -67,6 +68,7 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
   gameState,
   onEnterScene,
   onEnterLab,
+  onOpenMarket,
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const stateRef = React.useRef(gameState);
@@ -91,6 +93,7 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
   const actorsRef = React.useRef({
     founderX: 140,
     founderTargetX: null as number | null,
+    pendingAction: null as (() => void) | null,
     founderFacing: 0 as 0 | 1,
     founderWalking: false,
     lastStepSfxAt: 0,
@@ -295,18 +298,25 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
             action: () => onEnterScene('street_frontier'),
           },
           {
-            x: 342,
-            width: 82,
+            x: 332,
+            width: 78,
             label: '🔍 Lab 5 Agent指挥台',
             accent: '#f472b6',
             action: () => onEnterLab('lab5'),
           },
           {
-            x: 464,
-            width: 78,
+            x: 446,
+            width: 72,
             label: '🔍 Lab 3 显卡机柜',
             accent: '#fbbf24',
             action: () => onEnterLab('lab3'),
+          },
+          {
+            x: 558,
+            width: 82,
+            label: '📈 全球智算交易所',
+            accent: '#22d3ee',
+            action: () => onOpenMarket(),
           },
         ];
       }
@@ -336,7 +346,7 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
         },
       ];
     },
-    [onEnterLab, onEnterScene]
+    [onEnterLab, onEnterScene, onOpenMarket]
   );
 
   React.useEffect(() => {
@@ -350,9 +360,11 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         actorsRef.current.keys.left = true;
         actorsRef.current.founderTargetX = null;
+        actorsRef.current.pendingAction = null;
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
         actorsRef.current.keys.right = true;
         actorsRef.current.founderTargetX = null;
+        actorsRef.current.pendingAction = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') {
         const zones = getZonesForScene(stateRef.current.currentScene);
         const fx = actorsRef.current.founderX;
@@ -502,15 +514,23 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
         ctx.strokeRect(bx, by, bw, bh);
 
         ctx.fillStyle = '#090d1a';
-        ctx.fillRect(c.streetX - 26, by - 22, 52, 16);
+        ctx.fillRect(c.streetX - 28, by - 22, 56, 16);
         ctx.strokeStyle = c.accentColor;
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(c.streetX - 26, by - 22, 52, 16);
-        ctx.fillStyle = c.accentColor;
-        ctx.font = 'bold 9px "Silkscreen", monospace';
+        ctx.strokeRect(c.streetX - 28, by - 22, 56, 16);
+        const asset = gs.market?.companies?.[c.id];
+        const pctStr = asset
+          ? `${asset.weeklyChangePct >= 0 ? '+' : ''}${asset.weeklyChangePct}%`
+          : c.iconGlyph;
+        ctx.fillStyle = asset
+          ? asset.weeklyChangePct >= 0
+            ? '#34d399'
+            : '#fb7185'
+          : c.accentColor;
+        ctx.font = 'bold 8px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(c.iconGlyph, c.streetX, by - 14);
+        ctx.fillText(`${asset ? asset.ticker : c.iconGlyph} ${asset ? pctStr : ''}`.trim(), c.streetX, by - 14);
 
         for (let wx = bx + 10; wx <= bx + bw - 22; wx += 22) {
           ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -549,6 +569,11 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
           ctx.font = 'bold 10px monospace';
           ctx.fillText('✓', c.streetX + bw / 2 - 11, by - 14.5);
         }
+
+        // Real-life iconic founder standing outside storefront greeting passersby!
+        const npcFacing: 0 | 1 = founderX >= c.streetX + 18 ? 0 : 1;
+        const npcIdleFrame = isNear ? Math.floor(now / 260) % 4 : 0;
+        drawSprite(ctx, c.npcSprite, c.streetX + 20, FLOOR_Y + 3, npcFacing, npcIdleFrame, c.accentColor);
       });
 
       const drawGate = (gx: number, topLabel: string, botLabel: string, color: string) => {
@@ -583,19 +608,21 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
       now: number,
       founderX: number
     ) => {
-      const stage =
-        gs.cashRmb >= 120000 || gs.completedLabs.lab5
-          ? 3
-          : gs.cashRmb >= 20000 || gs.stack.ownedGpuIds.length > 0
-          ? 2
-          : 1;
+      const stage = gs.market?.ownModel?.launched
+        ? 4
+        : gs.cashRmb >= 120000 || gs.completedLabs.lab5
+        ? 3
+        : gs.cashRmb >= 20000 || gs.stack.ownedGpuIds.length > 0
+        ? 2
+        : 1;
 
-      ctx.fillStyle = stage === 1 ? '#1e1b2e' : stage === 2 ? '#141c33' : '#0f172a';
+      ctx.fillStyle =
+        stage === 1 ? '#1e1b2e' : stage === 2 ? '#141c33' : stage === 3 ? '#0f172a' : '#12182b';
       ctx.fillRect(0, 0, INTERNAL_W, FLOOR_Y);
-      ctx.fillStyle = stage === 1 ? '#2e253d' : '#1c2540';
+      ctx.fillStyle = stage === 1 ? '#2e253d' : stage === 4 ? '#232038' : '#1c2540';
       ctx.fillRect(0, FLOOR_Y, INTERNAL_W, INTERNAL_H - FLOOR_Y);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fillStyle = stage === 4 ? 'rgba(251,191,36,0.05)' : 'rgba(255,255,255,0.03)';
       for (let y = 16; y < FLOOR_Y - 12; y += 20) {
         for (let x = 0; x < INTERNAL_W; x += 36) {
           ctx.fillRect(x, y, 32, 16);
@@ -607,13 +634,15 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
           ? 'LV.1 城中村出租屋（起步小窝）'
           : stage === 2
           ? 'LV.2 极客算力车库（初具规模）'
-          : 'LV.3 霓虹智算总部（商业帝国）';
+          : stage === 3
+          ? 'LV.3 霓虹智算总部（商业帝国）'
+          : `LV.4 全球第 15 巨头总部 · Arena #${gs.market?.ownModel?.arenaRank ?? 1}`;
       ctx.fillStyle = '#090d1a';
-      ctx.fillRect(216, 12, 208, 20);
-      ctx.strokeStyle = stage === 3 ? '#fbbf24' : '#38bdf8';
+      ctx.fillRect(190, 12, 260, 20);
+      ctx.strokeStyle = stage >= 3 ? '#fbbf24' : '#38bdf8';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(216, 12, 208, 20);
-      ctx.fillStyle = stage === 3 ? '#fde68a' : '#7dd3fc';
+      ctx.strokeRect(190, 12, 260, 20);
+      ctx.fillStyle = stage >= 3 ? '#fde68a' : '#7dd3fc';
       ctx.font = 'bold 10px "Noto Sans SC", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -637,29 +666,29 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
       drawExitDoor(216, '🚀 先锋新区', '#fb7185');
 
       // Agent Desk (Lab 5)
-      const nearAgentDesk = Math.abs(founderX - 342) < 44;
+      const nearAgentDesk = Math.abs(founderX - 332) < 42;
       ctx.fillStyle = '#252f52';
-      ctx.fillRect(302, FLOOR_Y - 26, 80, 26);
+      ctx.fillRect(294, FLOOR_Y - 26, 76, 26);
       ctx.fillStyle = '#090f20';
-      ctx.fillRect(312, FLOOR_Y - 56, 60, 28);
+      ctx.fillRect(304, FLOOR_Y - 56, 56, 28);
       ctx.strokeStyle = nearAgentDesk ? '#ffffff' : '#f472b6';
       ctx.lineWidth = 2;
-      ctx.strokeRect(312, FLOOR_Y - 56, 60, 28);
+      ctx.strokeRect(304, FLOOR_Y - 56, 56, 28);
       ctx.fillStyle = '#22d3ee';
-      ctx.fillRect(321, FLOOR_Y - 46, 8, 8);
+      ctx.fillRect(312, FLOOR_Y - 46, 8, 8);
       ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(338, FLOOR_Y - 49, 8, 8);
+      ctx.fillRect(328, FLOOR_Y - 49, 8, 8);
       ctx.fillStyle = '#34d399';
-      ctx.fillRect(355, FLOOR_Y - 44, 8, 8);
+      ctx.fillRect(344, FLOOR_Y - 44, 8, 8);
       ctx.fillStyle = '#f9a8d4';
       ctx.font = 'bold 9px "Noto Sans SC", sans-serif';
-      ctx.fillText('Agent指挥桌 (Lab5)', 342, FLOOR_Y - 66);
+      ctx.fillText('Agent桌 (Lab5)', 332, FLOOR_Y - 66);
 
       // Local GPU Rack (Lab 3)
       const hasGpu = gs.stack.ownedGpuIds.length > 0;
-      const nearRack = Math.abs(founderX - 464) < 42;
+      const nearRack = Math.abs(founderX - 446) < 38;
       ctx.fillStyle = hasGpu ? '#162436' : '#131726';
-      ctx.fillRect(440, FLOOR_Y - 72, 48, 72);
+      ctx.fillRect(422, FLOOR_Y - 72, 48, 72);
       ctx.strokeStyle = gs.stack.isOom
         ? '#fb7185'
         : nearRack
@@ -668,11 +697,11 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
         ? '#76b900'
         : '#3b4a73';
       ctx.lineWidth = 2;
-      ctx.strokeRect(440, FLOOR_Y - 72, 48, 72);
+      ctx.strokeRect(422, FLOOR_Y - 72, 48, 72);
       for (let r = 0; r < 4; r++) {
         const ry = FLOOR_Y - 64 + r * 15;
         ctx.fillStyle = hasGpu ? '#24354d' : '#1b2036';
-        ctx.fillRect(446, ry, 36, 10);
+        ctx.fillRect(428, ry, 36, 10);
         const blink = Math.floor(now / 260 + r) % 2 === 0;
         ctx.fillStyle = gs.stack.isOom
           ? blink
@@ -683,10 +712,27 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
             ? '#76b900'
             : '#22d3ee'
           : '#475569';
-        ctx.fillRect(474, ry + 3, 5, 4);
+        ctx.fillRect(456, ry + 3, 5, 4);
       }
       ctx.fillStyle = hasGpu ? '#bef264' : '#94a3b8';
-      ctx.fillText(hasGpu ? '自有老黄机柜' : '空机位(云API)', 464, FLOOR_Y - 82);
+      ctx.fillText(hasGpu ? '老黄机柜' : '空机位(云API)', 446, FLOOR_Y - 82);
+
+      // Global AI Exchange Bloomberg Terminal Kiosk!
+      const nearExchange = Math.abs(founderX - 558) < 42;
+      ctx.fillStyle = '#0b1829';
+      ctx.fillRect(522, FLOOR_Y - 72, 72, 72);
+      ctx.strokeStyle = nearExchange ? '#ffffff' : '#22d3ee';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(522, FLOOR_Y - 72, 72, 72);
+      // Mini live candlestick pixel bars on screen
+      for (let i = 0; i < 6; i++) {
+        const h = 8 + Math.round(((Math.sin(now / 280 + i * 1.1) + 1) / 2) * 26);
+        ctx.fillStyle = i % 3 === 1 ? '#fb7185' : '#34d399';
+        ctx.fillRect(530 + i * 10, FLOOR_Y - 22 - h, 6, h);
+      }
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = 'bold 9px "Noto Sans SC", sans-serif';
+      ctx.fillText('📈 全球交易所', 558, FLOOR_Y - 82);
     };
 
     const drawCompanyInterior = (
@@ -857,13 +903,18 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
         a.founderWalking = true;
       } else if (a.founderTargetX !== null) {
         const diff = a.founderTargetX - a.founderX;
-        if (Math.abs(diff) <= 3) {
+        if (Math.abs(diff) <= 4) {
           a.founderX = a.founderTargetX;
           a.founderTargetX = null;
           a.founderWalking = false;
+          if (a.pendingAction) {
+            const act = a.pendingAction;
+            a.pendingAction = null;
+            act();
+          }
         } else {
           const d = diff > 0 ? 1 : -1;
-          a.founderX += d * 145 * dt;
+          a.founderX += d * 155 * dt;
           a.founderFacing = d > 0 ? 0 : 1;
           a.founderWalking = true;
         }
@@ -1042,11 +1093,14 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
     const hit = zones.find((z) => Math.abs(z.x - clickX) <= z.width / 2);
     if (hit) {
       if (Math.abs(actorsRef.current.founderX - hit.x) <= hit.width / 2 + 16) {
+        actorsRef.current.pendingAction = null;
         hit.action();
       } else {
         actorsRef.current.founderTargetX = hit.x;
+        actorsRef.current.pendingAction = hit.action;
       }
     } else {
+      actorsRef.current.pendingAction = null;
       actorsRef.current.founderTargetX = Math.max(24, Math.min(INTERNAL_W - 24, clickX));
     }
   };
