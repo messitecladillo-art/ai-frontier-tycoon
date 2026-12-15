@@ -3,6 +3,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
+import { findNewlyUnlockedAchievements } from '@/engine/game/achievements';
 import {
   BOT_EVOLUTION_TIERS,
   STUDIO_DECOR_CATALOG,
@@ -76,6 +77,7 @@ interface GameActions {
   evolveCompanionBot: () => { ok: boolean; message: string };
   renameCompanionBot: (name: string) => void;
   petStudioCat: () => void;
+  syncAchievements: () => string[];
   importSaveState: (raw: Partial<GameState>) => { ok: boolean; message: string };
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
@@ -700,6 +702,29 @@ export const useGameStore = create<GameState & GameActions>()(
             tone: 'amber',
           },
         });
+      },
+
+      syncAchievements: () => {
+        const state = get();
+        if (!state.started) return [];
+        const newly = findNewlyUnlockedAchievements(state);
+        if (newly.length === 0) return [];
+        const totalCredits = newly.reduce((s, a) => s + a.rewardCredits, 0);
+        const titles = newly.map((a) => `${a.emoji}「${a.title}」`).join('、');
+        pixelSfx.festivalFanfare();
+        set({
+          unlockedAchievementIds: [
+            ...(state.unlockedAchievementIds ?? []),
+            ...newly.map((a) => a.id),
+          ],
+          computeCredits: state.computeCredits + totalCredits,
+          latestToast: {
+            id: Date.now() + 3,
+            text: `🏆 成就解锁：${titles}（奖励 +${totalCredits}⚡）`,
+            tone: 'amber',
+          },
+        });
+        return newly.map((a) => a.id);
       },
 
       importSaveState: (raw) => {

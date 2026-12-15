@@ -142,6 +142,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     null
   );
   const [fadeAlpha, setFadeAlpha] = React.useState(0);
+  const [touchPadVisible, setTouchPadVisible] = React.useState(false);
 
   // Preload all 17 realistic character sprites + all 10 studio pixel scene PNGs
   const spritesRef = React.useRef<Partial<Record<CharacterSpriteId, HTMLImageElement>>>({});
@@ -1170,6 +1171,100 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           >
             <span className="font-pixel bg-black/35 px-1.5 py-0.5 text-[10px]">SPACE / E</span>
             <span>{promptHint.label}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Optional Touch / Mobile Virtual Gamepad Toggle & D-Pad */}
+      {!dialogueOpen && !overlayBlocked && (
+        <div className="pointer-events-auto absolute right-3 bottom-3 z-20 flex flex-col items-end gap-2">
+          {touchPadVisible && (
+            <div className="pixel-panel-dark grid grid-cols-3 gap-1 bg-[#0b1022]/90 p-2 backdrop-blur-xs">
+              <div />
+              <button
+                type="button"
+                onPointerDown={() => {
+                  ensureAudioUnlocked();
+                  actorsRef.current.keys.up = true;
+                }}
+                onPointerUp={() => {
+                  actorsRef.current.keys.up = false;
+                }}
+                onPointerLeave={() => {
+                  actorsRef.current.keys.up = false;
+                }}
+                className="pixel-btn flex h-9 w-9 items-center justify-center text-xs font-black text-white cursor-pointer"
+              >
+                ▲
+              </button>
+              <div />
+              <button
+                type="button"
+                onPointerDown={() => {
+                  ensureAudioUnlocked();
+                  actorsRef.current.keys.left = true;
+                }}
+                onPointerUp={() => {
+                  actorsRef.current.keys.left = false;
+                }}
+                onPointerLeave={() => {
+                  actorsRef.current.keys.left = false;
+                }}
+                className="pixel-btn flex h-9 w-9 items-center justify-center text-xs font-black text-white cursor-pointer"
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                onClick={() => promptHint?.action()}
+                className="pixel-btn-amber flex h-9 w-9 items-center justify-center text-[10px] font-black cursor-pointer"
+                title="互动"
+              >
+                A
+              </button>
+              <button
+                type="button"
+                onPointerDown={() => {
+                  ensureAudioUnlocked();
+                  actorsRef.current.keys.right = true;
+                }}
+                onPointerUp={() => {
+                  actorsRef.current.keys.right = false;
+                }}
+                onPointerLeave={() => {
+                  actorsRef.current.keys.right = false;
+                }}
+                className="pixel-btn flex h-9 w-9 items-center justify-center text-xs font-black text-white cursor-pointer"
+              >
+                ▶
+              </button>
+              <div />
+              <button
+                type="button"
+                onPointerDown={() => {
+                  ensureAudioUnlocked();
+                  actorsRef.current.keys.down = true;
+                }}
+                onPointerUp={() => {
+                  actorsRef.current.keys.down = false;
+                }}
+                onPointerLeave={() => {
+                  actorsRef.current.keys.down = false;
+                }}
+                className="pixel-btn flex h-9 w-9 items-center justify-center text-xs font-black text-white cursor-pointer"
+              >
+                ▼
+              </button>
+              <div />
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setTouchPadVisible((v) => !v)}
+            className="pixel-btn bg-[#0d1224]/85 px-2.5 py-1 text-[10px] font-bold text-slate-300 hover:text-white cursor-pointer"
+          >
+            {touchPadVisible ? '隐藏虚拟手柄' : '🎮 触控手柄'}
           </button>
         </div>
       )}

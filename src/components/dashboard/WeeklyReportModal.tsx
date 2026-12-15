@@ -119,6 +119,55 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
           )}
         </div>
 
+        {/* Multi-Week Cash & Net Profit SVG Sparkline */}
+        {gameState.financialHistory.length >= 2 && (() => {
+          const hist = gameState.financialHistory.slice(-10);
+          const W = 480;
+          const H = 82;
+          const cashes = hist.map((r) => r.cashAfterRmb);
+          const minC = Math.min(0, ...cashes);
+          const maxC = Math.max(10000, ...cashes);
+          const span = Math.max(1, maxC - minC);
+          const pts = hist
+            .map((r, idx) => {
+              const x = 18 + (idx / Math.max(1, hist.length - 1)) * (W - 36);
+              const y = H - 14 - ((r.cashAfterRmb - minC) / span) * (H - 26);
+              return `${x.toFixed(1)},${y.toFixed(1)}`;
+            })
+            .join(' ');
+          return (
+            <div className="pixel-panel-dark mt-3 p-2.5">
+              <div className="mb-1 flex items-center justify-between text-[10px] text-slate-400">
+                <span>📊 近期账面现金曲线 (W{hist[0].week} → W{hist[hist.length - 1].week})</span>
+                <span className="font-mono text-amber-300">
+                  峰值 ¥{Math.max(...cashes).toLocaleString()}
+                </span>
+              </div>
+              <svg viewBox={`0 0 ${W} ${H}`} className="h-16 w-full overflow-visible">
+                <polyline
+                  fill="none"
+                  stroke="#fbbf24"
+                  strokeWidth="2.5"
+                  points={pts}
+                />
+                {hist.map((r, idx) => {
+                  const x = 18 + (idx / Math.max(1, hist.length - 1)) * (W - 36);
+                  const y = H - 14 - ((r.cashAfterRmb - minC) / span) * (H - 26);
+                  return (
+                    <circle
+                      key={r.week}
+                      cx={x}
+                      cy={y}
+                      r="3.2"
+                      fill={r.netProfitRmb >= 0 ? '#34d399' : '#fb7185'}
+                    />
+                  );
+                })}
+              </svg>
+            </div>
+          );
+        })()}
+
         {/* Market & World Wire */}
         {latestChronicle && (
           <div className="pixel-panel-dark mt-3 space-y-1.5 border-l-2 border-cyan-400 p-3 text-xs">

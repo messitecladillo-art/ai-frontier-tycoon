@@ -98,6 +98,26 @@ export const App: React.FC = () => {
   }, [started, activeCutsceneId, activeView, currentScene, timeOfDayMinutes, state.week]);
 
   React.useEffect(() => {
+    if (!started) return;
+    state.syncAchievements();
+  }, [
+    started,
+    state.completedAppTaskIds.length,
+    state.stack.ownedGpuIds.length,
+    state.completedBulletinIds.length,
+    state.answeredQuizIds.length,
+    state.seenCafeCrossoverIds.length,
+    state.claimedFestivalWeeks.length,
+    state.ownedDecorIds.length,
+    state.botEvolutionTier,
+    state.market.capital.completedRounds.length,
+    state.market.ownModel.launched,
+    state.cashRmb >= 1_000_000,
+    Object.values(state.completedLabs).filter(Boolean).length,
+    Object.values(state.friendship).filter((h) => (h ?? 0) >= 5).length,
+  ]);
+
+  React.useEffect(() => {
     if (!latestToast) return;
     setVisibleToastId(latestToast.id);
     const t = window.setTimeout(() => {
@@ -107,7 +127,7 @@ export const App: React.FC = () => {
   }, [latestToast]);
 
   if (!started) {
-    return <RouteSelectScreen onStart={startRoute} />;
+    return <RouteSelectScreen onStart={startRoute} onImportSave={state.importSaveState} />;
   }
 
   const toastTone = {

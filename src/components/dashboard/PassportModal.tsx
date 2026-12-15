@@ -1,5 +1,6 @@
 import React from 'react';
-import { Award, CheckCircle2, MapPin, Sparkles, X } from 'lucide-react';
+import { Award, CheckCircle2, MapPin, Sparkles, Trophy, X } from 'lucide-react';
+import { ACHIEVEMENT_CATALOG } from '@/engine/game/achievements';
 import {
   ALL_COMPANIES,
   EAST_COMPANIES,
@@ -150,6 +151,36 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                       {done ? '★ 大师徽章' : '点击进台'}
                     </div>
                   </button>
+                );
+              })}
+            </div>
+          </div>
+          {/* 20 Steam-Style Pixel Achievements Showcase */}
+          <div className="border-t-2 border-slate-800 pt-4">
+            <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-black text-amber-300">
+              <Trophy className="h-4 w-4" /> 智算纪元荣誉成就墙 ({(gameState.unlockedAchievementIds ?? []).length} / {ACHIEVEMENT_CATALOG.length})
+            </h3>
+            <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-4">
+              {ACHIEVEMENT_CATALOG.map((ach) => {
+                const earned = (gameState.unlockedAchievementIds ?? []).includes(ach.id);
+                return (
+                  <div
+                    key={ach.id}
+                    className={`p-2.5 text-xs ${
+                      earned ? 'pixel-panel-emerald' : 'pixel-panel-dark opacity-60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-base">{earned ? ach.emoji : '🔒'}</span>
+                      <span className="font-mono text-[9px] text-amber-300">
+                        {earned ? '★ 已达成' : `+${ach.rewardCredits}⚡`}
+                      </span>
+                    </div>
+                    <div className="mt-1 font-black text-white">{ach.title}</div>
+                    <div className="mt-0.5 text-[10px] leading-snug text-slate-300">
+                      {ach.description}
+                    </div>
+                  </div>
                 );
               })}
             </div>

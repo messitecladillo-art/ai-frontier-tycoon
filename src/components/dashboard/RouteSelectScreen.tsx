@@ -1,11 +1,12 @@
 import React from 'react';
-import { Building2, Cpu, GraduationCap, Rocket, Sparkles, Terminal } from 'lucide-react';
+import { Building2, Cpu, GraduationCap, Rocket, Sparkles, Terminal, Upload } from 'lucide-react';
 import { ROUTE_PROFILES } from '@/engine/game/scenarios';
-import type { CareerRoute, CharacterSpriteId } from '@/engine/game/types';
+import type { CareerRoute, CharacterSpriteId, GameState } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
 interface RouteSelectScreenProps {
   onStart: (route: CareerRoute, companyName: string) => void;
+  onImportSave?: (raw: Partial<GameState>) => { ok: boolean; message: string };
 }
 
 const ALL_STAR_CAST: Array<{
@@ -33,9 +34,31 @@ const ALL_STAR_CAST: Array<{
   { id: 'npc_stepfun', label: '姜大昕', sub: 'StepFun', cls: 'text-teal-300', facing: 'left' },
 ];
 
-export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({ onStart }) => {
+export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
+  onStart,
+  onImportSave,
+}) => {
   const [selectedRoute, setSelectedRoute] = React.useState<CareerRoute>('grad');
   const [customName, setCustomName] = React.useState('');
+  const [importError, setImportError] = React.useState<string | null>(null);
+  const fileRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onImportSave) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as Partial<GameState>;
+        const res = onImportSave(parsed);
+        if (!res.ok) setImportError(res.message);
+      } catch {
+        setImportError('存档 JSON 格式解析失败');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
 
   const profile = ROUTE_PROFILES[selectedRoute];
 
@@ -195,7 +218,30 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({ onStart })
             <Rocket className="h-4 w-4" />
             <span>以「{profile.title}」开启智算漫游</span>
           </button>
+
+          {onImportSave && (
+            <>
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="pixel-btn flex w-full shrink-0 items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-bold text-cyan-200 sm:w-auto cursor-pointer"
+              >
+                <Upload className="h-4 w-4" />
+                <span>导入存档</span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportFile}
+                className="hidden"
+              />
+            </>
+          )}
         </div>
+        {importError && (
+          <div className="mt-2 text-center text-xs font-bold text-rose-400">{importError}</div>
+        )}
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-500">
           <span className="flex items-center gap-1">
