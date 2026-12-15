@@ -7,6 +7,7 @@ import { useGameStore } from '@/store/gameStore';
 
 const STATIC_SCENES: Array<{ id: WorldSceneId; label: string }> = [
   { id: 'home', label: '温馨基地' },
+  { id: 'town_hub', label: '2D中心镇' },
   { id: 'street_west', label: '西区硅谷' },
   { id: 'street_east', label: '东区江南' },
   { id: 'street_frontier', label: '先锋海港' },

@@ -27,6 +27,24 @@ import {
   resolveHotspotClickMode,
   type ClickBox,
 } from '@/engine/world/hotspotHitTest';
+import { TOWN_HUB_MAP } from '@/engine/world/maps/townHubMap';
+import {
+  buildWalkableGrid,
+  findGridPath,
+  getAllMapColliders,
+  moveWithSlidingCollision,
+  updateCamera2D,
+  type Vec2,
+} from '@/engine/world/tilemapPhysics';
+import { drawTilemapWorld, drawTown2DMinimap } from '@/engine/world/tilemapRenderer';
+import {
+  ALL_BUILDING_ART_IDS,
+  type BuildingArtId,
+  type MapPickupNode,
+} from '@/engine/world/tilemapTypes';
+
+const TOWN_HUB_COLLIDERS = getAllMapColliders(TOWN_HUB_MAP);
+const TOWN_HUB_WALK_GRID = buildWalkableGrid(TOWN_HUB_MAP);
 import { drawHqBespokeAtmosphere } from '@/engine/world/hqAtmosphereRenderer';
 import {
   drawLivingTownBackgroundLife,
@@ -124,6 +142,10 @@ interface FullScreenRpgWorldProps {
   onPetBot: () => void;
   onPetCat: () => void;
   onTickClock: (deltaMinutes: number) => void;
+  onCollectTownPickup?: (pickup: MapPickupNode) => void;
+  onOpenGpuStall?: () => void;
+  onBenchRest?: (benchId: string) => void;
+  onOpenDungeon?: () => void;
 }
 
 function isCompanyScene(scene: WorldSceneId): scene is CompanyId {
@@ -159,6 +181,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   onPetBot,
   onPetCat,
   onTickClock,
+  onCollectTownPickup,
+  onOpenGpuStall,
+  onBenchRest,
+  onOpenDungeon,
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const stateRef = React.useRef(gameState);
@@ -190,9 +216,17 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     };
   }, []);
 
-  // Preload all 17 realistic character sprites + all 24 studio pixel scenes (WebP-first with PNG fallback!)
+  // Preload all 17 realistic character sprites + all 24 studio pixel scenes + 9 2D town building sprites
   const spritesRef = React.useRef<Partial<Record<CharacterSpriteId, HTMLImageElement>>>({});
   const sceneArtRef = React.useRef<Partial<Record<SceneArtId, HTMLImageElement>>>({});
+  const buildingArtRef = React.useRef<Partial<Record<BuildingArtId, HTMLImageElement>>>({});
+  const collectedPickupsRef = React.useRef<{ week: number; ids: Set<string> }>({
+    week: gameState.week,
+    ids: new Set(),
+  });
+  if (collectedPickupsRef.current.week !== gameState.week) {
+    collectedPickupsRef.current = { week: gameState.week, ids: new Set() };
+  }
   React.useEffect(() => {
     let alive = true;
     const priorityArtId = getSceneArtId(stateRef.current.currentScene, stateRef.current);
@@ -210,6 +244,18 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       }
       void preloadImageAsset(key, true).then((img) => {
         if (alive && img) sceneArtRef.current[id] = img;
+      });
+    });
+
+    ALL_BUILDING_ART_IDS.forEach((id) => {
+      const key = `/buildings/${id}.png`;
+      const cached = getCachedImageAsset(key);
+      if (cached) {
+        buildingArtRef.current[id] = cached;
+        return;
+      }
+      void preloadImageAsset(key, true).then((img) => {
+        if (alive && img) buildingArtRef.current[id] = img;
       });
     });
 
@@ -234,8 +280,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     px: 318,
     py: 274,
     camX: 0,
+    camY: 0,
     targetX: null as number | null,
     targetY: null as number | null,
+    pathQueue: [] as Vec2[],
     pendingAction: null as (() => void) | null,
     facing: 0 as 0 | 1,
     walking: false,
@@ -280,29 +328,42 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       setFadeAlpha(0.95);
       const t = window.setTimeout(() => setFadeAlpha(0), 130);
 
+      const prevScene = a.lastScene;
       if (gameState.currentScene === 'home') {
         a.px = 318;
         a.py = 286;
         a.camX = 0;
+        a.camY = 0;
+      } else if (gameState.currentScene === 'town_hub') {
+        const sp = TOWN_HUB_MAP.spawns[prevScene] ?? TOWN_HUB_MAP.defaultSpawn;
+        a.px = sp.x;
+        a.py = sp.y;
+        a.camX = Math.max(0, Math.min(TOWN_HUB_MAP.width - RPG_W, sp.x - RPG_W / 2));
+        a.camY = Math.max(0, Math.min(TOWN_HUB_MAP.height - RPG_H, sp.y - RPG_H / 2));
       } else if (isStreetScene(gameState.currentScene)) {
         a.px = 136;
         a.py = 266;
         a.camX = 0;
+        a.camY = 0;
       } else if (gameState.currentScene === 'starlight_cafe') {
         a.px = 320;
         a.py = 272;
         a.camX = 0;
+        a.camY = 0;
       } else if (gameState.currentScene === 'festival_plaza') {
         a.px = 320;
         a.py = 310;
         a.camX = 0;
+        a.camY = 0;
       } else {
         a.px = 148;
         a.py = 266;
         a.camX = 0;
+        a.camY = 0;
       }
       a.targetX = null;
       a.targetY = null;
+      a.pathQueue = [];
       a.pendingAction = null;
       a.facing = 0;
       a.botX = Math.max(48, a.px - 44);
@@ -485,11 +546,85 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             rx: 44,
             ry: 16,
             clickBox: { left: 270, right: 370, top: 288, bottom: 322 },
-            label: '🚪 出门前往小镇（三区快轨 / 咖啡馆 / 喷泉广场）',
+            label: '🚪 推门走上 星屿智算中心镇（2D 开放小镇）',
             accent: '#fbbf24',
-            action: onOpenMap,
+            action: () => onEnterScene('town_hub'),
           },
         ];
+      }
+
+      if (scene === 'town_hub') {
+        const collected = collectedPickupsRef.current.ids;
+        const portalSpots: InteractiveHotspot[] = TOWN_HUB_MAP.portals.map((p) => ({
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          rx: p.rx,
+          ry: p.ry,
+          clickBox: p.clickBox,
+          maxAutoTriggerDist: p.maxAutoTriggerDist,
+          label: p.label,
+          accent: p.accent,
+          action: () => {
+            if (p.kind === 'scene' && p.targetScene) onEnterScene(p.targetScene);
+            else if (p.kind === 'market') onOpenMarket();
+            else if (p.kind === 'map') onOpenMap();
+            else if (p.kind === 'festival') onOpenFestivalStage();
+            else if (p.kind === 'bulletin') onOpenBulletin();
+            else if (p.kind === 'arena') onOpenArenaBattle();
+            else if (p.kind === 'dungeon') onOpenDungeon?.();
+            else if (p.kind === 'gpu_stall') {
+              if (onOpenGpuStall) onOpenGpuStall();
+              else onEnterLab('lab3');
+            } else if (p.kind === 'bench_chat') {
+              pixelSfx.coin();
+              if (onBenchRest) onBenchRest(p.id);
+              actorsRef.current.floatingTags.push({
+                id: performance.now() + 21,
+                x: actorsRef.current.px - actorsRef.current.camX,
+                y: actorsRef.current.py - actorsRef.current.camY - 58,
+                text: '🌸 灵感小憩 +6 精力',
+                color: '#f9a8d4',
+                bornAt: performance.now(),
+              });
+            }
+          },
+        }));
+
+        const pickupSpots: InteractiveHotspot[] = TOWN_HUB_MAP.pickups
+          .filter((pk) => !collected.has(pk.id))
+          .map((pk) => ({
+            id: `pickup_${pk.id}`,
+            x: pk.x,
+            y: pk.y,
+            rx: 22,
+            ry: 20,
+            clickBox: { left: pk.x - 16, right: pk.x + 16, top: pk.y - 22, bottom: pk.y + 8 },
+            maxAutoTriggerDist: 160,
+            label: `✦ 拾取「${pk.title}」`,
+            accent: '#fde047',
+            action: () => {
+              if (collectedPickupsRef.current.ids.has(pk.id)) return;
+              collectedPickupsRef.current.ids.add(pk.id);
+              pixelSfx.coin();
+              onCollectTownPickup?.(pk);
+              actorsRef.current.floatingTags.push({
+                id: performance.now() + 29,
+                x: pk.x - actorsRef.current.camX,
+                y: pk.y - actorsRef.current.camY - 24,
+                text:
+                  pk.rewardCredits > 0 && pk.rewardStamina > 0
+                    ? `+${pk.rewardCredits}⚡ +${pk.rewardStamina}精力`
+                    : pk.rewardCredits > 0
+                    ? `+${pk.rewardCredits}⚡`
+                    : `+${pk.rewardStamina}精力`,
+                color: '#fde047',
+                bornAt: performance.now(),
+              });
+            },
+          }));
+
+        return [...pickupSpots, ...portalSpots];
       }
 
       if (isStreetScene(scene)) {
@@ -605,9 +740,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             rx: 44,
             ry: 16,
             clickBox: { left: 264, right: 376, top: 296, bottom: 324 },
-            label: '🚪 离开星光咖啡馆（打开小镇快轨）',
+            label: '🚪 推门回到 星屿智算中心镇',
             accent: '#fbbf24',
-            action: onOpenMap,
+            action: () => onEnterScene('town_hub'),
           },
         ];
       }
@@ -782,6 +917,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       onPetCat,
       onTalkToFounder,
       onWaterPlant,
+      onCollectTownPickup,
+      onOpenGpuStall,
+      onBenchRest,
+      onOpenDungeon,
     ]
   );
 
@@ -877,9 +1016,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
       const gs = stateRef.current;
       const a = actorsRef.current;
+      const onTownHub = gs.currentScene === 'town_hub';
       const onStreet = isStreetScene(gs.currentScene);
-      const isOutdoors = onStreet || gs.currentScene === 'festival_plaza';
-      const worldW = onStreet ? STREET_WORLD_W : RPG_W;
+      const isOutdoors = onTownHub || onStreet || gs.currentScene === 'festival_plaza';
+      const worldW = onTownHub ? TOWN_HUB_MAP.width : onStreet ? STREET_WORLD_W : RPG_W;
       const minX = onStreet ? 26 : 52;
       const maxX = onStreet ? worldW - 26 : RPG_W - 52;
       const minY = onStreet ? 236 : gs.currentScene === 'festival_plaza' ? 204 : 210;
@@ -897,12 +1037,65 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           // Manual WASD input immediately cancels any prior click-to-walk / auto-enter target
           a.targetX = null;
           a.targetY = null;
+          a.pathQueue = [];
           a.pendingAction = null;
           const mag = Math.hypot(dx, dy);
-          a.px = Math.max(minX, Math.min(maxX, a.px + (dx / mag) * 155 * dt));
-          a.py = Math.max(minY, Math.min(maxY, a.py + (dy / mag) * 114 * dt));
+          if (onTownHub) {
+            const moved = moveWithSlidingCollision(
+              TOWN_HUB_MAP,
+              a.px,
+              a.py,
+              (dx / mag) * 165 * dt,
+              (dy / mag) * 145 * dt,
+              TOWN_HUB_COLLIDERS
+            );
+            a.px = moved.x;
+            a.py = moved.y;
+          } else {
+            a.px = Math.max(minX, Math.min(maxX, a.px + (dx / mag) * 155 * dt));
+            a.py = Math.max(minY, Math.min(maxY, a.py + (dy / mag) * 114 * dt));
+          }
           if (dx !== 0) a.facing = dx > 0 ? 0 : 1;
           a.walking = true;
+        } else if (onTownHub && a.pathQueue.length > 0) {
+          const wp = a.pathQueue[0];
+          const tdx = wp.x - a.px;
+          const tdy = wp.y - a.py;
+          const dist = Math.hypot(tdx, tdy);
+          const speed = 175 * dt;
+          if (dist <= Math.max(6, speed)) {
+            a.px = wp.x;
+            a.py = wp.y;
+            a.pathQueue.shift();
+            if (a.pathQueue.length === 0) {
+              a.walking = false;
+              if (a.pendingAction) {
+                const act = a.pendingAction;
+                a.pendingAction = null;
+                act();
+              }
+            }
+          } else {
+            const moved = moveWithSlidingCollision(
+              TOWN_HUB_MAP,
+              a.px,
+              a.py,
+              (tdx / dist) * speed,
+              (tdy / dist) * speed,
+              TOWN_HUB_COLLIDERS
+            );
+            // Stop cleanly if blocked unexpectedly
+            if (Math.hypot(moved.x - a.px, moved.y - a.py) < 0.1) {
+              a.pathQueue = [];
+              a.pendingAction = null;
+              a.walking = false;
+            } else {
+              a.px = moved.x;
+              a.py = moved.y;
+              if (Math.abs(tdx) > 1) a.facing = tdx > 0 ? 0 : 1;
+              a.walking = true;
+            }
+          }
         } else if (a.targetX !== null && a.targetY !== null) {
           const tdx = a.targetX - a.px;
           const tdy = a.targetY - a.py;
@@ -941,11 +1134,28 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         a.lastDustAt = now;
       }
 
-      // Smooth Stardew Camera Follow across 960px wide street!
-      const desiredCamX = onStreet
-        ? Math.max(0, Math.min(STREET_WORLD_W - RPG_W, a.px - RPG_W / 2))
-        : 0;
-      a.camX += (desiredCamX - a.camX) * Math.min(1, 8 * dt);
+      // Smooth 2D Camera Follow for town_hub OR 1D horizontal camera for streets!
+      if (onTownHub) {
+        const nextCam = updateCamera2D(
+          a.camX,
+          a.camY,
+          a.px,
+          a.py,
+          RPG_W,
+          RPG_H,
+          TOWN_HUB_MAP.width,
+          TOWN_HUB_MAP.height,
+          dt
+        );
+        a.camX = nextCam.x;
+        a.camY = nextCam.y;
+      } else {
+        const desiredCamX = onStreet
+          ? Math.max(0, Math.min(STREET_WORLD_W - RPG_W, a.px - RPG_W / 2))
+          : 0;
+        a.camX += (desiredCamX - a.camX) * Math.min(1, 8 * dt);
+        a.camY = 0;
+      }
 
       // Cozy 2D AI Companion Bot Follow
       const desiredBotX = a.px + (a.facing === 0 ? -42 : 42);
@@ -984,6 +1194,53 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         setPromptHint(hitSpot ? { label: hitSpot.label, action: hitSpot.action } : null);
       }
 
+      const activeZoneId = a.hoveredSpotId ?? hitSpot?.id ?? null;
+
+      if (onTownHub) {
+        a.ripples = a.ripples.filter((r) => now - r.bornAt < 480);
+        a.dustPuffs = a.dustPuffs.filter((d) => now - d.bornAt < 360);
+        const outfit = outfitRef.current;
+        const phone = phoneStand(gs);
+        const extraItems: Array<{ y: number; render: () => void }> = [];
+        if (phone) {
+          extraItems.push({
+            y: phone.y,
+            render: () =>
+              drawPhone(
+                ctx,
+                { x: Math.round(phone.x - a.camX), y: Math.round(phone.y - a.camY), public: phone.public },
+                gs.comms.activeCall?.status === 'ringing' && now % 600 < 300
+              ),
+          });
+        }
+        drawTilemapWorld(ctx, {
+          map: TOWN_HUB_MAP,
+          gs,
+          camX: a.camX,
+          camY: a.camY,
+          now,
+          activeZoneId,
+          collectedPickupIds: collectedPickupsRef.current.ids,
+          buildingArt: buildingArtRef.current,
+          sprites: spritesRef.current,
+          actor: {
+            px: a.px,
+            py: a.py,
+            facing: a.facing,
+            walking: a.walking,
+            playerSprite: outfit.spriteId,
+            playerAuraColor: outfit.auraColor ?? undefined,
+            botX: a.botX,
+            botY: a.botY,
+            botFacing: a.botFacing,
+            botWalking: a.botWalking,
+            botEvolutionTier: gs.botEvolutionTier ?? 1,
+          },
+          ripples: a.ripples,
+          dustPuffs: a.dustPuffs,
+          extraRenderItems: extraItems,
+        });
+      } else {
       // 1. Draw Studio Pixel-Art Background (per-company bespoke PNG/WebP when loaded, graceful fallback to studio hall)
       const artId = getSceneArtId(gs.currentScene, gs);
       drawStudioBackground(ctx, sceneArtRef.current, artId, a.camX, onStreet ? STREET_CAM_Y : 0);
@@ -1009,7 +1266,6 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       }
 
       // 2. Scene-Specific Dynamic Props / Tickers / Trophy Shelf
-      const activeZoneId = a.hoveredSpotId ?? hitSpot?.id ?? null;
       if (gs.currentScene === 'home') {
         drawHomeDynamicOverlays(ctx, gs, now, activeZoneId);
         // Stardew pulsing unread letter alert cleanly above the bottom dock
@@ -1282,6 +1538,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           !blockedRef.current
         );
       }
+      }
 
       // 4. Living 4-Season Particles + Weather & Dynamic Sunrise / Sunset / Starry Night Color Grading
       drawAmbientWorldParticles(ctx, gs.currentScene, now, gs.week);
@@ -1290,8 +1547,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         forceRain: isOutdoors && gs.week % 3 === 1,
       });
 
-      // 4b. Diegetic 960px Street Mini-Map Radar
-      if (onStreet) {
+      // 4b. Diegetic 960px Street Mini-Map Radar OR 2D Town Hub Corner Radar
+      if (onTownHub) {
+        drawTown2DMinimap(ctx, TOWN_HUB_MAP, a.px, a.py, a.camX, a.camY, now);
+      } else if (onStreet) {
         const distKey =
           gs.currentScene === 'street_west'
             ? 'west'
@@ -1305,6 +1564,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       if (a.sceneEnteredAt > 0 && now - a.sceneEnteredAt < 2400 && !isCompanyScene(gs.currentScene)) {
         const bannerMeta: Record<string, { title: string; sub: string; color: string }> = {
           home: { title: gs.companyName || '温馨创业基地', sub: '你的 AI 梦想起点小窝', color: '#38bdf8' },
+          town_hub: { title: TOWN_HUB_MAP.title, sub: TOWN_HUB_MAP.subtitle, color: TOWN_HUB_MAP.accent },
           street_west: { title: '西区 · 硅谷算力大道', sub: 'NVIDIA · OpenAI · Anthropic · DeepMind · Meta', color: '#38bdf8' },
           street_east: { title: '东区 · 江南智算大道', sub: 'DeepSeek · 通义千问 · Kimi · 智谱 · 豆包', color: '#fbbf24' },
           street_frontier: { title: '先锋海港 · 超算多模态大道', sub: 'xAI · Mistral · MiniMax · 阶跃星辰', color: '#2dd4bf' },
@@ -1328,7 +1588,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       if (hitSpot && !blockedRef.current && hitSpot.id !== 'talk_founder') {
         const bob = Math.round(Math.sin(now / 240) * 2);
         const kx = Math.round(a.px - a.camX);
-        const ky = Math.round(a.py - 72 + bob);
+        const ky = Math.round(a.py - a.camY - 72 + bob);
         ctx.fillStyle = 'rgba(3, 6, 16, 0.5)';
         ctx.fillRect(kx - 11, ky + 1, 24, 15);
         ctx.fillStyle = 'rgba(11, 16, 33, 0.9)';
@@ -1372,7 +1632,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     const viewY = (e.clientY - rect.top - (rect.height - RPG_H * scale) / 2) / scale;
     if (viewX < 0 || viewY < 0 || viewX >= RPG_W || viewY >= RPG_H) return null;
     const a = actorsRef.current;
-    return { viewX, viewY, worldX: viewX + a.camX, worldY: viewY };
+    return { viewX, viewY, worldX: viewX + a.camX, worldY: viewY + a.camY };
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1392,8 +1652,11 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       }
       return;
     }
+    const onTownHub = gameState.currentScene === 'town_hub';
     const onStreet = isStreetScene(gameState.currentScene);
-    const onMinimap = onStreet && pt.viewX >= 204 && pt.viewX <= 436 && pt.viewY >= 26 && pt.viewY <= 52;
+    const onMinimap =
+      (onStreet && pt.viewX >= 204 && pt.viewX <= 436 && pt.viewY >= 26 && pt.viewY <= 52) ||
+      (onTownHub && pt.viewX >= RPG_W - 122 && pt.viewX <= RPG_W - 10 && pt.viewY >= 40 && pt.viewY <= 118);
     const onBot = Math.abs(pt.worldX - a.botX) <= 22 && Math.abs(pt.worldY - (a.botY - 26)) <= 28;
     const hovered = findClickedHotspot(getHotspots(gameState), pt.worldX, pt.worldY);
     const nextId = hovered?.id ?? null;
@@ -1430,7 +1693,26 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       return;
     }
 
+    const onTownHub = gameState.currentScene === 'town_hub';
     const onStreet = isStreetScene(gameState.currentScene);
+
+    // Clickable 2D Corner Minimap Fast-Pathfind in town_hub!
+    if (onTownHub && viewX >= RPG_W - 122 && viewX <= RPG_W - 10 && viewY >= 40 && viewY <= 118) {
+      const rx = Math.max(0, Math.min(1, (viewX - (RPG_W - 119)) / 106));
+      const ry = Math.max(0, Math.min(1, (viewY - 43) / 72));
+      const destX = Math.round(rx * TOWN_HUB_MAP.width);
+      const destY = Math.round(ry * TOWN_HUB_MAP.height);
+      const path = findGridPath(TOWN_HUB_MAP, TOWN_HUB_WALK_GRID, a.px, a.py, destX, destY);
+      if (path.length > 0) {
+        pixelSfx.door();
+        a.pendingAction = null;
+        a.pathQueue = path;
+        const last = path[path.length - 1];
+        a.ripples.push({ x: last.x, y: last.y, bornAt: performance.now() });
+      }
+      return;
+    }
+
     // Clickable 960px Top-Center Street Minimap Fast-Walk!
     if (onStreet && viewX >= 204 && viewX <= 436 && viewY >= 26 && viewY <= 52) {
       const ratio = Math.max(0, Math.min(1, (viewX - 214) / 212));
@@ -1450,6 +1732,31 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     const maxY = onStreet ? 324 : 334;
     const clampedX = Math.max(onStreet ? 26 : 52, Math.min(onStreet ? worldW - 26 : RPG_W - 52, worldX));
     const clampedY = Math.max(minY, Math.min(maxY, worldY));
+
+    if (onTownHub) {
+      if (hit) {
+        const mode = resolveHotspotClickMode(a.px, a.py, hit);
+        if (mode === 'trigger_now') {
+          a.pendingAction = null;
+          a.pathQueue = [];
+          hit.action();
+        } else {
+          const path = findGridPath(TOWN_HUB_MAP, TOWN_HUB_WALK_GRID, a.px, a.py, hit.x, hit.y);
+          a.pathQueue = path;
+          a.pendingAction = mode === 'walk_and_trigger' ? hit.action : null;
+          a.ripples.push({ x: hit.x, y: hit.y, bornAt: performance.now() });
+        }
+      } else {
+        const path = findGridPath(TOWN_HUB_MAP, TOWN_HUB_WALK_GRID, a.px, a.py, worldX, worldY);
+        a.pendingAction = null;
+        a.pathQueue = path;
+        if (path.length > 0) {
+          const last = path[path.length - 1];
+          a.ripples.push({ x: last.x, y: last.y, bornAt: performance.now() });
+        }
+      }
+      return;
+    }
 
     if (hit) {
       const mode = resolveHotspotClickMode(a.px, a.py, hit);

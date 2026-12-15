@@ -123,6 +123,11 @@ const StudioDecorModal = React.lazy(() =>
 const QaDebugConsole = React.lazy(() =>
   import('./QaDebugConsole').then((m) => ({ default: m.QaDebugConsole }))
 );
+const DungeonAndGearHubModal = React.lazy(() =>
+  import('@/components/combat/DungeonAndGearHubModal').then((m) => ({
+    default: m.DungeonAndGearHubModal,
+  }))
+);
 
 interface MainConsoleProps {
   onOpenCodex: () => void;
@@ -194,6 +199,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
   const [tutorOpen, setTutorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [coolingGameOpen, setCoolingGameOpen] = React.useState(false);
+  const [dungeonHubOpen, setDungeonHubOpen] = React.useState(false);
   const [exhibitCompanyId, setExhibitCompanyId] = React.useState<CompanyId | null>(null);
   const [qaConsoleOpen, setQaConsoleOpen] = React.useState(() => {
     try {
@@ -339,6 +345,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
     tutorOpen ||
     settingsOpen ||
     coolingGameOpen ||
+    dungeonHubOpen ||
     exhibitCompanyId !== null ||
     polaroidShot !== null ||
     activeDilemma !== null ||
@@ -361,6 +368,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
   overlayRef.current = anyOverlayOpen;
   const talkingRef = React.useRef(talkingCompanyId);
   talkingRef.current = talkingCompanyId;
+  const dungeonOpenRef = React.useRef(dungeonHubOpen);
+  dungeonOpenRef.current = dungeonHubOpen;
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -393,6 +402,9 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         live.activeCutsceneId !== null ||
         live.pendingWeeklyReportWeek !== null
       ) {
+        return;
+      }
+      if (dungeonOpenRef.current) {
         return;
       }
       if (e.key === 'Escape') {
@@ -449,6 +461,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         handleSnapPolaroid();
       } else if (k === 'h' && !overlayRef.current && !talkingRef.current) {
         live.enterScene('home');
+      } else if (k === 'g' && !overlayRef.current && !talkingRef.current) {
+        setDungeonHubOpen(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -490,6 +504,30 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         onPetBot={state.petCompanionBot}
         onPetCat={state.petStudioCat}
         onTickClock={state.tickClock}
+        onCollectTownPickup={(pickup) => {
+          useGameStore.setState((s) => ({
+            computeCredits: s.computeCredits + pickup.rewardCredits,
+            stamina: Math.min(100, s.stamina + pickup.rewardStamina),
+            toastMessage: `✦ ${pickup.tip}`,
+          }));
+        }}
+        onOpenGpuStall={() => {
+          useGameStore.setState((s) => ({
+            computeCredits: s.computeCredits + 30,
+            toastMessage:
+              '🛠️ 华强北二手显卡摊淘货成功：+30⚡ 算力优惠券！也可前往 Lab 3 搭配显存/量化配置',
+          }));
+        }}
+        onBenchRest={(benchId) => {
+          useGameStore.setState((s) => ({
+            stamina: Math.min(100, s.stamina + 6),
+            toastMessage:
+              benchId === 'bench_canal'
+                ? '🌊 在星屿运河长椅吹吹风，灵感涌现（+6 精力）'
+                : '🌸 在樱花公园长椅小憩片刻，神清气爽（+6 精力）',
+          }));
+        }}
+        onOpenDungeon={() => setDungeonHubOpen(true)}
       />
 
       <WorldComms gs={state} show={setScreen} send={state.communicate} visible={!anyOverlayOpen && !talkingCompanyId} />
@@ -656,6 +694,16 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         >
           <Bot className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">问小像素</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDungeonHubOpen(true)}
+          title="算力地下城副本 · 4大职业 · 14大厂神装 · 阵营声望（快捷键 G）"
+          className="pixel-btn flex items-center gap-1 border-purple-400/70 bg-[#1a1030]/92 px-2.5 py-1.5 text-xs font-black text-purple-200 hover:border-amber-300 hover:text-white cursor-pointer"
+        >
+          <Swords className="h-3.5 w-3.5 text-purple-300" />
+          <span className="hidden sm:inline">地下城/装备</span>
         </button>
 
         <button
@@ -1556,6 +1604,22 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
             </div>
           </div>
         </div>
+      )}
+      {dungeonHubOpen && (
+        <ErrorBoundary scope="panel" title="地下城与装备系统局部保护" onRecover={() => setDungeonHubOpen(false)}>
+          <React.Suspense
+            fallback={
+              <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/85 text-xs font-bold text-purple-200">
+                正在开启算力地下城与 14 大厂军械库...
+              </div>
+            }
+          >
+            <DungeonAndGearHubModal
+              open={dungeonHubOpen}
+              onClose={() => setDungeonHubOpen(false)}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
     </div>
   );

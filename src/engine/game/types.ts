@@ -24,6 +24,7 @@ export type CompanyId =
 
 export type WorldSceneId =
   | 'home'
+  | 'town_hub'
   | 'street_west'
   | 'street_east'
   | 'street_frontier'

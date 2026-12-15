@@ -12,6 +12,7 @@ import type { CompanyId, GameState, WorldSceneId } from './types';
 
 const STATIC_SCENES = new Set<string>([
   'home',
+  'town_hub',
   'street_west',
   'street_east',
   'street_frontier',

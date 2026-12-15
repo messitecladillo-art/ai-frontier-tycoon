@@ -242,6 +242,7 @@ export function getPlazaVisitors(week: number, timeOfDayMinutes: number): Compan
 
 export function getSceneDisplayTitle(scene: WorldSceneId): string {
   if (scene === 'home') return '温馨小窝基地';
+  if (scene === 'town_hub') return '星屿智算中心镇（2D 开放街区）';
   if (scene === 'street_west') return '西区 · 硅谷算力花园大道';
   if (scene === 'street_east') return '东区 · 江南智算文创长街';
   if (scene === 'street_frontier') return '先锋区 · 塞纳星港超算大道';

@@ -140,7 +140,7 @@ export function getSceneArtId(scene: WorldSceneId, gs?: GameState): SceneArtId {
   if (scene === 'street_east') return 'street_east';
   if (scene === 'street_frontier') return 'street_frontier';
   if (scene === 'starlight_cafe') return 'interior_cafe';
-  if (scene === 'festival_plaza') return 'plaza_festival';
+  if (scene === 'festival_plaza' || scene === 'town_hub') return 'plaza_festival';
   return getCompanyInteriorArtId(scene);
 }
 

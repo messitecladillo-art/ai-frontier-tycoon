@@ -13,6 +13,7 @@ export function nearbyMeeting(gs: GameState) {
 export function phoneStand(gs: GameState) {
   if (gs.currentScene === 'home') return { x: 147, y: 232, public: false };
   if (gs.currentScene === 'festival_plaza') return { x: 436, y: 271, public: true };
+  if (gs.currentScene === 'town_hub') return { x: 924, y: 618, public: true };
   return null;
 }
 export const meetPoint = { x: 385, y: 312 };

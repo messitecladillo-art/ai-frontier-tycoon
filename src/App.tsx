@@ -111,7 +111,8 @@ const AudioDirector: React.FC = () => {
 
   React.useEffect(() => {
     const isFestivalNow =
-      currentScene === 'festival_plaza' && getActiveTownFestival(week) !== null;
+      (currentScene === 'festival_plaza' || currentScene === 'town_hub') &&
+      getActiveTownFestival(week) !== null;
     const stargazeHqs = currentScene === 'kimi' || currentScene === 'stepfun' || currentScene === 'deepmind';
     const computeHqs =
       currentScene === 'nvidia' ||
@@ -146,6 +147,7 @@ const AudioDirector: React.FC = () => {
     }
 
     const isOutdoors =
+      currentScene === 'town_hub' ||
       currentScene === 'street_west' ||
       currentScene === 'street_east' ||
       currentScene === 'street_frontier' ||
