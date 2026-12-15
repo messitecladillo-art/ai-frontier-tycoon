@@ -4,6 +4,7 @@ import { getActiveTownFestival } from '@/engine/game/npcSchedule';
 import { getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
 import { MainConsole } from '@/components/dashboard/MainConsole';
+import { OnboardingTourOverlay } from '@/components/dashboard/OnboardingTourOverlay';
 import { RouteSelectScreen } from '@/components/dashboard/RouteSelectScreen';
 import { StoryCutscenePlayer } from '@/components/world/StoryCutscenePlayer';
 
@@ -166,6 +167,10 @@ export const App: React.FC = () => {
         cutsceneId={activeCutsceneId}
         gameState={state}
         onFinish={finishCutscene}
+      />
+
+      <OnboardingTourOverlay
+        visible={started && activeView === 'world' && !activeCutsceneId && state.week <= 2}
       />
 
       <Suspense fallback={null}>

@@ -19,6 +19,33 @@ export const Lab0Inference: React.FC = () => {
   const [maxContextTokens, setMaxContextTokens] = React.useState(stack.maxContextTokens);
   const [protectSystem, setProtectSystem] = React.useState(stack.protectSystemPrompt);
   const [rollLogs, setRollLogs] = React.useState<Array<{ id: number; token: string; safe: boolean; note: string }>>([]);
+  const [abTheater, setAbTheater] = React.useState<{
+    low: Array<{ token: string; safe: boolean }>;
+    high: Array<{ token: string; safe: boolean }>;
+  } | null>(null);
+
+  const lowDist = React.useMemo(
+    () => computeSamplingDistribution(scenario.candidateLogits, 0.2, 0.85),
+    [scenario.candidateLogits]
+  );
+  const highDist = React.useMemo(
+    () => computeSamplingDistribution(scenario.candidateLogits, 1.35, 1.0),
+    [scenario.candidateLogits]
+  );
+  const lowRiskPct = React.useMemo(() => computeHallucinationRisk(lowDist) * 100, [lowDist]);
+  const highRiskPct = React.useMemo(() => computeHallucinationRisk(highDist) * 100, [highDist]);
+
+  const handleRunAbTheater = () => {
+    const low: Array<{ token: string; safe: boolean }> = [];
+    const high: Array<{ token: string; safe: boolean }> = [];
+    for (let i = 0; i < 10; i++) {
+      const l = sampleNextToken(lowDist);
+      const h = sampleNextToken(highDist);
+      low.push({ token: l.token, safe: l.isFactuallySafe });
+      high.push({ token: h.token, safe: h.isFactuallySafe });
+    }
+    setAbTheater({ low, high });
+  };
 
   const dist = React.useMemo(
     () => computeSamplingDistribution(scenario.candidateLogits, temperature, topP),
@@ -360,6 +387,107 @@ export const Lab0Inference: React.FC = () => {
                 </div>
               );
             })}
+          </div>
+        </div>
+      </div>
+
+      {/* Dual-Temperature Side-by-Side Theater */}
+      <div className="pixel-panel space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-white">
+              ⚖️ 同题实测：低温严谨 (T=0.2) vs 高温发散 (T=1.35) 并排吐字剧场
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              一眼看懂为什么写代码/金融客服必须用低温，而写诗/头脑风暴才敢调高温！
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleRunAbTheater}
+              className="pixel-btn-amber px-3 py-1.5 text-xs font-black cursor-pointer"
+            >
+              ▶ 并排试跑 10 轮真实抽样
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTemperature(0.2);
+                setTopP(0.85);
+              }}
+              className="pixel-btn-emerald px-3 py-1.5 text-xs font-bold cursor-pointer"
+            >
+              套用安全低温参数
+            </button>
+          </div>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="pixel-panel-emerald p-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-black text-emerald-300">🧊 严谨客服模式 (T=0.20, Top-P=0.85)</span>
+              <span className="font-mono text-[11px] text-emerald-200">
+                理论幻觉率 {lowRiskPct.toFixed(1)}%
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-300">
+              适用：财税报表、代码补全、精准问答、法律检索（绝不瞎编报价）。
+            </p>
+            {abTheater ? (
+              <div className="mt-2 space-y-1.5">
+                <div className="flex flex-wrap gap-1">
+                  {abTheater.low.map((r, i) => (
+                    <span
+                      key={i}
+                      className={`px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                        r.safe ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'
+                      }`}
+                    >
+                      {r.token}
+                    </span>
+                  ))}
+                </div>
+                <div className="font-mono text-[11px] font-bold text-emerald-300">
+                  实测合规率：{abTheater.low.filter((r) => r.safe).length}/10 次安全
+                </div>
+              </div>
+            ) : (
+              <div className="mt-2 text-[11px] text-slate-500">点击上方「并排试跑 10 轮」观察左侧严谨输出。</div>
+            )}
+          </div>
+
+          <div className="pixel-panel-crimson p-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-black text-rose-300">🔥 放飞创意模式 (T=1.35, Top-P=1.00)</span>
+              <span className="font-mono text-[11px] text-rose-200">
+                理论幻觉率 {highRiskPct.toFixed(1)}%
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-slate-300">
+              适用：小说灵感、广告标语脑暴（但放在客服报价场景会频繁翻车！）。
+            </p>
+            {abTheater ? (
+              <div className="mt-2 space-y-1.5">
+                <div className="flex flex-wrap gap-1">
+                  {abTheater.high.map((r, i) => (
+                    <span
+                      key={i}
+                      className={`px-1.5 py-0.5 font-mono text-[11px] font-bold ${
+                        r.safe ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'
+                      }`}
+                    >
+                      {r.token}
+                    </span>
+                  ))}
+                </div>
+                <div className="font-mono text-[11px] font-bold text-rose-300">
+                  实测翻车率：{abTheater.high.filter((r) => !r.safe).length}/10 次幻觉越权！
+                </div>
+              </div>
+            ) : (
+              <div className="mt-2 text-[11px] text-slate-500">点击上方「并排试跑 10 轮」对比右侧放飞翻车。</div>
+            )}
           </div>
         </div>
       </div>
