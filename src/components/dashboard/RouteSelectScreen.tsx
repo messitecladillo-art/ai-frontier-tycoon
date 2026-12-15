@@ -100,66 +100,78 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
 
   return (
     <div
-      className="relative flex min-h-screen flex-col items-center justify-center px-4 py-6"
+      className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 py-4"
       style={{
-        backgroundImage: `linear-gradient(180deg, rgba(10,14,28,0.82) 0%, rgba(12,16,32,0.92) 55%, rgba(8,11,22,0.96) 100%), url(${withBase('/scenes/plaza_festival.png')})`,
+        backgroundImage: `radial-gradient(ellipse at 50% 24%, rgba(16, 24, 52, 0.42) 0%, rgba(10, 14, 30, 0.78) 62%, rgba(7, 10, 22, 0.92) 100%), url(${withBase('/scenes/plaza_festival.webp')})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         imageRendering: 'pixelated',
       }}
     >
-      <div className="w-full max-w-6xl">
-        {/* Hero Title & Full 16-Cast Realistic Pixel Showcase */}
-        <div className="pixel-panel mb-5 p-5 text-center">
-          <div className="mb-2.5 inline-flex items-center gap-2 border border-cyan-500/40 bg-cyan-950/50 px-3 py-1 text-xs font-bold text-cyan-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>14 大全球 AI 巨头 × 写实像素全明星 × 全真虚拟交易所 × 10 大 AI 底层实验台 · 30 词条百科</span>
+      {/* Floating Stardew × To-the-Moon golden firefly sparks across title backdrop */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        {[
+          { left: '8%', top: '18%', delay: '0s' },
+          { left: '22%', top: '12%', delay: '1.1s' },
+          { left: '78%', top: '15%', delay: '0.6s' },
+          { left: '91%', top: '28%', delay: '1.8s' },
+          { left: '14%', top: '76%', delay: '0.9s' },
+          { left: '86%', top: '72%', delay: '2.2s' },
+        ].map((sp, i) => (
+          <span
+            key={i}
+            className="animate-starlight absolute h-1.5 w-1.5 bg-amber-300 shadow-[0_0_10px_#fbbf24]"
+            style={{ left: sp.left, top: sp.top, animationDelay: sp.delay }}
+          />
+        ))}
+      </div>
+
+      <div className="relative z-10 w-full max-w-6xl">
+        {/* Compact Luminous Hero Emblem + Single-Band 16-Cast Parade (fits above the fold at 1280×720!) */}
+        <div className="rpg-hud-glass mb-3.5 px-5 py-3.5 text-center">
+          <div className="mb-1.5 inline-flex items-center gap-2 border border-amber-400/40 bg-amber-950/45 px-3 py-0.5 text-[11px] font-bold text-amber-200">
+            <Sparkles className="h-3 w-3 text-amber-300" />
+            <span>14 座专属像素 AI 巨头总部 · 全真虚拟智算市场 · 10 大 AI 原理实算台 · 30 词条百科</span>
           </div>
 
-          <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
-            算力纪元：<span className="text-amber-400">AI 全球智算漫游记</span>
+          <h1 className="title-hero-glow text-3xl font-black tracking-tight text-white sm:text-4xl">
+            算力纪元：<span className="bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 bg-clip-text text-transparent">AI 全球智算漫游记</span>
           </h1>
-          <p className="font-pixel mt-1 text-[11px] text-cyan-400">
-            TOKEN &amp; SILICON PIXEL RPG // COMPLETE EDITION · APPLICATION → MARKET → CS336 LABS → ARENA #1
+          <p className="font-pixel mt-0.5 text-[10px] tracking-widest text-cyan-300/90">
+            TOKEN &amp; SILICON PIXEL RPG // STARDEW × TO THE MOON · APPLICATION → MARKET → CS336 LABS → ARENA #1
           </p>
 
-          {/* All 16 Realistic Animated Pixel Sprites */}
-          <div className="mt-4 grid grid-cols-4 gap-2 border-y-2 border-[#252f52] bg-[#0e1326] px-3 py-3 sm:grid-cols-8">
+          {/* Sleek 16-Actor Living Pixel Cast Parade */}
+          <div className="mt-3 grid grid-cols-4 gap-1 border-y border-cyan-500/25 bg-[#090e1f]/75 px-2 py-2 sm:grid-cols-8 lg:grid-cols-16">
             {ALL_STAR_CAST.map((actor) => (
               <div key={actor.id} className="flex flex-col items-center">
-                <PixelSpritePortrait character={actor.id} size={48} animateWalk facing={actor.facing} />
-                <span className={`mt-0.5 text-[11px] font-bold ${actor.cls}`}>{actor.label}</span>
-                <span className="font-mono text-[9px] text-slate-500">{actor.sub}</span>
+                <PixelSpritePortrait character={actor.id} size={38} animateWalk facing={actor.facing} />
+                <span className={`mt-0.5 truncate text-[10px] font-bold ${actor.cls}`}>{actor.label}</span>
+                <span className="font-mono text-[8px] text-slate-400">{actor.sub}</span>
               </div>
             ))}
           </div>
 
-          {/* 3-Stage Progression Strip */}
-          <div className="mt-4 grid gap-2 text-left text-xs sm:grid-cols-3">
-            <div className="pixel-panel-dark p-2.5">
-              <div className="font-pixel text-[10px] text-cyan-300">STAGE 1 · 前期应用漫游</div>
-              <div className="mt-0.5 text-[11px] text-slate-300">
-                逛遍西区/东区/先锋区 14 家大厂，零数学门槛学 AI，赚现金与算力积分找老黄买卡。
-              </div>
+          {/* Crisp 3-Stage Journey Ribbon */}
+          <div className="mt-2.5 grid gap-2 text-left text-[11px] sm:grid-cols-3">
+            <div className="border-l-2 border-cyan-400 bg-[#0b1124]/70 px-2.5 py-1.5">
+              <span className="font-pixel text-[9px] text-cyan-300">STAGE 1 · 应用漫游</span>
+              <span className="ml-1.5 text-slate-200">逛遍 14 座巨头总部，零公式懂 AI、接单买 4090</span>
             </div>
-            <div className="pixel-panel-dark p-2.5">
-              <div className="font-pixel text-[10px] text-amber-300">STAGE 2 · 中期虚拟市场与谈判</div>
-              <div className="mt-0.5 text-[11px] text-slate-300">
-                多空交易、GPU 算力期货、多模型路由套利、跨区绿电迁移、直面 VC 与老黄谈判压价！
-              </div>
+            <div className="border-l-2 border-amber-400 bg-[#0b1124]/70 px-2.5 py-1.5">
+              <span className="font-pixel text-[9px] text-amber-300">STAGE 2 · 虚拟市场</span>
+              <span className="ml-1.5 text-slate-200">多空股票、GPU 期货、路由套利、与老黄/VC 博弈</span>
             </div>
-            <div className="pixel-panel-dark p-2.5">
-              <div className="font-pixel text-[10px] text-emerald-300">STAGE 3 · 后期自研巨头冲榜</div>
-              <div className="mt-0.5 text-[11px] text-slate-300">
-                通关 6 大 CS336 真算实验台，发布你自己的旗舰大模型成为第 15 巨头，冲击 Arena #1 与敲钟 IPO！
-              </div>
+            <div className="border-l-2 border-emerald-400 bg-[#0b1124]/70 px-2.5 py-1.5">
+              <span className="font-pixel text-[9px] text-emerald-300">STAGE 3 · 原理冲榜</span>
+              <span className="ml-1.5 text-slate-200">通关 6 大 CS336 实验台，发布第 15 巨头冲 Arena #1</span>
             </div>
           </div>
         </div>
 
         {/* Incoming Peer / Classroom Challenge Banner (?challenge=...) */}
         {incomingChallenge && (
-          <div className="pixel-panel-emerald mb-4 flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
+          <div className="pixel-panel-emerald mb-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
             <div>
               <div className="font-black text-emerald-200">
                 ⚔️ 收到来自「{incomingChallenge.name}」的 AI 漫游战绩挑战单！（已自动载入你的 PK 榜）
@@ -174,8 +186,8 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
           </div>
         )}
 
-        {/* Route Choice Cards */}
-        <div className="grid gap-4 md:grid-cols-2">
+        {/* Route Choice Cards (Refined compact height so Start Bar sits comfortably above the fold!) */}
+        <div className="grid gap-3 md:grid-cols-2">
           {(['grad', 'enterprise'] as CareerRoute[]).map((routeId) => {
             const p = ROUTE_PROFILES[routeId];
             const active = selectedRoute === routeId;
@@ -184,20 +196,20 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
                 key={routeId}
                 type="button"
                 onClick={() => setSelectedRoute(routeId)}
-                className={`cursor-pointer p-4 text-left transition-all ${
+                className={`cursor-pointer p-3.5 text-left transition-all ${
                   active
                     ? routeId === 'grad'
-                      ? 'pixel-panel-cyan ring-2 ring-cyan-400'
-                      : 'pixel-panel-amber ring-2 ring-amber-400'
-                    : 'pixel-panel opacity-85 hover:opacity-100'
+                      ? 'pixel-panel-cyan ring-2 ring-cyan-300/90'
+                      : 'pixel-panel-amber ring-2 ring-amber-300/90'
+                    : 'rpg-hud-glass opacity-85 hover:opacity-100'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="font-pixel inline-block bg-slate-900 px-2 py-0.5 text-[10px] text-cyan-300">
+                    <span className="font-pixel inline-block bg-slate-950/80 px-2 py-0.5 text-[9px] text-cyan-300">
                       {p.badge}
                     </span>
-                    <h2 className="mt-1.5 flex items-center gap-2 text-lg font-black text-white">
+                    <h2 className="mt-1 flex items-center gap-2 text-base font-black text-white">
                       {routeId === 'grad' ? (
                         <GraduationCap className="h-5 w-5 text-cyan-400" />
                       ) : (
@@ -208,37 +220,37 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
                   </div>
                   <PixelSpritePortrait
                     character={routeId === 'grad' ? 'founder' : 'client_ceo'}
-                    size={54}
+                    size={48}
                     animateWalk={active}
                   />
                 </div>
 
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-300">{p.subtitle}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-200">{p.subtitle}</p>
 
-                <div className="mt-3 grid grid-cols-3 gap-2 border-y border-slate-700/60 py-2.5 text-center">
-                  <div className="bg-[#0c1020] p-1.5">
-                    <div className="text-[10px] text-slate-400">起步现金 + 积分</div>
-                    <div className="font-mono text-xs font-bold text-amber-400">
+                <div className="mt-2 grid grid-cols-3 gap-2 border-y border-slate-700/60 py-1.5 text-center">
+                  <div className="bg-[#090e1d]/85 p-1">
+                    <div className="text-[9px] text-slate-400">起步现金 + 积分</div>
+                    <div className="font-mono text-xs font-bold text-amber-300">
                       ¥{p.initialCashRmb.toLocaleString()} + {p.initialCredits}⚡
                     </div>
                   </div>
-                  <div className="bg-[#0c1020] p-1.5">
-                    <div className="text-[10px] text-slate-400">固定周开支</div>
-                    <div className="font-mono text-xs font-bold text-rose-400">
+                  <div className="bg-[#090e1d]/85 p-1">
+                    <div className="text-[9px] text-slate-400">固定周开支</div>
+                    <div className="font-mono text-xs font-bold text-rose-300">
                       -¥{p.fixedWeeklyOpsRmb.toLocaleString()}
                     </div>
                   </div>
-                  <div className="bg-[#0c1020] p-1.5">
-                    <div className="text-[10px] text-slate-400">通关现金目标</div>
-                    <div className="font-mono text-xs font-bold text-emerald-400">
+                  <div className="bg-[#090e1d]/85 p-1">
+                    <div className="text-[9px] text-slate-400">通关现金目标</div>
+                    <div className="font-mono text-xs font-bold text-emerald-300">
                       ¥{p.targetCashRmb.toLocaleString()}
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-2.5 space-y-1">
-                  {p.highlights.map((h) => (
-                    <div key={h} className="flex items-start gap-1.5 text-xs text-emerald-200/90">
+                <div className="mt-2 space-y-0.5">
+                  {p.highlights.slice(0, 2).map((h) => (
+                    <div key={h} className="flex items-start gap-1.5 text-[11px] text-emerald-200/90">
                       <span className="text-emerald-400">▸</span>
                       <span>{h}</span>
                     </div>
@@ -249,8 +261,8 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
           })}
         </div>
 
-        {/* Start Bar */}
-        <div className="pixel-panel mt-4 flex flex-col items-center justify-between gap-3 p-4 sm:flex-row">
+        {/* Start Bar (100% visible above the fold at 1280×720!) */}
+        <div className="rpg-hud-glass mt-3 flex flex-col items-center justify-between gap-2.5 p-3 sm:flex-row">
           <div className="flex w-full flex-1 items-center gap-3">
             <Terminal className="h-5 w-5 shrink-0 text-cyan-400" />
             <input

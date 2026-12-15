@@ -470,20 +470,23 @@ export function drawSceneEntranceBanner(
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.font = 'bold 11px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
   const titleW = ctx.measureText(title).width;
-  ctx.font = '9px "FusionPixelZH", "Noto Sans SC", monospace';
   const subW = subtitle ? ctx.measureText(subtitle).width : 0;
-  const boxW = Math.min(RPG_W - 80, Math.max(150, Math.ceil(Math.max(titleW, subW) + 32)));
-  const boxH = subtitle ? 38 : 24;
+  const boxW = Math.min(RPG_W - 80, Math.max(176, Math.ceil(Math.max(titleW, subW) + 34)));
+  const boxH = subtitle ? 40 : 24;
   const bx = Math.round((RPG_W - boxW) / 2);
-  const by = Math.min(RPG_H - boxH - 58, 74 + slideY);
+  const by = Math.min(RPG_H - boxH - 58, 72 + slideY);
 
-  ctx.fillStyle = 'rgba(8, 12, 26, 0.9)';
+  ctx.fillStyle = 'rgba(3, 6, 16, 0.52)';
+  ctx.fillRect(bx + 2, by + 2, boxW, boxH);
+  ctx.fillStyle = 'rgba(10, 15, 31, 0.88)';
   ctx.fillRect(bx, by, boxW, boxH);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.fillRect(bx + 1, by + 1, boxW - 2, 1);
   ctx.strokeStyle = accentColor;
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(bx, by, boxW, boxH);
+  ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
 
   ctx.fillStyle = accentColor;
   ctx.fillRect(bx + 3, by + 3, 3, 3);
@@ -491,14 +494,13 @@ export function drawSceneEntranceBanner(
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 11px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
   ctx.fillStyle = '#ffffff';
   ctx.fillText(title, RPG_W / 2, by + (subtitle ? 13 : 12));
 
   if (subtitle) {
-    ctx.font = '9px "FusionPixelZH", "Noto Sans SC", monospace';
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillText(subtitle, RPG_W / 2, by + 27);
+    ctx.fillText(subtitle, RPG_W / 2, by + 28);
   }
   ctx.restore();
 }

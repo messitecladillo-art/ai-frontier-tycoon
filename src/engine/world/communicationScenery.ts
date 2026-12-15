@@ -27,37 +27,96 @@ export function drawPhone(
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   };
-  const dark = '#342430';
-  fill('#21192c55', -20, -4, 42, 6);
+  const ink = '#1e1626';
+  // Soft rounded pixel contact shadow
+  fill('rgba(12, 10, 24, 0.36)', -17, -3, 34, 5);
+  fill('rgba(12, 10, 24, 0.22)', -19, -2, 38, 3);
+
   if (stand.public) {
-    fill(dark, -17, -63, 34, 63);
-    fill('#247478', -15, -60, 30, 59);
-    fill('#3d9c94', -13, -58, 25, 54);
-    fill('#164555', -10, -45, 20, 26);
-    fill('#fcda82', -12, -58, 24, 9);
-    fill('#ffedbb', -10, -57, 20, 4);
-    fill('#20626b', -11, -14, 22, 10);
-    fill('#163949', -8, -10, 16, 2);
-    for (let i = 0; i < 3; i++) fill('#f8dc90', -5 + i * 4, -39, 2, 2);
-    ctx.translate(0, -19);
+    // 32-bit Stardew × Eastward shaded vintage teal-brass glass phone booth
+    // Base stone plinth
+    fill(ink, -16, -6, 32, 6);
+    fill('#334155', -15, -5, 30, 4);
+    fill('#64748b', -14, -5, 28, 1);
+
+    // Main booth frame & domed cornice roof
+    fill(ink, -15, -58, 30, 53);
+    fill(ink, -12, -62, 24, 5);
+    fill('#1d5e63', -14, -57, 28, 51);
+    fill('#2c8284', -13, -56, 24, 49);
+    fill('#4db3ad', -12, -56, 4, 48); // sunlit left pillar highlight
+
+    // Domed copper-teal roof crown + warm illuminated "TEL" sign
+    fill('#266f73', -11, -61, 22, 4);
+    fill('#5cc4bc', -9, -61, 14, 1);
+    fill('#fef08a', -10, -54, 20, 6);
+    fill('#ffffff', -9, -53, 18, 2);
+
+    // Warm sunlit glass window panes with diagonal reflections & glowing interior
+    fill('#17253a', -10, -45, 20, 28);
+    fill('rgba(253, 224, 71, 0.24)', -9, -44, 18, 26); // warm interior lamp glow
+    // Mullion grid
+    fill('#1d5e63', -10, -32, 20, 2);
+    fill('#1d5e63', -1, -45, 2, 28);
+    // Crisp glass diagonal highlights
+    fill('rgba(224, 242, 254, 0.42)', -8, -42, 3, 2);
+    fill('rgba(224, 242, 254, 0.35)', -6, -40, 3, 2);
+    fill('rgba(224, 242, 254, 0.35)', 3, -29, 3, 2);
+
+    // Warm lower kick-panel
+    fill('#194d54', -10, -15, 20, 9);
+    fill('#2a767a', -9, -14, 18, 7);
+    fill('#133940', -7, -11, 14, 2);
+
+    // Subtle interior amber lamp glow halo
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = ctx.createRadialGradient(0, -34, 2, 0, -34, 22);
+    glow.addColorStop(0, ring ? 'rgba(253, 224, 71, 0.45)' : 'rgba(253, 224, 71, 0.22)');
+    glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -34, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.translate(0, -21);
   } else {
-    fill(dark, -14, -19, 28, 18);
-    fill('#a96343', -12, -17, 24, 14);
-    fill('#f0ac6b', -15, -20, 30, 4);
-    fill('#efa65d', -3, -12, 6, 2);
+    // 32-bit shaded warm walnut bedside table (harmonizes with Home LV.1-3 wood grain!)
+    fill(ink, -13, -17, 26, 17);
+    fill('#6b3f2b', -12, -16, 24, 15);
+    fill('#8c5539', -11, -15, 20, 12);
+    // Top overhanging tabletop bevel
+    fill(ink, -15, -20, 30, 5);
+    fill('#b8764c', -14, -19, 28, 3);
+    fill('#e0a675', -13, -19, 26, 1);
+    // Subtle drawer trim & brass knob
+    fill('#522e1f', -9, -12, 18, 7);
+    fill('#7a4831', -8, -11, 16, 5);
+    fill('#f6c96e', -2, -9, 4, 2);
     ctx.translate(0, -20);
   }
-  fill(dark, -10, -10, 20, 10);
-  fill('#b94e46', -8, -9, 16, 8);
-  fill('#fcda9c', -4, -7, 8, 5);
-  fill('#653a3a', -2, -6, 4, 3);
-  fill(dark, -12, -15, 24, 5);
-  fill('#e47a53', -10, -14, 20, 3);
-  fill('#b14142', -12, -12, 5, 4);
-  fill('#b14142', 7, -12, 5, 4);
+
+  // Refined retro crimson-ivory handset with warm shading
+  fill(ink, -8, -9, 16, 9);
+  fill('#9f3a38', -7, -8, 14, 7);
+  fill('#c8514a', -6, -8, 11, 4);
+  // Cream rotary dial face
+  fill('#fef3c7', -3, -6, 6, 4);
+  fill('#92400e', -1, -5, 2, 2);
+  // Handset cradle on top
+  fill(ink, -10, -13, 20, 4);
+  fill('#dc6855', -9, -12, 18, 2);
+  fill('#fca5a5', -6, -12, 12, 1);
+  fill('#8f2d2d', -10, -11, 4, 3);
+  fill('#8f2d2d', 6, -11, 4, 3);
+
   if (ring) {
-    fill('#ffe79c', -16, -20, 3, 5);
-    fill('#ffe79c', 13, -20, 3, 5);
+    // Subtle golden vibration arcs when incoming call rings
+    fill('#fde047', -14, -16, 2, 4);
+    fill('#fde047', 12, -16, 2, 4);
+    fill('#fef9c3', -16, -14, 2, 2);
+    fill('#fef9c3', 14, -14, 2, 2);
   }
   ctx.restore();
 }

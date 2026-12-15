@@ -188,28 +188,39 @@ export function drawSpeechBubble(
   borderColor: string,
   viewportW = RPG_W
 ) {
-  ctx.font = 'bold 11px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
   const padX = 8;
   const textW = ctx.measureText(text).width;
   const boxW = Math.ceil(textW + padX * 2);
-  const boxH = 21;
+  const boxH = 20;
   const bx = Math.max(8, Math.min(viewportW - boxW - 8, Math.round(cx - boxW / 2)));
   const by = Math.max(8, Math.round(topY));
 
-  ctx.fillStyle = 'rgba(11, 15, 31, 0.92)';
+  // Soft ground drop shadow
+  ctx.fillStyle = 'rgba(3, 6, 16, 0.55)';
+  ctx.fillRect(bx + 2, by + 2, boxW, boxH);
+
+  // Translucent twilight glass backing
+  ctx.fillStyle = 'rgba(11, 16, 33, 0.88)';
   ctx.fillRect(bx, by, boxW, boxH);
+  // Subtle luminous top bevel line
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.fillRect(bx + 1, by + 1, boxW - 2, 1);
+
   ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(bx + 1, by + 1, boxW - 2, boxH - 2);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(bx + 0.5, by + 0.5, boxW - 1, boxH - 1);
 
   const tipX = Math.max(bx + 6, Math.min(bx + boxW - 6, Math.round(cx)));
   ctx.fillStyle = borderColor;
   ctx.fillRect(tipX - 2, by + boxH, 4, 3);
 
-  ctx.fillStyle = '#f8fafc';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, bx + padX, by + boxH / 2 + 0.5);
+  ctx.fillStyle = 'rgba(4, 7, 18, 0.85)';
+  ctx.fillText(text, bx + padX + 1, by + boxH / 2 + 1);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(text, bx + padX, by + boxH / 2);
 }
 
 export function drawEmoteBubble(
@@ -426,28 +437,36 @@ export function drawHomeDynamicOverlays(
     ctx.fillText(gs.pettedCatToday ? '♥' : breathe ? 'z' : 'Z', cx + 4, cy - 16 - breathe * 2);
   }
 
-  // 4. Crisp Diegetic Labels for Interactive Props (only softly shown, glowing white when near!)
+  // 4. Crisp Native-12px Diegetic Labels for Interactive Props (clean, zero overlap, glowing when near!)
   const drawPropTag = (x: number, y: number, text: string, id: string, color: string) => {
     const active = nearZoneId === id;
-    ctx.font = 'bold 10px "FusionPixelZH", "Noto Sans SC", monospace';
-    const w = Math.ceil(ctx.measureText(text).width + 10);
-    ctx.fillStyle = active ? 'rgba(15, 23, 42, 0.95)' : 'rgba(9, 13, 26, 0.72)';
-    ctx.fillRect(Math.round(x - w / 2), Math.round(y - 9), w, 17);
-    ctx.strokeStyle = active ? '#ffffff' : color;
-    ctx.lineWidth = active ? 2 : 1;
-    ctx.strokeRect(Math.round(x - w / 2), Math.round(y - 9), w, 17);
-    ctx.fillStyle = active ? '#fef08a' : '#e2e8f0';
+    ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
+    const w = Math.ceil(ctx.measureText(text).width + 12);
+    const bx = Math.round(x - w / 2);
+    const by = Math.round(y - 9);
+    ctx.fillStyle = 'rgba(3, 6, 16, 0.45)';
+    ctx.fillRect(bx + 1, by + 2, w, 17);
+    ctx.fillStyle = active ? 'rgba(15, 23, 42, 0.94)' : 'rgba(10, 14, 28, 0.72)';
+    ctx.fillRect(bx, by, w, 17);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fillRect(bx + 1, by + 1, w - 2, 1);
+    ctx.strokeStyle = active ? '#fde047' : color;
+    ctx.lineWidth = active ? 1.5 : 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, 16);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(4, 7, 18, 0.85)';
+    ctx.fillText(text, x + 1, y + 1);
+    ctx.fillStyle = active ? '#fef08a' : '#f1f5f9';
     ctx.fillText(text, x, y);
   };
 
-  drawPropTag(82, 172, '🛏 睡觉结算', 'bed', '#38bdf8');
-  drawPropTag(stage === 1 ? 256 : 214, 126, gs.wateredPlantToday ? '🌿 已浇水' : '🌿 浇水', 'plant', '#34d399');
-  drawPropTag(340, 122, `💻 工作台 · 信物(${gs.unlockedMementos.length}/14)`, 'desk', '#f472b6');
-  drawPropTag(456, 136, gs.stack.ownedGpuIds.length > 0 ? `🖥 机柜(${gs.stack.ownedGpuIds.length}卡)` : '🖥 空机柜', 'rack', '#84cc16');
-  drawPropTag(554, 152, '📈 全球交易所', 'exchange', '#22d3ee');
-  drawPropTag(320, 344, '🚪 出门前往小镇 / 快轨', 'exit_town', '#fbbf24');
+  drawPropTag(84, 166, '睡觉结算', 'bed', '#38bdf8');
+  drawPropTag(stage === 1 ? 236 : 210, 134, gs.wateredPlantToday ? '已浇水' : '浇水', 'plant', '#34d399');
+  drawPropTag(356, 114, `工作台 (${gs.unlockedMementos.length}/14)`, 'desk', '#f472b6');
+  drawPropTag(464, 134, gs.stack.ownedGpuIds.length > 0 ? `机柜(${gs.stack.ownedGpuIds.length}卡)` : '空机柜', 'rack', '#84cc16');
+  drawPropTag(558, 148, '全球交易所', 'exchange', '#22d3ee');
+  drawPropTag(320, 298, '出门前往小镇', 'exit_town', '#fbbf24');
 }
 
 export function drawStreetDynamicOverlays(
@@ -477,19 +496,25 @@ export function drawStreetDynamicOverlays(
     const hearts = gs.friendship[c.id] ?? 0;
     const asset = gs.market?.companies?.[c.id];
 
-    // Crisp wooden/neon storefront plaque above door
+    // Crisp wooden/neon storefront plaque above door (native 12px bitmap font!)
     const plaqueY = 128;
     const label = `${c.shortName}`;
-    ctx.font = 'bold 11px "FusionPixelZH", "Noto Sans SC", monospace';
-    const boxW = Math.max(78, Math.ceil(ctx.measureText(label).width + 16));
-    ctx.fillStyle = 'rgba(10, 14, 28, 0.9)';
+    ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
+    const boxW = Math.max(76, Math.ceil(ctx.measureText(label).width + 16));
+    ctx.fillStyle = 'rgba(3, 6, 16, 0.5)';
+    ctx.fillRect(sx - boxW / 2 + 1, plaqueY + 2, boxW, 20);
+    ctx.fillStyle = 'rgba(10, 15, 31, 0.88)';
     ctx.fillRect(sx - boxW / 2, plaqueY, boxW, 20);
-    ctx.strokeStyle = isNear ? '#ffffff' : c.accentColor;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fillRect(sx - boxW / 2 + 1, plaqueY + 1, boxW - 2, 1);
+    ctx.strokeStyle = isNear ? '#fef08a' : c.accentColor;
     ctx.lineWidth = isNear ? 2 : 1.5;
-    ctx.strokeRect(sx - boxW / 2, plaqueY, boxW, 20);
-    ctx.fillStyle = '#ffffff';
+    ctx.strokeRect(sx - boxW / 2 + 0.5, plaqueY + 0.5, boxW - 1, 19);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(4, 7, 18, 0.85)';
+    ctx.fillText(label, sx + 1, plaqueY + 11);
+    ctx.fillStyle = '#ffffff';
     ctx.fillText(label, sx, plaqueY + 10);
 
     // Live mini stock ticker pill right above plaque
@@ -578,18 +603,20 @@ export function drawStreetDynamicOverlays(
 
   // Edge scroll arrows / district gates
   const drawEdgeBadge = (x: number, text: string, color: string, active: boolean) => {
-    ctx.font = 'bold 10px "FusionPixelZH", "Noto Sans SC", monospace';
-    const w = Math.ceil(ctx.measureText(text).width + 12);
+    ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
+    const w = Math.ceil(ctx.measureText(text).width + 14);
     const bx = x < 100 ? 10 : RPG_W - w - 10;
-    ctx.fillStyle = 'rgba(10, 14, 28, 0.88)';
-    ctx.fillRect(bx, 250, w, 24);
-    ctx.strokeStyle = active ? '#ffffff' : color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(bx, 250, w, 24);
+    ctx.fillStyle = 'rgba(3, 6, 16, 0.45)';
+    ctx.fillRect(bx + 1, 252, w, 22);
+    ctx.fillStyle = 'rgba(10, 15, 31, 0.85)';
+    ctx.fillRect(bx, 250, w, 22);
+    ctx.strokeStyle = active ? '#fef08a' : color;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx + 0.5, 250.5, w - 1, 21);
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, bx + w / 2, 262);
+    ctx.fillText(text, bx + w / 2, 261);
   };
 
   if (camX <= 28) {
@@ -620,30 +647,43 @@ export function drawInteriorDynamicOverlays(
 ) {
   const drawTag = (x: number, y: number, text: string, id: string, color: string) => {
     const active = nearZoneId === id;
-    ctx.font = 'bold 10px "FusionPixelZH", "Noto Sans SC", monospace';
-    const w = Math.ceil(ctx.measureText(text).width + 12);
-    ctx.fillStyle = active ? 'rgba(15, 23, 42, 0.95)' : 'rgba(9, 13, 26, 0.78)';
-    ctx.fillRect(Math.round(x - w / 2), Math.round(y - 10), w, 19);
-    ctx.strokeStyle = active ? '#ffffff' : color;
-    ctx.lineWidth = active ? 2 : 1.5;
-    ctx.strokeRect(Math.round(x - w / 2), Math.round(y - 10), w, 19);
-    ctx.fillStyle = active ? '#fef08a' : '#f8fafc';
+    ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
+    const w = Math.ceil(ctx.measureText(text).width + 14);
+    const bx = Math.round(x - w / 2);
+    const by = Math.round(y - 10);
+    ctx.fillStyle = 'rgba(3, 6, 16, 0.45)';
+    ctx.fillRect(bx + 1, by + 2, w, 19);
+    ctx.fillStyle = active ? 'rgba(15, 23, 42, 0.94)' : 'rgba(10, 15, 31, 0.78)';
+    ctx.fillRect(bx, by, w, 19);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fillRect(bx + 1, by + 1, w - 2, 1);
+    ctx.strokeStyle = active ? '#fef08a' : color;
+    ctx.lineWidth = active ? 1.5 : 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, 18);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, y);
+    ctx.fillStyle = 'rgba(4, 7, 18, 0.85)';
+    ctx.fillText(text, x + 1, y + 0.5);
+    ctx.fillStyle = active ? '#fef08a' : '#f8fafc';
+    ctx.fillText(text, x, y - 0.5);
   };
 
   if (company) {
     const exhibit = HQ_EXHIBITS[company.id];
     // Company bespoke architectural title plaque cleanly positioned below top HUD bar
-    ctx.font = 'bold 10px "FusionPixelZH", "Noto Sans SC", monospace';
+    ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
     const title = `${exhibit.hallTitle}`;
-    const tw = Math.ceil(ctx.measureText(title).width + 18);
-    ctx.fillStyle = 'rgba(9, 13, 26, 0.86)';
-    ctx.fillRect(Math.round(RPG_W / 2 - tw / 2), 30, tw, 20);
+    const tw = Math.ceil(ctx.measureText(title).width + 20);
+    const tx = Math.round(RPG_W / 2 - tw / 2);
+    ctx.fillStyle = 'rgba(3, 6, 16, 0.5)';
+    ctx.fillRect(tx + 1, 32, tw, 20);
+    ctx.fillStyle = 'rgba(10, 15, 31, 0.86)';
+    ctx.fillRect(tx, 30, tw, 20);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.fillRect(tx + 1, 31, tw - 2, 1);
     ctx.strokeStyle = company.accentColor;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(Math.round(RPG_W / 2 - tw / 2), 30, tw, 20);
+    ctx.strokeRect(tx + 0.5, 30.5, tw - 1, 19);
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -652,11 +692,11 @@ export function drawInteriorDynamicOverlays(
     drawTag(96, 178, '← 回大街', 'exit_street', '#94a3b8');
     const inspected = (gs.inspectedExhibitIds ?? []).includes(exhibit.id);
     const exBob = inspected ? 0 : Math.round(Math.sin(now / 260) * 2);
-    const exX = Math.min(220, exhibit.x);
+    const exX = Math.min(206, exhibit.x);
     drawTag(
       exX,
       exhibit.y - 34 + exBob,
-      `${inspected ? '✓ ' : '✨ '}馆藏展品`,
+      `${inspected ? '✓ ' : '✦ '}馆藏展品`,
       'inspect_exhibit',
       inspected ? '#34d399' : '#fbbf24'
     );
@@ -672,12 +712,12 @@ export function drawInteriorDynamicOverlays(
     drawTag(
       542,
       176 + pulse,
-      `🔍 原理门 (${company.linkedLabId.toUpperCase()}${labDone ? ' ✓' : ''})`,
+      `原理门 (${company.linkedLabId.toUpperCase()}${labDone ? ' ✓' : ''})`,
       'lab_portal',
       labDone ? '#34d399' : '#c084fc'
     );
   } else if (scene === 'starlight_cafe') {
-    drawTag(310, 342, '🚪 离开星光咖啡馆', 'exit_cafe', '#fbbf24');
+    drawTag(320, 308, '离开星光咖啡馆', 'exit_cafe', '#fbbf24');
   } else if (scene === 'festival_plaza') {
     // Animated fountain water sparkle
     ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
@@ -686,8 +726,8 @@ export function drawInteriorDynamicOverlays(
       const fy = 205 + ((i * 7 + Math.floor(now / 90)) % 22);
       ctx.fillRect(fx, fy, 2, 2);
     }
-    drawTag(88, 340, '← 回基地', 'exit_plaza_home', '#38bdf8');
-    drawTag(548, 340, '☕ 去星光咖啡馆 →', 'exit_plaza_cafe', '#f59e0b');
+    drawTag(74, 276, '← 回基地', 'exit_plaza_home', '#38bdf8');
+    drawTag(562, 276, '星光咖啡馆 →', 'exit_plaza_cafe', '#f59e0b');
   }
 }
 
@@ -699,16 +739,37 @@ export function drawWeatherAndLightingOverlay(
 ) {
   const period = getTimePeriod(timeOfDayMinutes);
 
-  // Subtle time-of-day atmospheric color grading over studio pixel artwork!
+  // Subtle time-of-day atmospheric color grading + warm diagonal sunlight god-rays over studio pixel artwork!
   if (period === 'morning') {
     ctx.fillStyle = 'rgba(254, 240, 138, 0.06)';
     ctx.fillRect(0, 0, RPG_W, RPG_H);
   } else if (period === 'sunset') {
-    ctx.fillStyle = 'rgba(249, 115, 22, 0.14)';
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.13)';
     ctx.fillRect(0, 0, RPG_W, RPG_H);
   } else if (period === 'night') {
     ctx.fillStyle = options.isOutdoors ? 'rgba(10, 18, 52, 0.42)' : 'rgba(10, 16, 44, 0.18)';
     ctx.fillRect(0, 0, RPG_W, RPG_H);
+  }
+
+  // Soft Octopath/Stardew volumetric diagonal morning & golden-hour sunlight rays (when not raining or night)
+  if (!options.forceRain && (period === 'morning' || period === 'day' || period === 'sunset')) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rayColor =
+      period === 'sunset' ? 'rgba(253, 186, 116, 0.065)' : 'rgba(254, 249, 195, 0.052)';
+    const drift = Math.sin(now / 2600) * 6;
+    ctx.fillStyle = rayColor;
+    [82, 246, 438].forEach((rx, idx) => {
+      const w = idx === 1 ? 74 : 54;
+      ctx.beginPath();
+      ctx.moveTo(rx + drift, 0);
+      ctx.lineTo(rx + w + drift, 0);
+      ctx.lineTo(rx + w + 96 + drift, RPG_H);
+      ctx.lineTo(rx + 96 + drift, RPG_H);
+      ctx.closePath();
+      ctx.fill();
+    });
+    ctx.restore();
   }
 
   // Animated rain streaks + ground puddle splashes
@@ -761,6 +822,20 @@ export function drawWeatherAndLightingOverlay(
     }
     ctx.restore();
   }
+
+  // Subtle Octopath/Eastward cinematic edge vignette (draws eye to warm central stage)
+  const vig = ctx.createRadialGradient(
+    RPG_W / 2,
+    RPG_H / 2,
+    RPG_H * 0.42,
+    RPG_W / 2,
+    RPG_H / 2,
+    RPG_W * 0.64
+  );
+  vig.addColorStop(0, 'rgba(4, 7, 18, 0)');
+  vig.addColorStop(1, 'rgba(4, 7, 18, 0.28)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, RPG_W, RPG_H);
 }
 
 export function drawAmbientWorldParticles(
@@ -827,6 +902,20 @@ export function drawAmbientWorldParticles(
     }
     ctx.restore();
   }
+
+  // Subtle Octopath/Eastward cinematic edge vignette (draws eye to warm central stage)
+  const vig = ctx.createRadialGradient(
+    RPG_W / 2,
+    RPG_H / 2,
+    RPG_H * 0.42,
+    RPG_W / 2,
+    RPG_H / 2,
+    RPG_W * 0.64
+  );
+  vig.addColorStop(0, 'rgba(4, 7, 18, 0)');
+  vig.addColorStop(1, 'rgba(4, 7, 18, 0.28)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, RPG_W, RPG_H);
 }
 
 export function drawStreetMinimapRadar(
@@ -890,14 +979,14 @@ export function drawStreetMinimapRadar(
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(px - 1, railY + 3, 3, 3);
 
-  // Sleek Live AI Market News Ticker crawl directly underneath the minimap radar (y = 35..49)
+  // Sleek Live AI Market News Ticker crawl directly underneath the minimap radar
   const tickerY = by + barH + 3;
-  const tickerH = 14;
-  ctx.fillStyle = 'rgba(7, 10, 22, 0.84)';
+  const tickerH = 17;
+  ctx.fillStyle = 'rgba(7, 10, 22, 0.86)';
   ctx.fillRect(bx, tickerY, barW, tickerH);
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.38)';
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(bx, tickerY, barW, tickerH);
+  ctx.strokeRect(bx + 0.5, tickerY + 0.5, barW - 1, tickerH - 1);
 
   const marketAssets = Object.values(gs.market?.companies ?? {});
   const sorted = [...marketAssets].sort((a, b) => b.weeklyChangePct - a.weeklyChangePct);
@@ -918,12 +1007,12 @@ export function drawStreetMinimapRadar(
 
   ctx.save();
   ctx.beginPath();
-  ctx.rect(bx + 2, tickerY + 1, barW - 4, tickerH - 2);
+  ctx.rect(bx + 3, tickerY + 1, barW - 6, tickerH - 2);
   ctx.clip();
-  ctx.font = 'bold 9px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = '12px "FusionPixelZH", "Noto Sans SC", monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  const textW = Math.ceil(ctx.measureText(crawlText).width) + 36;
+  const textW = Math.ceil(ctx.measureText(crawlText).width) + 40;
   const offset = Math.floor((now / 36) % textW);
   ctx.fillStyle = '#fde68a';
   ctx.fillText(crawlText, bx + 4 - offset, tickerY + tickerH / 2 + 0.5);

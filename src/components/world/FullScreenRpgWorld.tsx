@@ -280,8 +280,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         a.py = 266;
         a.camX = 0;
       } else if (gameState.currentScene === 'starlight_cafe') {
-        a.px = 310;
-        a.py = 296;
+        a.px = 320;
+        a.py = 272;
         a.camX = 0;
       } else if (gameState.currentScene === 'festival_plaza') {
         a.px = 320;
@@ -298,10 +298,11 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       a.facing = 0;
       a.botX = Math.max(48, a.px - 44);
       a.botY = a.py + 2;
-      a.npcX = 368;
+      a.npcX = 376;
       a.npcY = 254;
       a.lastScene = gameState.currentScene;
       a.sceneEnteredAt = performance.now();
+      setPromptHint(null);
       return () => window.clearTimeout(t);
     }
   }, [gameState.currentScene]);
@@ -795,7 +796,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   React.useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
-    let lastHintLabel = '';
+    let lastHintLabel: string | null = null;
 
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
@@ -896,10 +897,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
       if (isCompanyScene(gs.currentScene) && !blockedRef.current && now > a.npcPauseUntil) {
         a.npcX += a.npcDir * 18 * dt;
-        if (a.npcX < 318) {
+        if (a.npcX < 344) {
           a.npcDir = 1;
           a.npcPauseUntil = now + 2600;
-        } else if (a.npcX > 432) {
+        } else if (a.npcX > 436) {
           a.npcDir = -1;
           a.npcPauseUntil = now + 2600;
         }
@@ -942,11 +943,11 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       // 2. Scene-Specific Dynamic Props / Tickers / Trophy Shelf
       if (gs.currentScene === 'home') {
         drawHomeDynamicOverlays(ctx, gs, now, hitSpot?.id ?? null);
-        // Stardew pulsing unread letter alert right beside the front doormat
+        // Stardew pulsing unread letter alert cleanly above the bottom dock
         const unreadMail = getUnreadMailboxCount(gs);
         if (unreadMail > 0 && !blockedRef.current) {
-          const bob = Math.round(Math.sin(now / 260) * 3);
-          drawSpeechBubble(ctx, 222, 294 + bob, `📬 ${unreadMail} 封未读来信!`, '#fbbf24');
+          const bob = Math.round(Math.sin(now / 280) * 2);
+          drawSpeechBubble(ctx, 186, 266 + bob, `${unreadMail} 封未读来信`, '#fbbf24');
         }
       } else if (onStreet) {
         const distKey =
@@ -1050,7 +1051,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         });
       } else if (gs.currentScene === 'starlight_cafe') {
         if (!blockedRef.current) {
-          drawSpeechBubble(ctx, 320, 146, '☕ 吧台：手冲提神 / 购掌门人礼物', '#f59e0b');
+          drawSpeechBubble(ctx, 320, 146, '◆ 吧台：手冲提神 / 购掌门人礼物', '#f59e0b');
         }
         // Living Stardew Evening Cafe Crossover Duos seated right at the two candlelit tables!
         const crossovers = getActiveCafeCrossovers(gs.week, gs.timeOfDayMinutes);
@@ -1069,7 +1070,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
                   ctx,
                   tableX,
                   212,
-                  `☕ ${c1.npcName} × ${c2.npcName}（点击旁听）`,
+                  `★ ${c1.npcName} × ${c2.npcName}（点击旁听）`,
                   '#fbbf24'
                 );
               }
@@ -1103,16 +1104,16 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           });
         });
         if (fest && !blockedRef.current) {
-          drawSpeechBubble(ctx, 320, 124, `🎉 ${fest.title} 进行中！（靠近舞台领津贴）`, fest.bannerColor);
+          drawSpeechBubble(ctx, 320, 124, `★ ${fest.title} 进行中！（靠近舞台领津贴）`, fest.bannerColor);
         }
         const pendingBul = getPendingBulletinCount(gs);
         if (pendingBul > 0 && !blockedRef.current) {
           const bob = Math.round(Math.sin(now / 260) * 2);
-          drawSpeechBubble(ctx, 112, 224 + bob, `📋 ${pendingBul} 个新悬赏!`, '#fbbf24');
+          drawSpeechBubble(ctx, 112, 224 + bob, `◆ ${pendingBul} 个新悬赏!`, '#fbbf24');
         }
         if ((gs.solvedArenaIds ?? []).length < 6 && !blockedRef.current) {
           const bob = Math.round(Math.cos(now / 280) * 2);
-          drawSpeechBubble(ctx, 526, 224 + bob, '⚔️ 盲测擂台赛!', '#38bdf8');
+          drawSpeechBubble(ctx, 526, 224 + bob, '★ 盲测擂台赛!', '#38bdf8');
         }
       } else if (isCompanyScene(gs.currentScene)) {
         const company = COMPANY_SCENES[gs.currentScene];
@@ -1254,9 +1255,23 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         }
       }
 
-      // 5. Contextual Bubble Above Player
+      // 5. Sleek Compact [E] Keycap Above Player (no redundant 300px banner blocking founder dialogue!)
       if (hitSpot && !blockedRef.current && hitSpot.id !== 'talk_founder') {
-        drawSpeechBubble(ctx, a.px - a.camX, a.py - 78, `[Space] ${hitSpot.label}`, hitSpot.accent);
+        const bob = Math.round(Math.sin(now / 240) * 2);
+        const kx = Math.round(a.px - a.camX);
+        const ky = Math.round(a.py - 72 + bob);
+        ctx.fillStyle = 'rgba(3, 6, 16, 0.5)';
+        ctx.fillRect(kx - 11, ky + 1, 24, 15);
+        ctx.fillStyle = 'rgba(11, 16, 33, 0.9)';
+        ctx.fillRect(kx - 12, ky, 24, 15);
+        ctx.strokeStyle = hitSpot.accent;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(kx - 11.5, ky + 0.5, 23, 14);
+        ctx.font = '12px "FusionPixelZH", monospace';
+        ctx.fillStyle = '#fef08a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('E', kx, ky + 7.5);
       }
 
       // 6. Floating Reward / Heart Bursts
@@ -1265,7 +1280,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         const age = Math.max(0, now - tag.bornAt) / 2200;
         const y = tag.y - age * 34;
         ctx.globalAlpha = Math.max(0, 1 - age * 0.9);
-        ctx.font = 'bold 12px "FusionPixelZH", "JetBrains Mono", monospace';
+        ctx.font = '12px "FusionPixelZH", "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#000000';
         ctx.fillText(tag.text, tag.x + 1, y + 1);
@@ -1367,13 +1382,13 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
       {/* Floating Interaction Pill Positioned Cleanly Above Bottom Stardew Hotbar */}
       {promptHint && !dialogueOpen && !overlayBlocked && (
-        <div className="pointer-events-auto absolute bottom-20 left-1/2 z-20 -translate-x-1/2">
+        <div className="pointer-events-auto absolute bottom-[84px] left-1/2 z-20 -translate-x-1/2">
           <button
             type="button"
             onClick={promptHint.action}
-            className="pixel-btn-amber flex items-center gap-2 px-4 py-2 text-xs font-black shadow-2xl cursor-pointer"
+            className="pixel-btn-amber flex items-center gap-2 rounded-sm px-4 py-1.5 text-xs font-black backdrop-blur-md cursor-pointer"
           >
-            <span className="font-pixel bg-black/35 px-1.5 py-0.5 text-[10px]">SPACE / E</span>
+            <span className="font-pixel rounded-xs bg-black/35 px-1.5 py-0.5 text-[10px]">E</span>
             <span>{promptHint.label}</span>
           </button>
         </div>
@@ -1466,7 +1481,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           <button
             type="button"
             onClick={() => setTouchPadVisible((v) => !v)}
-            className="pixel-btn bg-[#0d1224]/85 px-2.5 py-1 text-[10px] font-bold text-slate-300 hover:text-white cursor-pointer"
+            className="rpg-hud-glass rounded-xs px-2.5 py-1 text-[10px] font-bold text-slate-200 transition-colors hover:border-amber-300/60 hover:text-white cursor-pointer"
           >
             {touchPadVisible ? '隐藏虚拟手柄' : '🎮 触控手柄'}
           </button>

@@ -9,11 +9,11 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #0d1020;
+    background-color: #090d1c;
     background-image:
-      radial-gradient(circle at 15% 12%, rgba(34, 211, 238, 0.08), transparent 34%),
-      radial-gradient(circle at 86% 10%, rgba(251, 191, 36, 0.07), transparent 34%),
-      radial-gradient(circle at 50% 95%, rgba(167, 139, 250, 0.06), transparent 42%);
+      radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.11), transparent 36%),
+      radial-gradient(circle at 84% 12%, rgba(251, 191, 36, 0.09), transparent 36%),
+      radial-gradient(circle at 50% 94%, rgba(167, 139, 250, 0.09), transparent 44%);
     min-height: 100vh;
     overflow-x: hidden;
   }
@@ -46,164 +46,195 @@
   image-rendering: crisp-edges;
 }
 
-/* Crisp 16/32-bit Indie Pixel RPG Panel with stepped bevels */
+/* Refined 32-bit Starlight Twilight RPG Panels (layered translucency + luminous inner bevels) */
 .pixel-panel {
-  background-color: #161b30;
-  border: 2px solid #2e385c;
+  background: linear-gradient(180deg, rgba(22, 29, 54, 0.94) 0%, rgba(13, 18, 36, 0.96) 100%);
+  border: 2px solid #394878;
   box-shadow:
-    inset 2px 2px 0 0 rgba(148, 163, 184, 0.14),
-    inset -2px -2px 0 0 rgba(5, 8, 20, 0.72),
-    0 4px 0 0 #070a15;
+    inset 0 1px 0 0 rgba(226, 232, 240, 0.22),
+    inset 0 -2px 0 0 rgba(5, 8, 20, 0.78),
+    0 8px 24px -4px rgba(3, 6, 18, 0.72),
+    0 3px 0 0 #070a16;
+  backdrop-filter: blur(8px);
 }
 
 .pixel-panel-dark {
-  background-color: #101426;
-  border: 2px solid #252e4d;
+  background: linear-gradient(180deg, rgba(13, 18, 36, 0.9) 0%, rgba(9, 13, 27, 0.94) 100%);
+  border: 1.5px solid rgba(56, 72, 118, 0.72);
   box-shadow:
-    inset 2px 2px 0 0 rgba(5, 8, 20, 0.8),
-    inset -2px -2px 0 0 rgba(100, 116, 139, 0.12);
+    inset 0 1px 0 0 rgba(148, 163, 184, 0.1),
+    inset 0 -1px 0 0 rgba(3, 6, 16, 0.8),
+    0 4px 14px -4px rgba(2, 5, 16, 0.55);
 }
 
 .pixel-panel-amber {
-  background-color: #1e1a28;
-  border: 2px solid #b45309;
+  background: linear-gradient(180deg, rgba(38, 29, 44, 0.94) 0%, rgba(22, 17, 30, 0.96) 100%);
+  border: 2px solid #d97706;
   box-shadow:
-    inset 2px 2px 0 0 rgba(251, 191, 36, 0.2),
-    inset -2px -2px 0 0 rgba(12, 8, 20, 0.7),
-    0 4px 0 0 #090710;
+    inset 0 1px 0 0 rgba(254, 240, 138, 0.28),
+    inset 0 -2px 0 0 rgba(18, 10, 4, 0.75),
+    0 8px 24px -6px rgba(245, 158, 11, 0.24),
+    0 3px 0 0 #0d0804;
+  backdrop-filter: blur(8px);
 }
 
 .pixel-panel-crimson {
-  background-color: #241322;
-  border: 2px solid #be123c;
+  background: linear-gradient(180deg, rgba(42, 19, 36, 0.95) 0%, rgba(26, 12, 24, 0.97) 100%);
+  border: 2px solid #e11d48;
   box-shadow:
-    inset 2px 2px 0 0 rgba(251, 113, 133, 0.22),
-    inset -2px -2px 0 0 rgba(12, 6, 16, 0.7),
-    0 4px 0 0 #09050c;
+    inset 0 1px 0 0 rgba(253, 164, 175, 0.28),
+    inset 0 -2px 0 0 rgba(18, 6, 14, 0.75),
+    0 8px 24px -6px rgba(225, 29, 72, 0.25),
+    0 3px 0 0 #0e050a;
+  backdrop-filter: blur(8px);
 }
 
 .pixel-panel-cyan {
-  background-color: #122033;
-  border: 2px solid #0891b2;
+  background: linear-gradient(180deg, rgba(16, 35, 56, 0.94) 0%, rgba(10, 22, 38, 0.96) 100%);
+  border: 2px solid #06b6d4;
   box-shadow:
-    inset 2px 2px 0 0 rgba(34, 211, 238, 0.22),
-    inset -2px -2px 0 0 rgba(6, 12, 24, 0.7),
-    0 4px 0 0 #060b14;
+    inset 0 1px 0 0 rgba(165, 243, 252, 0.28),
+    inset 0 -2px 0 0 rgba(5, 16, 28, 0.78),
+    0 8px 24px -6px rgba(34, 211, 238, 0.22),
+    0 3px 0 0 #040d17;
+  backdrop-filter: blur(8px);
 }
 
 .pixel-panel-emerald {
-  background-color: #112424;
-  border: 2px solid #059669;
+  background: linear-gradient(180deg, rgba(14, 40, 38, 0.94) 0%, rgba(9, 25, 26, 0.96) 100%);
+  border: 2px solid #10b981;
   box-shadow:
-    inset 2px 2px 0 0 rgba(52, 211, 153, 0.2),
-    inset -2px -2px 0 0 rgba(6, 14, 14, 0.7),
-    0 4px 0 0 #060c0c;
+    inset 0 1px 0 0 rgba(167, 243, 208, 0.28),
+    inset 0 -2px 0 0 rgba(5, 20, 18, 0.78),
+    0 8px 24px -6px rgba(16, 185, 129, 0.22),
+    0 3px 0 0 #040e0d;
+  backdrop-filter: blur(8px);
 }
 
-/* Tactile pressable Pixel RPG button */
-.pixel-btn {
-  border: 2px solid #3c4a75;
-  background-color: #212947;
+/* Sleek translucent world HUD pill (lets pixel scenery breathe behind chrome) */
+.rpg-hud-glass {
+  background: linear-gradient(180deg, rgba(14, 20, 39, 0.84) 0%, rgba(9, 13, 28, 0.88) 100%);
+  border: 1.5px solid rgba(99, 126, 188, 0.55);
   box-shadow:
-    inset 2px 2px 0 0 rgba(255, 255, 255, 0.14),
-    inset -2px -2px 0 0 rgba(7, 10, 22, 0.65),
-    0 3px 0 0 #070a15;
-  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    inset 0 1px 0 0 rgba(226, 232, 240, 0.16),
+    0 6px 18px -4px rgba(2, 6, 18, 0.68);
+  backdrop-filter: blur(10px);
+}
+
+/* Tactile pressable Pixel RPG buttons with crisp luminance */
+.pixel-btn {
+  border: 1.5px solid #495a8f;
+  background: linear-gradient(180deg, #273257 0%, #1c2442 100%);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 0 0 rgba(7, 10, 22, 0.65),
+    0 2px 0 0 #070a15;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease, border-color 0.12s ease;
 }
 
 .pixel-btn:hover:not(:disabled) {
-  background-color: #2a345a;
+  filter: brightness(1.14);
+  border-color: #6b81c4;
 }
 
 .pixel-btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow:
-    inset 2px 2px 0 0 rgba(7, 10, 22, 0.6),
-    0 1px 0 0 #070a15;
+  transform: translateY(1.5px);
+  box-shadow: inset 0 2px 0 0 rgba(7, 10, 22, 0.6), 0 0.5px 0 0 #070a15;
 }
 
 .pixel-btn-cyan {
-  border: 2px solid #22d3ee;
-  background-color: #0e7490;
-  color: #ecfeff;
+  border: 1.5px solid #38bdf8;
+  background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+  color: #f0f9ff;
   box-shadow:
-    inset 2px 2px 0 0 rgba(165, 243, 252, 0.35),
-    inset -2px -2px 0 0 rgba(8, 51, 68, 0.8),
-    0 3px 0 0 #051c24;
-  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    inset 0 1px 0 0 rgba(224, 242, 254, 0.45),
+    inset 0 -2px 0 0 rgba(8, 47, 73, 0.78),
+    0 2px 10px -2px rgba(56, 189, 248, 0.35),
+    0 2px 0 0 #041d2e;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
 }
 
 .pixel-btn-cyan:hover:not(:disabled) {
-  background-color: #0891b2;
+  filter: brightness(1.12);
 }
 
 .pixel-btn-cyan:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: inset 2px 2px 0 0 rgba(8, 51, 68, 0.8), 0 1px 0 0 #051c24;
+  transform: translateY(1.5px);
+  box-shadow: inset 0 2px 0 0 rgba(8, 47, 73, 0.8), 0 0.5px 0 0 #041d2e;
 }
 
 .pixel-btn-amber {
-  border: 2px solid #fbbf24;
-  background-color: #b45309;
+  border: 1.5px solid #fcd34d;
+  background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
   color: #fffbeb;
   box-shadow:
-    inset 2px 2px 0 0 rgba(254, 243, 199, 0.35),
-    inset -2px -2px 0 0 rgba(69, 26, 3, 0.8),
-    0 3px 0 0 #261002;
-  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    inset 0 1px 0 0 rgba(254, 249, 195, 0.5),
+    inset 0 -2px 0 0 rgba(69, 26, 3, 0.78),
+    0 2px 12px -2px rgba(245, 158, 11, 0.42),
+    0 2px 0 0 #261002;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
 }
 
 .pixel-btn-amber:hover:not(:disabled) {
-  background-color: #d97706;
+  filter: brightness(1.1);
 }
 
 .pixel-btn-amber:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: inset 2px 2px 0 0 rgba(69, 26, 3, 0.8), 0 1px 0 0 #261002;
+  transform: translateY(1.5px);
+  box-shadow: inset 0 2px 0 0 rgba(69, 26, 3, 0.8), 0 0.5px 0 0 #261002;
 }
 
 .pixel-btn-emerald {
-  border: 2px solid #34d399;
-  background-color: #047857;
+  border: 1.5px solid #6ee7b7;
+  background: linear-gradient(180deg, #10b981 0%, #047857 100%);
   color: #ecfdf5;
   box-shadow:
-    inset 2px 2px 0 0 rgba(167, 243, 208, 0.35),
-    inset -2px -2px 0 0 rgba(6, 78, 59, 0.85),
-    0 3px 0 0 #03221a;
-  transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    inset 0 1px 0 0 rgba(209, 250, 229, 0.45),
+    inset 0 -2px 0 0 rgba(6, 78, 59, 0.82),
+    0 2px 10px -2px rgba(16, 185, 129, 0.35),
+    0 2px 0 0 #03221a;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
 }
 
 .pixel-btn-emerald:hover:not(:disabled) {
-  background-color: #059669;
+  filter: brightness(1.1);
 }
 
 .pixel-btn-emerald:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: inset 2px 2px 0 0 rgba(6, 78, 59, 0.85), 0 1px 0 0 #03221a;
+  transform: translateY(1.5px);
+  box-shadow: inset 0 2px 0 0 rgba(6, 78, 59, 0.85), 0 0.5px 0 0 #03221a;
+}
+
+/* Radiant gold-amber embossed hero game title */
+.title-hero-glow {
+  text-shadow:
+    0 3px 0 #1b102c,
+    0 0 26px rgba(251, 191, 36, 0.42),
+    0 0 48px rgba(56, 189, 248, 0.18);
 }
 
 /* Pixel grid surface */
 .bg-pixel-grid {
   background-image:
-    linear-gradient(to right, rgba(60, 74, 117, 0.16) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(60, 74, 117, 0.16) 1px, transparent 1px);
+    linear-gradient(to right, rgba(71, 88, 138, 0.15) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(71, 88, 138, 0.15) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #0d1020;
+  background: #0a0e1d;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334168;
-  border: 2px solid #0d1020;
+  background: #3b4b7a;
+  border: 1px solid #0a0e1d;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #22d3ee;
+  background: #38bdf8;
 }
 
 /* Custom pixel-styled range slider */
@@ -211,8 +242,8 @@ input[type="range"].lab-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 10px;
-  background: #0d1121;
-  border: 2px solid #334168;
+  background: #0b1022;
+  border: 1.5px solid #3c4d7e;
   outline: none;
 }
 
@@ -221,14 +252,14 @@ input[type="range"].lab-slider::-webkit-slider-thumb {
   appearance: none;
   width: 16px;
   height: 20px;
-  background: #22d3ee;
-  border: 2px solid #080c14;
-  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.45);
+  background: linear-gradient(180deg, #67e8f9 0%, #0891b2 100%);
+  border: 1.5px solid #080c14;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
   cursor: pointer;
 }
 
 input[type="range"].lab-slider::-webkit-slider-thumb:hover {
-  background: #67e8f9;
+  filter: brightness(1.15);
 }
 
 @keyframes float-bob {
@@ -240,6 +271,21 @@ input[type="range"].lab-slider::-webkit-slider-thumb:hover {
   }
 }
 
+@keyframes starlight-twinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translateY(0px);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateY(-6px);
+  }
+}
+
 .animate-pixel-bob {
   animation: float-bob 1.4s steps(2, end) infinite;
+}
+
+.animate-starlight {
+  animation: starlight-twinkle 3.8s ease-in-out infinite;
 }

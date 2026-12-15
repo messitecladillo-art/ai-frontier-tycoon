@@ -216,7 +216,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
     window.addEventListener(WARDROBE_EVENT, onOutfitChange);
     return () => window.removeEventListener(WARDROBE_EVENT, onOutfitChange);
   }, []);
-  const [questExpanded, setQuestExpanded] = React.useState(() => window.innerWidth >= 880);
+  const [questExpanded, setQuestExpanded] = React.useState(false);
 
   const completedLabsCount = React.useMemo(
     () => Object.values(state.completedLabs).filter(Boolean).length,
@@ -510,21 +510,21 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         </ErrorBoundary>
       )}
       {/* ================= DIEGETIC STARDEW-STYLE TOP-LEFT HUD ================= */}
-      <div className="world-summary pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-2">
-        <div className="pixel-panel pointer-events-auto flex items-center gap-3 bg-[#0e1326]/92 px-3 py-2 backdrop-blur-xs">
+      <div className="world-summary pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-1.5">
+        <div className="rpg-hud-glass pointer-events-auto flex items-center gap-3 rounded-xs px-3 py-2">
           <button
             type="button"
             onClick={() => state.enterScene('home')}
             title="点击快速回到基地"
-            className="pixel-panel-dark flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden cursor-pointer"
+            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xs border border-amber-300/35 bg-slate-950/80 shadow-inner cursor-pointer transition-transform hover:scale-105"
           >
-            <PixelSpritePortrait character={playerSpriteId} size={48} animateWalk />
+            <PixelSpritePortrait character={playerSpriteId} size={44} animateWalk />
           </button>
 
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-black text-white">{state.companyName}</span>
-              <span className="font-pixel bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+              <span className="text-sm font-black tracking-wide text-white">{state.companyName}</span>
+              <span className="font-pixel rounded-xs bg-gradient-to-b from-amber-300 to-amber-500 px-1.5 py-0.5 text-[9px] font-black text-slate-950 shadow-xs">
                 W{state.week}
                 {state.endlessMode ? '♾️' : `/${state.maxWeeks}`}
               </span>
@@ -541,14 +541,14 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
-              <span className="flex items-center gap-1 font-black text-amber-400">
-                <Coins className="h-3.5 w-3.5" />¥{state.cashRmb.toLocaleString()}
+              <span className="flex items-center gap-1 font-black text-amber-300">
+                <Coins className="h-3.5 w-3.5 text-amber-400" />¥{state.cashRmb.toLocaleString()}
               </span>
               <span className="flex items-center gap-1 font-black text-cyan-300">
-                <Zap className="h-3.5 w-3.5" />
+                <Zap className="h-3.5 w-3.5 text-cyan-400" />
                 {state.computeCredits}⚡
               </span>
-              <span className="text-[11px] text-violet-300">
+              <span className="text-[11px] font-semibold text-violet-300">
                 估值 ¥{(playerVal.totalValuationRmb / 10000).toFixed(1)}万
               </span>
             </div>
@@ -556,21 +556,23 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
             {/* Stardew Focus Stamina Bar */}
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-bold text-emerald-300">精力</span>
-              <div className="h-2 w-28 border border-slate-700 bg-slate-950">
+              <div className="h-2 w-28 overflow-hidden rounded-xs border border-slate-600/70 bg-slate-950/90">
                 <div
                   className={`h-full transition-all ${
-                    state.stamina > 35 ? 'bg-emerald-400' : 'bg-rose-400'
+                    state.stamina > 35
+                      ? 'bg-gradient-to-r from-emerald-500 to-teal-300'
+                      : 'bg-gradient-to-r from-rose-500 to-amber-400'
                   }`}
                   style={{ width: `${state.stamina}%` }}
                 />
               </div>
-              <span className="font-mono text-[10px] text-slate-400">{state.stamina}/100</span>
+              <span className="font-mono text-[10px] text-slate-300">{state.stamina}/100</span>
             </div>
           </div>
         </div>
 
         {/* Location + Epoch Micro-Ribbon */}
-        <div className="pixel-panel-dark pointer-events-auto inline-flex w-fit flex-wrap items-center gap-2 bg-[#0b1020]/88 px-2.5 py-1 text-[11px] text-slate-200">
+        <div className="rpg-hud-glass pointer-events-auto inline-flex w-fit flex-wrap items-center gap-2 rounded-xs px-2.5 py-1 text-[11px] text-slate-200">
           <span className="font-bold text-cyan-300">📍 {sceneLabel}</span>
           <span className="text-slate-600">|</span>
           <span className="text-amber-300">{epoch.code} · {epoch.title}</span>
@@ -593,7 +595,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
                 state.enterScene('festival_plaza');
               }
             }}
-            className="pixel-panel-amber pointer-events-auto inline-flex w-fit items-center gap-1.5 bg-[#1b1408]/95 px-2.5 py-1 text-[11px] font-black text-amber-200 hover:text-white cursor-pointer animate-pulse"
+            className="pixel-panel-amber pointer-events-auto inline-flex w-fit items-center gap-1.5 rounded-xs px-2.5 py-1 text-[11px] font-black text-amber-200 hover:text-white cursor-pointer animate-pulse"
           >
             <Sparkles className="h-3.5 w-3.5 text-amber-400" />
             <span>
@@ -602,16 +604,22 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
           </button>
         )}
 
-        {/* Guided Beginner-Friendly Quest Compass */}
-        <div className="pixel-panel-dark pointer-events-auto max-w-xs bg-[#0b1122]/90 px-2.5 py-2 text-[11px] backdrop-blur-xs">
+        {/* Guided Beginner-Friendly Quest Compass (Compact 1-line by default, click to expand) */}
+        <div className="rpg-hud-glass pointer-events-auto max-w-[330px] rounded-xs px-2.5 py-1.5 text-[11px]">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setQuestExpanded((v) => !v)}
-              className="flex items-center gap-1 text-left font-black text-emerald-300 cursor-pointer"
+              title="点击展开或收起当前引导详情"
+              className="flex min-w-0 items-center gap-1.5 text-left cursor-pointer"
             >
-              <Navigation className="h-3 w-3 shrink-0" />
-              <span>{guidedQuest.stageTag}</span>
+              <Navigation className="h-3 w-3 shrink-0 text-emerald-300" />
+              <span className="shrink-0 font-black text-emerald-300">{guidedQuest.stageTag}</span>
+              {!questExpanded && (
+                <span className="truncate text-[10px] font-medium text-slate-200">
+                  {guidedQuest.title}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -624,13 +632,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
                 else if (guidedQuest.targetScene) state.enterScene(guidedQuest.targetScene);
                 else if (guidedQuest.targetView) state.setActiveView(guidedQuest.targetView);
               }}
-              className="pixel-btn-emerald px-2 py-0.5 text-[10px] font-black cursor-pointer"
+              className="pixel-btn-emerald shrink-0 rounded-xs px-2 py-0.5 text-[10px] font-black cursor-pointer"
             >
               {guidedQuest.actionLabel}
             </button>
           </div>
           {questExpanded && (
-            <div className="mt-1 space-y-0.5">
+            <div className="mt-1.5 space-y-0.5 border-t border-slate-700/60 pt-1">
               <div className="font-bold text-white">{guidedQuest.title}</div>
               <div className="text-[10px] leading-snug text-slate-300">{guidedQuest.detail}</div>
             </div>
@@ -752,7 +760,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
 
       {/* ================= CLASSIC STARDEW BOTTOM-CENTER 9-SLOT PIXEL HOTBAR DOCK ================= */}
       {!talkingCompanyId && !anyOverlayOpen && (
-        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[96vw] -translate-x-1/2 items-center gap-1 overflow-x-auto border-2 border-amber-500/60 bg-[#12101c]/94 px-2 py-1.5 shadow-2xl backdrop-blur-xs">
+        <div className="rpg-hud-glass pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[96vw] -translate-x-1/2 items-center gap-1 overflow-x-auto rounded-xs border-amber-400/50 px-2 py-1.5">
           {[
             {
               keyNum: '1',
@@ -840,10 +848,10 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
               key={slot.keyNum}
               type="button"
               onClick={slot.onClick}
-              className={`relative flex min-w-[58px] flex-col items-center justify-center border px-1.5 py-1 transition-all cursor-pointer ${
+              className={`relative flex min-w-[58px] flex-col items-center justify-center rounded-xs border px-1.5 py-1 transition-all cursor-pointer ${
                 slot.highlight
-                  ? 'border-amber-400 bg-amber-950/55 hover:bg-amber-900/60'
-                  : 'border-slate-700/80 bg-[#0b1022]/90 hover:border-cyan-400 hover:bg-slate-800/80'
+                  ? 'border-amber-400/80 bg-gradient-to-b from-amber-900/55 to-amber-950/75 hover:border-amber-300 hover:bg-amber-900/65'
+                  : 'border-slate-600/55 bg-slate-950/60 hover:-translate-y-0.5 hover:border-cyan-300/75 hover:bg-slate-800/75'
               }`}
             >
               <span className="font-mono absolute top-0.5 left-1 text-[8px] text-slate-500">
