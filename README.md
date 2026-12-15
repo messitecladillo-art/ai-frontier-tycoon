@@ -1,8 +1,11 @@
-# 算力纪元：AI 全球智算漫游记 (v9.0 Stardew × To the Moon Complete Flagship)
+# 算力纪元：AI 全球智算漫游记 (v10.0 Stardew × To the Moon Flagship Complete Edition)
 
 一款面向大众的 **《星露谷物语》×《去月球》级 2D 写实像素开放世界 RPG + 全真虚拟智算市场 + Stanford CS336 原理实验台 + AI 认知反诈普及平台** Web 游戏。严格区分 **应用层（零公式起步）**、**虚拟市场层（金融与算力博弈）** 与 **原理层（6 大浏览器真算实验台 + 30 秒大白话导读）**，按三阶段成长曲线渐进解锁。
 
-## v9.0 旗舰亮点总览
+## v10.0 十代旗舰亮点总览
+- **🛡️ Lab 5 交互式红队提示词注入演练场 + 真实可运行 Python Agent 代码导出 (`my_agent.py`)**：亲手化身红队黑客发射 5 大经典越狱/改价/套取密钥攻击测试护栏；一键导出 `openai` SDK + Tool Calling 完整 Python 代码，直接把游戏里设计的 Agent 带回现实电脑运行（原生兼容 DeepSeek / 通义千问 / OpenAI / Ollama）！
+- **🗞️ 个人专属《智算时代周刊》高清封面纪念海报 (`960×540 PNG`)**：在打卡护照中一键将你的路线、公司估值、第 15 巨头模型、14 巨头挚友圈、CS336 徽章与小像素伴侣记忆绘成复古杂志头版下载收藏！
+- **👔 家庭小窝「主角像素衣橱」与掌门人联名换装系统**：解锁并实时穿戴 6 套像素形象与专属气场（含绿厂老黄皮衣 CUDA 光环、江南开源极客、硅谷星门远见者、CS336 星辰奇点披风），在 640×360 世界漫游与 HUD 头像实时生效！
 - **🏛️ AI 百年与当代大爆发交互编年史博物馆（1950→2026）**：12 座真实历史展柜串联图灵测试、AlexNet 显卡奇迹、Transformer、Scaling Laws、ChatGPT、开源平权、DeepSeek-R1/GRPO 与 MCP Agent 元年，每座展柜自带一句话科普与一键传送对应大厂/实验台！
 - **🧺 虚拟智算交易所「4 大 AI 主题 ETF 指数篮子」+ 每周现金股息分红**：支持一键等权定投 `GPUX 算力卖水人` / `OPEN 开源联盟` / `APEX 闭源前沿` / `AI14 全球 14 强`，长期持股每周自动派发智算股息分红计入周报！
 - **🔬 Lab 1B 注意力自动巡航聚光灯 & Lab 4 GRPO「Aha Moment 思维链显微镜」**：4 组经典预设句一键动画扫描因果遮罩；4 步慢思考显微镜逐帧拆解快思考踩坑与慢思考自我纠错！
@@ -58,7 +61,7 @@
 ```bash
 npm install
 npm run dev       # 启动本地开发服务 (默认 http://localhost:5173)
-npm run test      # 运行 Vitest 全量自动化测试 (17 suites / 61 tests，含完整 12 周 E2E 战役压测)
+npm run test      # 运行 Vitest 全量自动化测试 (18 suites / 64 tests，含完整 12 周 E2E 战役压测)
 npm run typecheck # TypeScript 严格类型校验
 npm run build     # 生产级代码分割打包 (0 警告)
 ```

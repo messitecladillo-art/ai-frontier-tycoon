@@ -1,6 +1,7 @@
 import React from 'react';
 import { ensureAudioUnlocked, pixelSfx } from '@/engine/audio/pixelSfx';
 import { getPendingBulletinCount } from '@/engine/game/bulletinEngine';
+import { getActiveOutfitId, getOutfitDef, WARDROBE_EVENT } from '@/engine/game/playerWardrobe';
 import {
   getActiveCafeCrossovers,
   getActiveTownFestival,
@@ -146,6 +147,15 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   );
   const [fadeAlpha, setFadeAlpha] = React.useState(0);
   const [touchPadVisible, setTouchPadVisible] = React.useState(false);
+  const outfitRef = React.useRef(getOutfitDef(getActiveOutfitId()));
+
+  React.useEffect(() => {
+    const syncOutfit = () => {
+      outfitRef.current = getOutfitDef(getActiveOutfitId());
+    };
+    window.addEventListener(WARDROBE_EVENT, syncOutfit);
+    return () => window.removeEventListener(WARDROBE_EVENT, syncOutfit);
+  }, []);
 
   // Preload all 17 realistic character sprites + all 10 studio pixel scene PNGs
   const spritesRef = React.useRef<Partial<Record<CharacterSpriteId, HTMLImageElement>>>({});
@@ -1062,17 +1072,29 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       });
       drawList.push({
         y: a.py,
-        render: () =>
+        render: () => {
+          const outfit = outfitRef.current;
+          if (outfit.auraColor) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const pulse = 0.45 + ((Math.sin(now / 360) + 1) / 2) * 0.4;
+            ctx.strokeStyle = outfit.auraColor;
+            ctx.globalAlpha = pulse;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(Math.round(a.px - a.camX - 15), Math.round(a.py - 5), 30, 8);
+            ctx.restore();
+          }
           drawPixelSprite(
             ctx,
             spritesRef.current,
-            'founder',
+            outfit.spriteId,
             a.px - a.camX,
             a.py,
             a.facing,
             a.walking ? walkFrame : 0,
-            '#38bdf8'
-          ),
+            outfit.auraColor ?? '#38bdf8'
+          );
+        },
       });
 
       drawList.sort((u, v) => u.y - v.y);

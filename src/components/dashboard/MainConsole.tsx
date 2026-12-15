@@ -44,6 +44,7 @@ import {
   TOWN_FESTIVALS,
   type CafeCrossoverScene,
 } from '@/engine/game/npcSchedule';
+import { getActiveOutfitId, getOutfitDef, WARDROBE_EVENT } from '@/engine/game/playerWardrobe';
 import {
   getNextGuidedQuest,
   getUnreadMailboxCount,
@@ -120,6 +121,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const [decorOpen, setDecorOpen] = React.useState(false);
   const [tutorOpen, setTutorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [playerSpriteId, setPlayerSpriteId] = React.useState(
+    () => getOutfitDef(getActiveOutfitId()).spriteId
+  );
+
+  React.useEffect(() => {
+    const onOutfitChange = () => setPlayerSpriteId(getOutfitDef(getActiveOutfitId()).spriteId);
+    window.addEventListener(WARDROBE_EVENT, onOutfitChange);
+    return () => window.removeEventListener(WARDROBE_EVENT, onOutfitChange);
+  }, []);
   const [mapViewMode, setMapViewMode] = React.useState<'grid' | 'graph'>('grid');
   const [questExpanded, setQuestExpanded] = React.useState(true);
 
@@ -299,7 +309,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
             title="点击快速回到基地"
             className="pixel-panel-dark flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden cursor-pointer"
           >
-            <PixelSpritePortrait character="founder" size={48} animateWalk />
+            <PixelSpritePortrait character={playerSpriteId} size={48} animateWalk />
           </button>
 
           <div className="space-y-1">

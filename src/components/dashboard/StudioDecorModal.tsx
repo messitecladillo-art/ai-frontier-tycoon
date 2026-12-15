@@ -1,5 +1,6 @@
 import React from 'react';
-import { Bot, CheckCircle2, Heart, Home, Sparkles, X } from 'lucide-react';
+import { Bot, CheckCircle2, Heart, Home, Lock, Shirt, Sparkles, X } from 'lucide-react';
+import { pixelSfx } from '@/engine/audio/pixelSfx';
 import {
   BOT_EVOLUTION_TIERS,
   computeLifeAndBondBonuses,
@@ -7,6 +8,12 @@ import {
   STUDIO_DECOR_CATALOG,
   type StudioDecorItem,
 } from '@/engine/game/bondsAndDecor';
+import {
+  getActiveOutfitId,
+  setActiveOutfitId,
+  WARDROBE_OUTFITS,
+  type WardrobeOutfitId,
+} from '@/engine/game/playerWardrobe';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
 import type { GameState } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
@@ -29,9 +36,13 @@ export const StudioDecorModal: React.FC<StudioDecorModalProps> = ({
   onRenameBot,
 }) => {
   const [nameInput, setNameInput] = React.useState(gameState.botCustomName || '小像素 Bot');
+  const [activeOutfit, setActiveOutfit] = React.useState<WardrobeOutfitId>(() => getActiveOutfitId());
 
   React.useEffect(() => {
-    if (open) setNameInput(gameState.botCustomName || '小像素 Bot');
+    if (open) {
+      setNameInput(gameState.botCustomName || '小像素 Bot');
+      setActiveOutfit(getActiveOutfitId());
+    }
   }, [open, gameState.botCustomName]);
 
   if (!open) return null;
@@ -120,6 +131,62 @@ export const StudioDecorModal: React.FC<StudioDecorModalProps> = ({
                   ★ 已达终极星辰奇点形态！
                 </span>
               )}
+            </div>
+          </div>
+
+          {/* Section 1b: Player Pixel Wardrobe & Founder Collab Skins */}
+          <div className="pixel-panel-dark space-y-2.5 p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-1.5 font-black text-cyan-300">
+                <Shirt className="h-4 w-4 text-cyan-400" />
+                👔 主角像素衣橱 · 专属光环与大佬联名换装（实时在世界漫游中生效！）
+              </span>
+              <span className="font-mono text-[10px] text-slate-400">
+                已解锁 {WARDROBE_OUTFITS.filter((o) => o.isUnlocked(gameState)).length}/
+                {WARDROBE_OUTFITS.length}
+              </span>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {WARDROBE_OUTFITS.map((outfit) => {
+                const unlocked = outfit.isUnlocked(gameState);
+                const equipped = activeOutfit === outfit.id;
+                return (
+                  <button
+                    key={outfit.id}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => {
+                      setActiveOutfitId(outfit.id);
+                      setActiveOutfit(outfit.id);
+                      pixelSfx.coin();
+                    }}
+                    className={`flex items-center gap-2.5 p-2.5 text-left transition-all cursor-pointer disabled:cursor-not-allowed ${
+                      equipped
+                        ? 'pixel-panel-amber'
+                        : unlocked
+                        ? 'pixel-panel hover:border-cyan-400'
+                        : 'border border-slate-800 bg-slate-950/60 opacity-55'
+                    }`}
+                  >
+                    <div className="pixel-panel-dark flex h-14 w-14 shrink-0 items-center justify-center">
+                      <PixelSpritePortrait character={outfit.spriteId} size={48} animateWalk={equipped} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-xs font-black text-white">{outfit.name}</span>
+                        {!unlocked ? (
+                          <Lock className="h-3 w-3 shrink-0 text-slate-500" />
+                        ) : equipped ? (
+                          <span className="font-pixel text-[9px] text-amber-300">穿戴中</span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-400">
+                        {unlocked ? outfit.tagline : outfit.unlockHint}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
