@@ -483,7 +483,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
           className="pixel-btn flex items-center gap-1 bg-[#0e1326]/90 px-2.5 py-1.5 text-xs font-bold text-sky-200 cursor-pointer"
         >
           <Swords className="h-3.5 w-3.5 text-sky-400" />
-          <span className="hidden md:inline">盲测({(state.solvedArenaIds ?? []).length}/6)</span>
+          <span className="hidden md:inline">盲测({(state.solvedArenaIds ?? []).length}/8)</span>
         </button>
 
         <button

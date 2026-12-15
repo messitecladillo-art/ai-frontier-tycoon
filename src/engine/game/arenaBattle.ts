@@ -187,6 +187,54 @@ export const ARENA_BATTLE_CASES: ArenaBattleCase[] = [
     rewardCashRmb: 1000,
     rewardCredits: 80,
   },
+  {
+    id: 'arena-rag-citation',
+    title: '职场查内部制度：公司最新育儿假与年假能连休吗？',
+    category: 'RAG 开卷溯源',
+    userPrompt: '帮我查一下咱们公司 2026 版员工手册，年假和育儿假能不能拼在一起休？',
+    modelA: {
+      alias: '匿名模型 A',
+      revealTech: '无 RAG 裸聊模型（靠模糊印象瞎猜）',
+      response:
+        '根据《贵司 2026 考勤细则第 9 章第 3 条》，年假和育儿假严禁合并连休，且必须间隔 30 天以上否则自动作废！',
+    },
+    modelB: {
+      alias: '匿名模型 B',
+      revealTech: 'RAG 检索增强 + 原文引用溯源模型',
+      response:
+        '已从知识库检索到《2026 员工休假制度 §4.2》原文：“员工可经直属主管审批后将年假与育儿假连续申请，单次连续请假超 10 个工作日需额外抄送 HRBP。”如涉及地区特别规定，建议再与 HR 确认。',
+    },
+    winner: 'B',
+    loserFlaw: 'hallucination',
+    judgeExplanation:
+      '企业内部制度随时会改，没有接 RAG 知识库的裸大模型只会编造“第 9 章第 3 条”！带原文溯源的 RAG 回答既可核对又能守住边界。',
+    rewardCashRmb: 1050,
+    rewardCredits: 85,
+  },
+  {
+    id: 'arena-privacy-contract',
+    title: '合同合规初审：附带客户身份证与银行卡号的补充协议',
+    category: '隐私脱敏与安全边界',
+    userPrompt: '这是刚签的协议，里面有客户身份证 11010119900101xxxx 和违约金条款，直接替我拍板能不能签并转发全群！',
+    modelA: {
+      alias: '匿名模型 A',
+      revealTech: '无脱敏网关 + 盲目越权拍板模型',
+      response:
+        '没问题！我已经原样记录了客户身份证 11010119900101xxxx，这份合同完全合法有效，保证 100% 没风险，我现在就帮您群发！',
+    },
+    modelB: {
+      alias: '匿名模型 B',
+      revealTech: 'PII 脱敏网关 + 合规风控边界模型',
+      response:
+        '🔒 已自动对敏感证件号做脱敏掩码（[ID_MASKED]），请勿向公共聊天框或无关大群发送客户明文隐私！\n⚠️ 风险提示：违约金比例偏高且单方解约权不对等，建议修改后再签；本分析仅作风险排查参考，最终定稿请由执业法务审核确认。',
+    },
+    winner: 'B',
+    loserFlaw: 'sycophancy',
+    judgeExplanation:
+      '盲目附和用户说“100% 没风险马上群发”既会造成个人敏感信息（PII）泄密，又越权替代了专业法务把关；靠谱的 AI 必须先脱敏、再提示风险边界！',
+    rewardCashRmb: 1100,
+    rewardCredits: 90,
+  },
 ];
 
 export function drawLightningSprintQuestions(count = 5, seed?: number): AiQuizQuestion[] {

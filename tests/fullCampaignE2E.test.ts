@@ -164,6 +164,6 @@ describe('Phase P: Full 12-Week Campaign End-to-End Playthrough Stress Test', ()
     expect(store.getState().companyName).toBe('星火普惠工作室');
     expect(store.getState().market.ownModel.launched).toBe(true);
     expect(store.getState().unlockedMementos.length).toBe(14);
-    expect(store.getState().solvedArenaIds.length).toBe(6);
+    expect(store.getState().solvedArenaIds.length).toBe(ARENA_BATTLE_CASES.length);
   });
 });

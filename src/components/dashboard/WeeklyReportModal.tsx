@@ -66,7 +66,7 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
     ? `📰 《智算晨报》头版：黑马「${gameState.companyName}」自研旗舰 ${gameState.market.ownModel.modelName} 稳居全球 Arena #${gameState.market.ownModel.arenaRank}！`
     : completedLabsCount >= 6
     ? `📰 《智算晨报》头版：全能奇才「${gameState.companyName}」全通 Stanford CS336 六大底层实验台！`
-    : (gameState.solvedArenaIds ?? []).length >= 6
+    : (gameState.solvedArenaIds ?? []).length >= 8
     ? `📰 《智算晨报》头版：「${gameState.companyName}」盲测全胜封神，被赞全镇最锐利的 AI 鉴伪评审！`
     : maxHearts >= 5
     ? `📰 《智算晨报》头版：佳话传遍三区！「${gameState.companyName}」与全球 AI 掌门人结下 5♥ 终极羁绊！`

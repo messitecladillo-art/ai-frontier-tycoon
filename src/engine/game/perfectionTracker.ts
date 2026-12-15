@@ -40,7 +40,7 @@ export function computePerfectionReport(gs: GameState): PerfectionReport {
     { id: 'hearts', label: '14 掌门人满心羁绊', current: totalHearts, target: ALL_COMPANIES.length * 5, weightPct: 15 },
     { id: 'mementos', label: '14 件记忆信物典藏', current: mementosDone, target: 14, weightPct: 10 },
     { id: 'quiz', label: '20 题 AI 防坑反诈', current: quizDone, target: AI_LITERACY_QUIZ.length, weightPct: 15 },
-    { id: 'arena', label: '6 场盲测擂台裁判', current: arenaDone, target: ARENA_BATTLE_CASES.length, weightPct: 10 },
+    { id: 'arena', label: `${ARENA_BATTLE_CASES.length} 场盲测擂台裁判`, current: arenaDone, target: ARENA_BATTLE_CASES.length, weightPct: 10 },
     { id: 'life', label: '温馨装潢 & Bot 进化', current: lifePoints, target: lifeTarget, weightPct: 10 },
     { id: 'ach', label: `${ACHIEVEMENT_CATALOG.length} 项成就奖杯墙`, current: achDone, target: ACHIEVEMENT_CATALOG.length, weightPct: 5 },
   ];

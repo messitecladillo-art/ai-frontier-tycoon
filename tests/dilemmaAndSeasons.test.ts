@@ -16,7 +16,7 @@ describe('Phase J: 4-Season Weather Cycle & 6 Branching AI Moral Dilemmas', () =
   });
 
   it('triggers Week 2 Moral Dilemma, applies real branching cash/reputation/heart deltas idempotently', () => {
-    expect(MORAL_DILEMMA_EVENTS.length).toBe(6);
+    expect(MORAL_DILEMMA_EVENTS.length).toBe(8);
     const store = useGameStore;
     store.getState().resetGame();
     store.getState().startRoute('grad', '初心实验室');

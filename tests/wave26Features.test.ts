@@ -93,7 +93,7 @@ describe('Wave 26 (v28.0 — 100+ Tests Milestone): 30/30 Codex Reachability, 14
     });
     maxed.unlockedMementos = ALL_COMPANIES.map((c) => c.id);
     maxed.answeredQuizIds = Array.from({ length: 20 }, (_, i) => `q_${i}`);
-    maxed.solvedArenaIds = Array.from({ length: 6 }, (_, i) => `a_${i}`);
+    maxed.solvedArenaIds = Array.from({ length: 8 }, (_, i) => `a_${i}`);
     maxed.ownedDecorIds = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6'];
     maxed.botEvolutionTier = 3;
     maxed.unlockedAchievementIds = Array.from({ length: 24 }, (_, i) => `ach_${i}`);

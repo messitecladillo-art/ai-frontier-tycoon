@@ -117,7 +117,7 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
     {
       badge: '原理深潜',
       title: `Stanford CS336 真算实验台通关 ${completedLabs}/6`,
-      detail: `当前 AI 认知段位：${rank.badge} · ${rank.title} (${rank.score}/100)，盲测竞技场胜场 ${(gameState.solvedArenaIds ?? []).length}/6。`,
+      detail: `当前 AI 认知段位：${rank.badge} · ${rank.title} (${rank.score}/100)，盲测竞技场胜场 ${(gameState.solvedArenaIds ?? []).length}/8。`,
       done: completedLabs > 0,
     },
     {
