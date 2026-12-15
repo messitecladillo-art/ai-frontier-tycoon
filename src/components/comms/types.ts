@@ -26,6 +26,7 @@ export type LaunchTarget =
   | `scene:${WorldSceneId}`
   | 'market'
   | 'workstation'
+  | 'cooling'
   | 'map'
   | 'labs'
   | 'tutor'
@@ -76,6 +77,7 @@ export interface Call {
   video: boolean;
   status: 'missed' | 'answered' | 'outgoing' | 'declined' | 'ringing';
   text: string;
+  scamDefense?: 'pending' | 'passphrase' | 'video_check' | 'trapped';
 }
 export interface Appointment {
   id: string;
@@ -189,6 +191,8 @@ export type CommAction =
   | { type: 'answer' }
   | { type: 'decline' }
   | { type: 'hangup' }
+  | { type: 'scamAction'; choice: 'passphrase' | 'video_check' | 'transfer' }
+  | { type: 'triggerScamCall' }
   | { type: 'appointment'; id: string; action: 'accept' | 'decline' | 'reschedule' | 'meet'; at?: number }
   | { type: 'mailRead'; id: string }
   | { type: 'mailReply'; id: string; text: string }

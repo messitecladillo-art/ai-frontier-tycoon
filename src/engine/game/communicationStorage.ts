@@ -2,6 +2,7 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware';
 import type { GameState } from './types';
 import type { Attachment, CommsState } from '@/components/comms/types';
 import { CONTACTS, createComms, DEFAULT_PROJECTS, commTime } from './communications';
+import { canonicalizeAssetSrc } from '../world/assetUrl';
 
 const known = (id: unknown) => CONTACTS.some((p) => p.id === id);
 const dated = (v: { id: string; at: number }) =>
@@ -90,14 +91,14 @@ export function restoreComms(input: CommsState | undefined, gs: GameState): Comm
   c.transfers = c.transfers.filter(
     (t) => known(t.person) && Number.isFinite(t.at) && Number.isFinite(t.amount) && t.amount > 0
   );
-  c.photos = c.photos.filter((p) => dated(p) && typeof p.title === 'string');
-  c.photos = c.photos.filter(
-    (p) =>
-      typeof p.src === 'string' &&
-      /^(?:data:image\/(?:png|webp|jpeg);base64,|\/scenes\/[a-z0-9_]+\.png$|\/scenes\/moon_(east|west)\.svg$)/i.test(
+  c.photos = c.photos
+    .filter((p) => dated(p) && typeof p.title === 'string' && typeof p.src === 'string')
+    .map((p) => ({ ...p, src: canonicalizeAssetSrc(p.src) }))
+    .filter((p) =>
+      /^(?:data:image\/(?:png|webp|jpeg);base64,|\/scenes\/[a-z0-9_]+\.(?:png|webp)$|\/scenes\/moon_(east|west)\.svg$)/i.test(
         p.src
       )
-  );
+    );
   c.posts = c.posts
     .filter(
       (p) => dated(p) && typeof p.from === 'string' && typeof p.text === 'string' && Array.isArray(p.comments)

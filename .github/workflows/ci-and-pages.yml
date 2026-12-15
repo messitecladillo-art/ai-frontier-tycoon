@@ -1,0 +1,84 @@
+name: CI & GitHub Pages Deploy
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint code quality gate
+        run: npm run lint
+
+      - name: TypeScript strict typecheck
+        run: npm run typecheck
+
+      - name: Vitest unit, content-integrity & Monte Carlo balance suites
+        run: npm run test
+
+      - name: Production Vite build for GitHub Pages subpath
+        env:
+          VITE_BASE_PATH: /ai-frontier-tycoon/
+        run: npm run build
+
+      - name: Enforce bundle size budget (< 400 kB per JS chunk)
+        run: |
+          node -e "
+            const fs = require('fs');
+            const path = require('path');
+            const dir = path.join('dist', 'assets');
+            const oversized = [];
+            for (const f of fs.readdirSync(dir)) {
+              if (!f.endsWith('.js')) continue;
+              const kb = fs.statSync(path.join(dir, f)).size / 1024;
+              if (kb > 400) oversized.push(f + ' (' + kb.toFixed(1) + ' kB)');
+            }
+            if (oversized.length) {
+              console.error('Oversized JS chunks:', oversized.join(', '));
+              process.exit(1);
+            }
+            console.log('All JS chunks within 400 kB budget.');
+          "
+
+      - name: Upload GitHub Pages artifact
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    needs: verify-and-build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

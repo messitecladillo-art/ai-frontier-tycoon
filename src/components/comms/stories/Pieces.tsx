@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ChevronLeft, FileText, ImagePlus, MapPin, Music, Search, X } from 'lucide-react';
 import { contactName, formatTime } from '@/engine/game/communications';
 import { getSceneDisplayTitle } from '@/engine/game/npcSchedule';
+import { withBase } from '@/engine/world/assetUrl';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
 import type { WorldSceneId } from '@/engine/game/types';
 import type { Attachment, CommsState, DeviceProps } from '../types';
@@ -181,7 +182,7 @@ export function AttachPicker({
         <div className="cv-photos">
           {p.c.photos.map((pic) => (
             <button key={pic.id} onClick={() => pick({ id: pic.id, kind: 'photo', title: pic.title })}>
-              <img src={pic.src} alt={pic.title} />
+              <img src={withBase(pic.src)} alt={pic.title} />
               <span>{pic.title}</span>
             </button>
           ))}
@@ -260,7 +261,7 @@ export function Enclosure({
       title={item.kind === 'location' ? '前往' + item.title : item.title}
       className={'cv-enclosure' + (compact ? ' cv-mini' : '') + (expanded ? ' cv-zoom' : '')}
     >
-      {photo && <img src={photo.src} loading="lazy" alt={item.title} />}
+      {photo && <img src={withBase(photo.src)} loading="lazy" alt={item.title} />}
       <span>
         <Icon />
         {item.title}

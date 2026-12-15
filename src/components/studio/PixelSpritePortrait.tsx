@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CharacterSpriteId } from '@/engine/game/types';
+import { withBase } from '@/engine/world/assetUrl';
 
 interface PixelSpritePortraitProps {
   character: CharacterSpriteId;
@@ -43,7 +44,7 @@ export const PixelSpritePortrait: React.FC<PixelSpritePortraitProps> = ({
       style={{
         width: size,
         height: size,
-        backgroundImage: `url(/sprites/${character}_walk_side2.png)`,
+        backgroundImage: `url(${withBase(`/sprites/${character}_walk_side2.png`)})`,
         backgroundSize: `${size * 4}px ${size * 2}px`,
         backgroundPosition: `${bgPosX}px ${bgPosY}px`,
         backgroundRepeat: 'no-repeat',

@@ -2,7 +2,9 @@ import React from 'react';
 import { ensureAudioUnlocked, pixelSfx } from '@/engine/audio/pixelSfx';
 import {drawFriend, drawPhone, meetPoint, nearbyMeeting, phoneStand} from '@/engine/world/communicationScenery';
 import {contactName} from '@/engine/game/communications';
+import { ARENA_BATTLE_CASES } from '@/engine/game/arenaBattle';
 import { getPendingBulletinCount } from '@/engine/game/bulletinEngine';
+import { getCachedImageAsset, preloadImageAsset } from '@/engine/world/assetPreloader';
 import { getActiveOutfitId, getOutfitDef, WARDROBE_EVENT } from '@/engine/game/playerWardrobe';
 import {
   getActiveCafeCrossovers,
@@ -19,6 +21,7 @@ import {
   WEST_COMPANIES,
 } from '@/engine/game/worldData';
 import type { CharacterSpriteId, CompanyId, GameState, LabId, WorldSceneId } from '@/engine/game/types';
+import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
 import {
   ALL_SCENE_ART_IDS,
   drawAmbientWorldParticles,
@@ -98,6 +101,7 @@ interface FullScreenRpgWorldProps {
   onOpenCafeShop: () => void;
   onOpenBulletin: () => void;
   onOpenArenaBattle: () => void;
+  onInspectExhibit: (companyId: CompanyId) => void;
   onTalkToFounder: (companyId: CompanyId) => void;
   onOpenCafeCrossover: (crossover: CafeCrossoverScene) => void;
   onOpenFestivalStage: () => void;
@@ -132,6 +136,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   onOpenCafeShop,
   onOpenBulletin,
   onOpenArenaBattle,
+  onInspectExhibit,
   onTalkToFounder,
   onOpenCafeCrossover,
   onOpenFestivalStage,
@@ -163,24 +168,44 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     return () => window.removeEventListener(WARDROBE_EVENT, syncOutfit);
   }, []);
 
-  // Preload all 17 realistic character sprites + all 10 studio pixel scene PNGs
+  // Preload all 17 realistic character sprites + all 24 studio pixel scenes (WebP-first with PNG fallback!)
   const spritesRef = React.useRef<Partial<Record<CharacterSpriteId, HTMLImageElement>>>({});
   const sceneArtRef = React.useRef<Partial<Record<SceneArtId, HTMLImageElement>>>({});
   React.useEffect(() => {
+    let alive = true;
+    const priorityArtId = getSceneArtId(stateRef.current.currentScene, stateRef.current);
+    const orderedScenes = [
+      priorityArtId,
+      ...ALL_SCENE_ART_IDS.filter((id) => id !== priorityArtId),
+    ];
+
+    orderedScenes.forEach((id) => {
+      const key = `/scenes/${id}.png`;
+      const cached = getCachedImageAsset(key);
+      if (cached) {
+        sceneArtRef.current[id] = cached;
+        return;
+      }
+      void preloadImageAsset(key, true).then((img) => {
+        if (alive && img) sceneArtRef.current[id] = img;
+      });
+    });
+
     ALL_SPRITE_IDS.forEach((id) => {
-      const img = new Image();
-      img.src = `/sprites/${id}_walk_side2.png`;
-      img.onload = () => {
-        spritesRef.current[id] = img;
-      };
+      const key = `/sprites/${id}_walk_side2.png`;
+      const cached = getCachedImageAsset(key);
+      if (cached) {
+        spritesRef.current[id] = cached;
+        return;
+      }
+      void preloadImageAsset(key, false).then((img) => {
+        if (alive && img) spritesRef.current[id] = img;
+      });
     });
-    ALL_SCENE_ART_IDS.forEach((id) => {
-      const img = new Image();
-      img.src = `/scenes/${id}.png`;
-      img.onload = () => {
-        sceneArtRef.current[id] = img;
-      };
-    });
+
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const actorsRef = React.useRef({
@@ -214,10 +239,12 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     lastScene: gameState.currentScene,
   });
 
-  // Gentle Stardew real-time clock progression
+  // Gentle Stardew real-time clock progression (pauses automatically when browser tab is hidden)
   React.useEffect(() => {
     const id = window.setInterval(() => {
-      if (!blockedRef.current) onTickClock(4);
+      if (!blockedRef.current && document.visibilityState === 'visible') {
+        onTickClock(4);
+      }
     }, 1500);
     return () => window.clearInterval(id);
   }, [onTickClock]);
@@ -256,8 +283,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       a.facing = 0;
       a.botX = Math.max(48, a.px - 44);
       a.botY = a.py + 2;
-      a.npcX = 342;
-      a.npcY = 252;
+      a.npcX = 368;
+      a.npcY = 254;
       a.lastScene = gameState.currentScene;
       return () => window.clearTimeout(t);
     }
@@ -579,7 +606,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             y: 266,
             rx: 48,
             ry: 34,
-            label: `⚔️ 智算盲测擂台赛 (${(gs.solvedArenaIds ?? []).length}/6 场 · 揪出 AI 漏洞赢奖金)`,
+            label: `⚔️ 智算盲测擂台赛 (${(gs.solvedArenaIds ?? []).length}/${ARENA_BATTLE_CASES.length} 场 · 揪出 AI 漏洞赢奖金)`,
             accent: '#38bdf8',
             action: onOpenArenaBattle,
           },
@@ -615,6 +642,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           ? 'street_east'
           : 'street_frontier';
 
+      const exhibit = HQ_EXHIBITS[scene];
       return [
         {
           id: 'exit_street',
@@ -625,6 +653,16 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           label: '← 推门回到大街',
           accent: '#94a3b8',
           action: () => onEnterScene(backStreet),
+        },
+        {
+          id: 'inspect_exhibit',
+          x: exhibit.x,
+          y: exhibit.y,
+          rx: exhibit.rx,
+          ry: exhibit.ry,
+          label: exhibit.tagLabel,
+          accent: '#fbbf24',
+          action: () => onInspectExhibit(company.id),
         },
         {
           id: 'talk_founder',
@@ -652,6 +690,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       handleSleepTransition,
       onEnterLab,
       onEnterScene,
+      onInspectExhibit,
       onOpenArenaBattle,
       onOpenBulletin,
       onOpenCafeCrossover,
@@ -841,10 +880,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
       if (isCompanyScene(gs.currentScene) && !blockedRef.current && now > a.npcPauseUntil) {
         a.npcX += a.npcDir * 18 * dt;
-        if (a.npcX < 284) {
+        if (a.npcX < 318) {
           a.npcDir = 1;
           a.npcPauseUntil = now + 2600;
-        } else if (a.npcX > 406) {
+        } else if (a.npcX > 432) {
           a.npcDir = -1;
           a.npcPauseUntil = now + 2600;
         }
@@ -860,7 +899,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         setPromptHint(hitSpot ? { label: hitSpot.label, action: hitSpot.action } : null);
       }
 
-      // 1. Draw Bespoke Studio Pixel-Art Background!
+      // 1. Draw Studio Pixel-Art Background (per-company bespoke PNG/WebP when loaded, graceful fallback to studio hall)
       const artId = getSceneArtId(gs.currentScene, gs);
       drawStudioBackground(ctx, sceneArtRef.current, artId, a.camX, onStreet ? STREET_CAM_Y : 0);
 

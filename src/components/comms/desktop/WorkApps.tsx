@@ -22,6 +22,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { CONTACTS, JOBS, contactName, formatTime } from '@/engine/game/communications';
+import { withBase } from '@/engine/world/assetUrl';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
 import { getActivePolicyShock, WORLD_EPOCHS } from '@/engine/game/virtualMarket';
@@ -407,7 +408,7 @@ function Files({ c, gs, thread, open, launch, send }: DeviceProps) {
           <div className="sw-photos">
             {photos.map((pic) => (
               <button key={pic.id} onClick={() => open('photos', pic.id)}>
-                <img src={pic.src} alt="" loading="lazy" />
+                <img src={withBase(pic.src)} alt="" loading="lazy" />
                 <span>{pic.title}</span>
               </button>
             ))}

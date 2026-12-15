@@ -278,7 +278,8 @@ export function buildStandaloneHtmlChronicle(gs: GameState): string {
     <div class="section">
       <h2>★ 核心成果与挚友圈</h2>
       <p style="margin:6px 0;font-size:13px;color:#fde047;"><strong>旗舰成果：</strong>${escapeHtml(data.ownModelLine)}</p>
-      <p style="margin:6px 0;font-size:13px;color:#a7f3d0;"><strong>学习深度：</strong>14 大厂实战 ${data.completedAppsCount}/14 · CS336 实验台 ${data.completedLabsCount}/6 · AI 百科 ${data.codexCount}/${data.codexTotal} · 记忆信物 ${data.mementosCount}/14</p>
+      <p style="margin:6px 0;font-size:13px;color:#a7f3d0;"><strong>学习深度：</strong>14 大厂实战 ${data.completedAppsCount}/14 · 总部馆藏打卡 ${(gs.inspectedExhibitIds ?? []).length}/14 · CS336 实验台 ${data.completedLabsCount}/6 · AI 百科 ${data.codexCount}/${data.codexTotal} · 记忆信物 ${data.mementosCount}/14</p>
+      <p style="margin:6px 0;font-size:13px;color:#93c5fd;"><strong>星屿社交档案：</strong>小镇相片 ${gs.comms?.photos?.length ?? 0} 张 · 线下赴约 ${(gs.comms?.appointments ?? []).filter((a) => a.status === 'met').length} 次 · 协作者团队 ${gs.comms?.team?.length ?? 0} 人 · 交付项目 ${(gs.comms?.projects ?? []).filter((p) => p.status === 'delivered').length} 项${(gs.comms?.flags ?? []).includes('antiscam-win') ? ' · 🛡️ 已获 AI 反诈先锋认证' : ''}</p>
       <p style="margin:6px 0;font-size:13px;color:#fda4af;"><strong>智算挚友：</strong>${escapeHtml(data.bestFriends.join(' · '))}</p>
     </div>
 

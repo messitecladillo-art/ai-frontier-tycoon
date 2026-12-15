@@ -1,3 +1,4 @@
+import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
 import { OFFICE_MEMENTOS } from '@/engine/game/storyData';
 import {
   EAST_COMPANIES,
@@ -23,7 +24,21 @@ export type SceneArtId =
   | 'interior_lab'
   | 'street_west'
   | 'street_east'
-  | 'street_frontier';
+  | 'street_frontier'
+  | 'hq_nvidia'
+  | 'hq_openai'
+  | 'hq_anthropic'
+  | 'hq_deepmind'
+  | 'hq_meta_hf'
+  | 'hq_deepseek'
+  | 'hq_qwen'
+  | 'hq_kimi'
+  | 'hq_zhipu'
+  | 'hq_doubao'
+  | 'hq_xai'
+  | 'hq_mistral'
+  | 'hq_minimax'
+  | 'hq_stepfun';
 
 export const ALL_SCENE_ART_IDS: SceneArtId[] = [
   'home_lv1',
@@ -36,6 +51,20 @@ export const ALL_SCENE_ART_IDS: SceneArtId[] = [
   'street_west',
   'street_east',
   'street_frontier',
+  'hq_nvidia',
+  'hq_openai',
+  'hq_anthropic',
+  'hq_deepmind',
+  'hq_meta_hf',
+  'hq_deepseek',
+  'hq_qwen',
+  'hq_kimi',
+  'hq_zhipu',
+  'hq_doubao',
+  'hq_xai',
+  'hq_mistral',
+  'hq_minimax',
+  'hq_stepfun',
 ];
 
 // Exact measured door X centers on our 960x540 studio pixel street panoramas!
@@ -92,17 +121,7 @@ export function formatGameClock(minutes: number): string {
 }
 
 export function getCompanyInteriorArtId(companyId: CompanyId): SceneArtId {
-  if (companyId === 'nvidia' || companyId === 'xai') return 'interior_compute';
-  if (
-    companyId === 'kimi' ||
-    companyId === 'minimax' ||
-    companyId === 'mistral' ||
-    companyId === 'meta_hf' ||
-    companyId === 'doubao'
-  ) {
-    return 'interior_cafe';
-  }
-  return 'interior_lab';
+  return `hq_${companyId}`;
 }
 
 export function getHomeStage(gs: GameState): 1 | 2 | 3 | 4 {
@@ -615,21 +634,39 @@ export function drawInteriorDynamicOverlays(
   };
 
   if (company) {
-    // Company title plaque at top center
-    ctx.font = 'bold 11px "FusionPixelZH", "Noto Sans SC", monospace';
-    const title = `${company.name} · ${company.tributeLabel}`;
-    const tw = Math.ceil(ctx.measureText(title).width + 20);
-    ctx.fillStyle = 'rgba(9, 13, 26, 0.88)';
-    ctx.fillRect(Math.round(RPG_W / 2 - tw / 2), 8, tw, 22);
+    const exhibit = HQ_EXHIBITS[company.id];
+    // Company bespoke architectural title plaque cleanly positioned below top HUD bar
+    ctx.font = 'bold 10px "FusionPixelZH", "Noto Sans SC", monospace';
+    const title = `${exhibit.hallTitle}`;
+    const tw = Math.ceil(ctx.measureText(title).width + 18);
+    ctx.fillStyle = 'rgba(9, 13, 26, 0.86)';
+    ctx.fillRect(Math.round(RPG_W / 2 - tw / 2), 30, tw, 20);
     ctx.strokeStyle = company.accentColor;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(Math.round(RPG_W / 2 - tw / 2), 8, tw, 22);
+    ctx.strokeRect(Math.round(RPG_W / 2 - tw / 2), 30, tw, 20);
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(title, RPG_W / 2, 19);
+    ctx.fillText(title, RPG_W / 2, 40);
 
     drawTag(96, 178, '← 回大街', 'exit_street', '#94a3b8');
+    const inspected = (gs.inspectedExhibitIds ?? []).includes(exhibit.id);
+    const exBob = inspected ? 0 : Math.round(Math.sin(now / 260) * 2);
+    const exX = Math.min(220, exhibit.x);
+    drawTag(
+      exX,
+      exhibit.y - 34 + exBob,
+      `${inspected ? '✓ ' : '✨ '}馆藏展品`,
+      'inspect_exhibit',
+      inspected ? '#34d399' : '#fbbf24'
+    );
+    if (!inspected) {
+      // Crisp diegetic pixel chevron pointing at the undiscovered HQ exhibit
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(Math.round(exX - 4), Math.round(exhibit.y - 22 + exBob), 8, 2);
+      ctx.fillRect(Math.round(exX - 2), Math.round(exhibit.y - 20 + exBob), 4, 2);
+      ctx.fillRect(Math.round(exX - 1), Math.round(exhibit.y - 18 + exBob), 2, 2);
+    }
     const labDone = gs.completedLabs[company.linkedLabId];
     const pulse = Math.round(Math.sin(now / 260) * 2);
     drawTag(

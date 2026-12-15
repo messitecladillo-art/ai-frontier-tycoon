@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CONTACTS, contactById, contactName, formatTime, photoOf } from '@/engine/game/communications';
 import { getSceneDisplayTitle } from '@/engine/game/npcSchedule';
+import { withBase } from '@/engine/world/assetUrl';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { Avatar } from '../stories/Avatar';
 import type { DeviceProps } from '../types';
@@ -216,7 +217,7 @@ export function MeetingRoom({ c, gs, thread, open, send }: DeviceProps) {
             <div className="sm-voices">
               {members.map((person, i) => {
                 const place = contactById(person).place;
-                const background = photoOf('', '', place, c.now).src;
+                const background = withBase(photoOf('', '', place, c.now).src);
                 return (
                   <button
                     key={person}

@@ -9,6 +9,8 @@
 // - Procedural gentle rain ambience (low-passed soft pink noise with smooth gain fade)
 // - Rich 8-bit/16-bit interactive SFX + independent master BGM/SFX volume controls
 
+import { loadPlayerPrefs, savePlayerPrefs } from '@/engine/game/playerPrefs';
+
 export type BgmTrackId = 'none' | 'piano' | 'town' | 'cafe' | 'festival' | 'lab' | 'stargaze';
 
 let audioCtx: AudioContext | null = null;
@@ -18,10 +20,12 @@ let reverbSend: GainNode | null = null;
 let rainGain: GainNode | null = null;
 let rainSource: AudioBufferSourceNode | null = null;
 
+const bootPrefs = loadPlayerPrefs();
 let sfxMuted = false;
 let bgmMuted = false;
-let bgmVolume = 0.75;
-let sfxVolume = 0.85;
+let bgmVolume = bootPrefs.bgmVolume;
+let sfxVolume = bootPrefs.sfxVolume;
+let bgmDucking = 1;
 let rainActive = false;
 
 let currentTrack: BgmTrackId = 'none';
@@ -72,14 +76,15 @@ function ensureAudioGraph(): AudioContext | null {
 }
 
 function updateBusGains() {
+  const effectiveBgm = bgmMuted ? 0 : bgmVolume * bgmDucking;
   if (audioCtx && bgmBus) {
-    bgmBus.gain.setTargetAtTime(bgmMuted ? 0 : bgmVolume, audioCtx.currentTime, 0.04);
+    bgmBus.gain.setTargetAtTime(effectiveBgm, audioCtx.currentTime, 0.08);
   }
   if (audioCtx && sfxBus) {
     sfxBus.gain.setTargetAtTime(sfxMuted ? 0 : sfxVolume, audioCtx.currentTime, 0.02);
   }
   if (audioCtx && rainGain) {
-    const targetRain = !bgmMuted && rainActive ? 0.032 * bgmVolume : 0.0001;
+    const targetRain = !bgmMuted && rainActive ? 0.032 * effectiveBgm : 0.0001;
     rainGain.gain.setTargetAtTime(targetRain, audioCtx.currentTime, 0.35);
   }
 }
@@ -146,8 +151,9 @@ export function isBgmMuted(): boolean {
   return bgmMuted;
 }
 
-export function setBgmVolume(vol: number) {
+export function setBgmVolume(vol: number, persist = true) {
   bgmVolume = Math.max(0, Math.min(1, vol));
+  if (persist) savePlayerPrefs({ bgmVolume });
   updateBusGains();
 }
 
@@ -155,13 +161,27 @@ export function getBgmVolume(): number {
   return bgmVolume;
 }
 
-export function setSfxVolume(vol: number) {
+export function setSfxVolume(vol: number, persist = true) {
   sfxVolume = Math.max(0, Math.min(1, vol));
+  if (persist) savePlayerPrefs({ sfxVolume });
   updateBusGains();
 }
 
 export function getSfxVolume(): number {
   return sfxVolume;
+}
+
+/**
+ * Smoothly ducks BGM & rain volume (e.g. during incoming phone calls or emotional dialogues).
+ * factor in [0.1, 1.0]; 1.0 = normal full level.
+ */
+export function setBgmDucking(factor: number) {
+  bgmDucking = Math.max(0.1, Math.min(1, factor));
+  updateBusGains();
+}
+
+export function getBgmDucking(): number {
+  return bgmDucking;
 }
 
 export function getCurrentBgmTrack(): BgmTrackId {

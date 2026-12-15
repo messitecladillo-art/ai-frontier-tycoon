@@ -6,6 +6,7 @@
 
 import { COMPANY_SCENES } from './worldData';
 import { restoreComms } from './communicationStorage';
+import { migrateRawSavePayload } from './saveMigrator';
 import { createInitialVirtualMarket, type VirtualMarketState } from './virtualMarket';
 import type { CompanyId, GameState, WorldSceneId } from './types';
 
@@ -92,10 +93,11 @@ function sanitizeVirtualMarket(rawMarket: unknown): VirtualMarketState {
 }
 
 export function validateSavePayload(raw: unknown): { ok: boolean; reason?: string } {
-  if (!raw || typeof raw !== 'object') {
+  const migrated = migrateRawSavePayload(raw);
+  if (!migrated) {
     return { ok: false, reason: '存档 JSON 格式无效（必须为对象）' };
   }
-  const obj = raw as Record<string, unknown>;
+  const obj = migrated.snapshot as Record<string, unknown>;
   if (typeof obj.week !== 'number' || !Number.isFinite(obj.week) || obj.week < 1) {
     return { ok: false, reason: '存档周数无效（week 必须为正整数）' };
   }
@@ -110,7 +112,8 @@ export function sanitizeRestoredGameState(
   raw: Partial<GameState> | null | undefined,
   base: GameState
 ): GameState {
-  const p = raw && typeof raw === 'object' ? raw : {};
+  const migrated = migrateRawSavePayload(raw);
+  const p = migrated ? migrated.snapshot : {};
   const mergedMarket = sanitizeVirtualMarket(p.market);
 
   const safeScene: WorldSceneId = isValidSceneId(p.currentScene) ? p.currentScene : base.currentScene;
@@ -164,6 +167,7 @@ export function sanitizeRestoredGameState(
     unlockedAchievementIds: safeStringArray(p.unlockedAchievementIds, []),
     resolvedDilemmaIds: safeStringArray(p.resolvedDilemmaIds, []),
     solvedArenaIds: safeStringArray(p.solvedArenaIds, []),
+    inspectedExhibitIds: safeStringArray(p.inspectedExhibitIds, []),
     completedAppTaskIds: safeStringArray(p.completedAppTaskIds, []),
     claimedPerkIds: safeStringArray(p.claimedPerkIds, []),
     ownedOpenModels: safeStringArray(p.ownedOpenModels, []),

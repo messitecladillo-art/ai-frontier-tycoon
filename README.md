@@ -1,4 +1,17 @@
-# 算力纪元：AI 全球智算漫游记 (v35.0 Grand Flagship Edition · Stardew × To the Moon)
+# 算力纪元：AI 全球智算漫游记 (v38.0 Complete Engineering Edition · Stardew × To the Moon)
+
+> 🌐 **免安装在线试玩（GitHub Pages）**：`https://messitecladillo-art.github.io/ai-frontier-tycoon/`  
+> 🏫 **教师课堂直达沙盒**：追加 `?mode=classroom&jump=lab3`（或 `lab0`~`lab5` / `market` / `&scene=deepseek`）即可带全班秒进指定实验台或大厂总部；追加 `?debug=1` 或按 `F9` 可呼出 QA 开发者调试台！
+
+## v38.0 完整游戏工程地基与 14 座独立总部大升级
+- **🏛️ 彻底杜绝单一化偷懒：14 座全球 AI 巨头全部拥有专属手绘级像素总部内景 + 14 件可交互镇馆之宝 (`public/scenes/hq_*.webp`)**：走进 **NVIDIA**（黑皮衣展柜 + GB200 液冷机柜）、**OpenAI**（旧金山金门大桥红砖 Loft + 星门环）、**Anthropic**（暖橘胡桃木宪法书房）、**Google DeepMind**（伦敦穹顶彩虹棱镜 + AlphaFold 蛋白全息 + AlphaGo 围棋盘）、**Meta**（开源蓝厂羊驼霓虹车库）、**DeepSeek**（杭州西湖江南月洞竹林窗 + 龙井茶席 + MoE 路由屏）、**通义 Qwen**（云谷橙金全息地球仪）、**月之暗面 Kimi**（弯月星空天文馆 + 200 万字晶石书架）、**智谱**（清华红砖黑板 + AutoGLM 多手机测试架）、**豆包**（火山棱镜声纹工坊）、**xAI**（孟菲斯巨人钢厂 + 星舰模型）、**Mistral**（巴黎左岸奥斯曼拱窗与埃菲尔铁塔晚霞 + 可颂咖啡角）、**MiniMax**（上海霓虹声画录音舞台）、**阶跃星辰**（未来主义青金星象穹顶厅），每座大厅都有独立镇馆展品互动（首次打卡 `+35⚡` + 解锁对应百科）！
+- **📞 沉浸式王牌反诈彩蛋 × 星屿 9 镇民深度主线联动**：第 3 周起触发拟真 **「3 秒 AI 声音克隆急催转账来电」**（3 项真实应对抉择：核对家庭暗语 / 切视频侧头挥手验真 / 触发防诈护栏拦截复盘，解锁 `voice_cloning` 百科 + `+150⚡`）；通关 CS336 实验台、融资 IPO 或答对 10 道防坑题均会触发苏晚晴、许念、林默（群聊投票）、顾沉与妈妈的实时鲜活回响；星屿电脑「办公」桌面置顶 **AI 工作流 & 订单** 与 **GPU 散热运维**；成就殿堂对称扩展至 **28 项（4×7）**！
+- **🏗️ 工业级游戏工程底座重构**：
+  - **架构与性能**：将 2,360 行 `gameStore` 拆解为 4 个清晰领域 Slice（`lifeAndMetaSlice` / `economySlice` / `marketSlice` / `labsSlice`），消除 `App.tsx` 与 `MainConsole.tsx` 每 1.5s 时钟全树重渲染风暴，懒拆 `DeviceHub` 桌面分包，新增局部 `ErrorBoundary` 隔离盾与后台切页时钟暂停；
+  - **国内零阻塞 + 离线 PWA + 88% 资源瘦身**：彻底移除阻塞国内访问的 Google Fonts 外链，全站场景自动编译高质 WebP（体积直降 88%），配备 `sw.js` 离线 Service Worker 与 `withBase()` 子路径全兼容；
+  - **持久化与音频工程**：新增显式版本化 `saveMigrator`（`v0 → v2` 顺序迁移 + 信封校验）、统一 `playerPrefs` 持久化音量/大字/减弱动效偏好，以及来电/会议自动 **BGM Ducking** 音量闪避；
+  - **统一 BYOK / 本地 Ollama 网关**：小像素随身导师内置 7 大国内外与本地 Ollama 一键预设、仅驻留内存的 Session 安全密钥模式与连通性自检；
+  - **工业级 QA 与自动化门禁**：**Content Graph 全库引用完整性审计 + Headless Monte Carlo 经济平衡仿真器 + Playwright 真实浏览器 E2E + ESLint/TypeScript/Vitest/Bundle 体积预算 GitHub Actions CI 自动上线**！
 
 ## 星屿通讯
 

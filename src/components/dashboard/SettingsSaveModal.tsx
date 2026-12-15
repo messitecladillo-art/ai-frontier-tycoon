@@ -7,6 +7,8 @@ import {
   setBgmVolume,
   setSfxVolume,
 } from '@/engine/audio/pixelSfx';
+import { loadPlayerPrefs, savePlayerPrefs, subscribePlayerPrefs } from '@/engine/game/playerPrefs';
+import { buildVersionedSaveEnvelope } from '@/engine/game/saveMigrator';
 import type { GameState } from '@/engine/game/types';
 import {readGameRecord,writeGameRecord,removeGameRecord} from '@/engine/game/communicationStorage';
 
@@ -78,6 +80,7 @@ export function buildFullSnapshot(gameState: GameState): Partial<GameState> {
     unlockedAchievementIds: gameState.unlockedAchievementIds,
     resolvedDilemmaIds: gameState.resolvedDilemmaIds,
     solvedArenaIds: gameState.solvedArenaIds,
+    inspectedExhibitIds: gameState.inspectedExhibitIds ?? [],
     stack: {...gameState.stack, useLiveApi:false, liveApiCreds:{...gameState.stack.liveApiCreds,apiKey:''}},
     market: gameState.market,
     activeContractIds: gameState.activeContractIds,
@@ -108,13 +111,17 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
 }) => {
   const [bgmVol, setBgmVolState] = React.useState(() => Math.round(getBgmVolume() * 100));
   const [sfxVol, setSfxVolState] = React.useState(() => Math.round(getSfxVolume() * 100));
-  const [largeText, setLargeText] = React.useState(() => {
-    try {
-      return window.localStorage.getItem('ai-frontier-large-text') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [largeText, setLargeText] = React.useState(() => loadPlayerPrefs().largeText);
+  const [reducedMotion, setReducedMotion] = React.useState(() => loadPlayerPrefs().reducedMotion);
+
+  React.useEffect(() => {
+    return subscribePlayerPrefs((prefs) => {
+      setLargeText(prefs.largeText);
+      setReducedMotion(prefs.reducedMotion);
+      setBgmVolState(Math.round(prefs.bgmVolume * 100));
+      setSfxVolState(Math.round(prefs.sfxVolume * 100));
+    });
+  }, []);
   const [statusMsg, setStatusMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [slots, setSlots] = React.useState<Array<SlotRecord | null>>([null, null, null]);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -169,7 +176,8 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
 
   const handleExportSave = () => {
     const cleanSnapshot = buildFullSnapshot(gameState);
-    const blob = new Blob([JSON.stringify(cleanSnapshot, null, 2)], {
+    const envelope = buildVersionedSaveEnvelope(cleanSnapshot);
+    const blob = new Blob([JSON.stringify(envelope, null, 2)], {
       type: 'application/json;charset=utf-8',
     });
     const url = URL.createObjectURL(blob);
@@ -232,25 +240,36 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
           <div className="pixel-panel-dark space-y-3 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-black text-amber-300">🎵 6 轨混响音乐与阅读舒适度</div>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !largeText;
-                  setLargeText(next);
-                  try {
-                    window.localStorage.setItem('ai-frontier-large-text', next ? '1' : '0');
-                  } catch {
-                    // ignore
-                  }
-                  document.documentElement.classList.toggle('large-text-mode', next);
-                  pixelSfx.coin();
-                }}
-                className={`px-2.5 py-1 text-[11px] font-black cursor-pointer ${
-                  largeText ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
-                }`}
-              >
-                {largeText ? '👁️ 适老护眼大字：已开启 (+12%)' : '👁️ 开启适老护眼大字模式'}
-              </button>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !largeText;
+                    setLargeText(next);
+                    savePlayerPrefs({ largeText: next });
+                    pixelSfx.coin();
+                  }}
+                  className={`px-2.5 py-1 text-[11px] font-black cursor-pointer ${
+                    largeText ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
+                  }`}
+                >
+                  {largeText ? '👁️ 适老护眼大字：已开启 (+12%)' : '👁️ 开启适老护眼大字模式'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !reducedMotion;
+                    setReducedMotion(next);
+                    savePlayerPrefs({ reducedMotion: next });
+                    pixelSfx.coin();
+                  }}
+                  className={`px-2.5 py-1 text-[11px] font-black cursor-pointer ${
+                    reducedMotion ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+                  }`}
+                >
+                  {reducedMotion ? '🧘 减弱动效：已开启' : '🧘 减弱动效'}
+                </button>
+              </div>
             </div>
             <div className="space-y-2.5">
               <label className="flex items-center gap-3">

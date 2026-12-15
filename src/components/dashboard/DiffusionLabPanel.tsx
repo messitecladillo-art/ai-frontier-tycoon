@@ -5,6 +5,7 @@ import {
   DIFFUSION_PRESET_ARTS,
   renderDiffusionStepToCanvas,
 } from '@/engine/ai/diffusionSim';
+import { withBase } from '@/engine/world/assetUrl';
 
 const CANVAS_W = 320;
 const CANVAS_H = 180;
@@ -29,7 +30,7 @@ export const DiffusionLabPanel: React.FC = () => {
     setArtReady(false);
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = preset.sceneSrc;
+    img.src = withBase(preset.sceneSrc);
     img.onload = () => {
       const off = document.createElement('canvas');
       off.width = CANVAS_W;

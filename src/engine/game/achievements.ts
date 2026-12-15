@@ -71,6 +71,15 @@ export const ACHIEVEMENT_CATALOG: AchievementDef[] = [
       (gs.answeredQuizIds ?? []).length >= 15,
   },
   {
+    id: 'ach-phone-antiscam',
+    title: '电话反诈先锋',
+    emoji: '📞',
+    category: '探索漫游',
+    description: '在星屿手机实战来电中，冷静识破 3 秒 AI 声音克隆诈骗！',
+    rewardCredits: 120,
+    check: (gs) => (gs.comms?.flags ?? []).includes('antiscam-win'),
+  },
+  {
     id: 'ach-first-gpu',
     title: '午夜绿灯',
     emoji: '🟢',
@@ -127,6 +136,17 @@ export const ACHIEVEMENT_CATALOG: AchievementDef[] = [
     check: (gs) =>
       gs.market.realizedTradingProfitRmb >= 50_000 ||
       Object.values(gs.market.portfolio).filter((p) => (p?.shares ?? 0) > 0).length >= 3,
+  },
+  {
+    id: 'ach-star-isle-team',
+    title: '星屿梦之队',
+    emoji: '🤝',
+    category: '资本算力',
+    description: '在星屿通讯招募至少 2 位小镇协作者并成功交付 1 个协作项目。',
+    rewardCredits: 100,
+    check: (gs) =>
+      (gs.comms?.team?.length ?? 0) >= 2 &&
+      (gs.comms?.projects ?? []).some((p) => p.status === 'delivered'),
   },
   {
     id: 'ach-lab0-decode',
@@ -235,6 +255,24 @@ export const ACHIEVEMENT_CATALOG: AchievementDef[] = [
     description: '添置 ≥ 4 件实景装潢并将小像素 Bot 进化至 LV.3 终极星辰形态！',
     rewardCredits: 150,
     check: (gs) => (gs.ownedDecorIds ?? []).length >= 4 && (gs.botEvolutionTier ?? 1) >= 3,
+  },
+  {
+    id: 'ach-star-isle-photo',
+    title: '小镇摄影师',
+    emoji: '📸',
+    category: '小镇温情',
+    description: '用星屿相机拍下小镇风景或合影留念，记录属于你的智算时光。',
+    rewardCredits: 60,
+    check: (gs) => (gs.comms?.photos ?? []).some((p) => p.id.startsWith('pic-')),
+  },
+  {
+    id: 'ach-star-isle-meet',
+    title: '如约而至',
+    emoji: '🗓️',
+    category: '小镇温情',
+    description: '响应星屿日历邀约，亲赴小镇街角与一位好友线下见面。',
+    rewardCredits: 80,
+    check: (gs) => (gs.comms?.appointments ?? []).some((a) => a.status === 'met'),
   },
 ];
 

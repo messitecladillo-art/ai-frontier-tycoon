@@ -166,7 +166,7 @@ export function runPortfolioStressTest(
   const projectedNetWorthRmb = Math.max(0, baselineNetWorthRmb + totalShockPnlRmb);
   const drawdownPct = Number(((totalShockPnlRmb / baselineNetWorthRmb) * 100).toFixed(1));
 
-  let resilienceGrade: StressTestReport['resilienceGrade'] = 'B 适中抗压';
+  let resilienceGrade: StressTestReport['resilienceGrade'];
   if (drawdownPct >= 5) resilienceGrade = 'S 顶级对冲';
   else if (drawdownPct >= -4) resilienceGrade = 'A 稳健防御';
   else if (drawdownPct >= -12) resilienceGrade = 'B 适中抗压';

@@ -15,7 +15,7 @@ describe('Wave 19 (v21.0) Features: PWA Assets & Standalone Offline HTML Chronic
 
     const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
     expect(parsed.display).toBe('standalone');
-    expect(parsed.icons[0].src).toBe('/favicon.svg');
+    expect(parsed.icons[0].src).toBe('./favicon.svg');
   });
 
   it('builds a safe XSS-escaped self-contained offline HTML chronicle page', () => {

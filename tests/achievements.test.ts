@@ -4,9 +4,9 @@ import { useGameStore } from '@/store/gameStore';
 
 describe('Phase G & v30.0: 24 Steam-Style Pixel Achievements Engine', () => {
   it('defines 24 unique achievements symmetrically across all 4 gameplay pillars', () => {
-    expect(ACHIEVEMENT_CATALOG.length).toBe(24);
+    expect(ACHIEVEMENT_CATALOG.length).toBe(28);
     const ids = new Set(ACHIEVEMENT_CATALOG.map((a) => a.id));
-    expect(ids.size).toBe(24);
+    expect(ids.size).toBe(28);
     const cats = new Set(ACHIEVEMENT_CATALOG.map((a) => a.category));
     expect(cats.size).toBe(4);
   });

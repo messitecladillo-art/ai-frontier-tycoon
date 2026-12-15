@@ -200,6 +200,7 @@ export interface GameState {
   unlockedAchievementIds: string[];
   resolvedDilemmaIds: string[];
   solvedArenaIds: string[];
+  inspectedExhibitIds?: string[];
 
   stack: AIStackState;
   market: VirtualMarketState;

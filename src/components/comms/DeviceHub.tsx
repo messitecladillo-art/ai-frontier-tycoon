@@ -1,17 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Camera, Download, Images, Wallpaper, Check, Send } from 'lucide-react';
 import { Phone } from './phone/Phone';
 import { Notes } from './phone/PhoneTools';
-import { Desktop } from './desktop/Desktop';
-import { WorkApps } from './desktop/WorkApps';
-import { MeetingRoom } from './desktop/MeetingRoom';
 import { Conversations } from './stories/Conversations';
 import { Avatar } from './stories/Avatar';
 import { CONTACTS, formatTime, contactName } from '@/engine/game/communications';
 import { getSceneDisplayTitle } from '@/engine/game/npcSchedule';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
+import { withBase } from '@/engine/world/assetUrl';
 import type { DeviceProps } from './types';
 import './hub.css';
+
+const Desktop = lazy(() => import('./desktop/Desktop').then((m) => ({ default: m.Desktop })));
+const WorkApps = lazy(() => import('./desktop/WorkApps').then((m) => ({ default: m.WorkApps })));
+const MeetingRoom = lazy(() =>
+  import('./desktop/MeetingRoom').then((m) => ({ default: m.MeetingRoom }))
+);
+
+const DeviceFallback = () => (
+  <div className="flex min-h-[260px] items-center justify-center p-6 text-xs font-bold text-amber-100">
+    正在唤醒星屿设备…
+  </div>
+);
 
 function Photographs(p: DeviceProps) {
   const { c, open, send, gs } = p;
@@ -137,7 +147,7 @@ function Photographs(p: DeviceProps) {
         </>
       ) : active ? (
         <>
-          <img src={active.src} alt={active.title} />
+          <img src={withBase(active.src)} alt={active.title} />
           <b>{active.title}</b>
           <p>{formatTime(active.at)}</p>
           <div>
@@ -154,7 +164,7 @@ function Photographs(p: DeviceProps) {
                 </>
               )}
             </button>
-            <a download={active.title + (active.src.endsWith('.svg') ? '.svg' : '.png')} href={active.src}>
+            <a download={active.title + (active.src.endsWith('.svg') ? '.svg' : '.png')} href={withBase(active.src)}>
               <Download size={16} />
               下载
             </a>
@@ -190,7 +200,7 @@ function Photographs(p: DeviceProps) {
           <div className="island-roll">
             {c.photos.map((pic) => (
               <button key={pic.id} onClick={() => open('photos', pic.id)}>
-                <img src={pic.src} alt={pic.title} />
+                <img src={withBase(pic.src)} alt={pic.title} />
                 <span>{pic.title}</span>
               </button>
             ))}
@@ -289,9 +299,13 @@ export function DeviceHub(p: DeviceProps) {
           )}
         </article>
       ) : (
-        <Shell {...p}>
-          <Content {...p} key={p.app} />
-        </Shell>
+        <Suspense fallback={<DeviceFallback />}>
+          <Shell {...p}>
+            <Suspense fallback={<DeviceFallback />}>
+              <Content {...p} key={p.app} />
+            </Suspense>
+          </Shell>
+        </Suspense>
       )}
     </div>
   );

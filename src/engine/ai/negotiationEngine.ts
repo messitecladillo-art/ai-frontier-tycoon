@@ -137,7 +137,7 @@ export function evaluateOfflineNegotiation(
     const nextScore = Math.max(0, Math.min(100, currentScore + delta));
     const vcDiscount = nextScore >= 75 ? 5 : nextScore >= 55 ? 3 : nextScore >= 35 ? 2 : 0;
 
-    let replyText = '';
+    let replyText: string;
     if (delta >= 15) {
       replyText = `「${snap.companyName}」这组硬核底牌确实漂亮（${reasons.join('；')}）！投委会同意让步：下一轮机构融资股权稀释直接减免 ${vcDiscount}%！`;
     } else if (delta > 0) {
@@ -183,7 +183,7 @@ export function evaluateOfflineNegotiation(
   const nextScore = Math.max(0, Math.min(100, currentScore + delta));
   const jensenExtra = nextScore >= 75 ? 8 : nextScore >= 52 ? 5 : nextScore >= 35 ? 3 : 0;
 
-  let replyText = '';
+  let replyText: string;
   if (delta >= 15) {
     replyText = `哈哈，真懂行的架构师（${reasons.join('；')}）！The more you buy, the more you save——我特批给你额外 ${jensenExtra}% 战略大客折上折（可与 Lab 3 85 折叠加）！`;
   } else if (delta > 0) {

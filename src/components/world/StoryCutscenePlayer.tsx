@@ -2,6 +2,7 @@ import React from 'react';
 import { FastForward, Pause, Play, Sparkles } from 'lucide-react';
 import { ensureAudioUnlocked, pixelSfx, setBgmTrack } from '@/engine/audio/pixelSfx';
 import { getActiveOutfitId, getOutfitDef } from '@/engine/game/playerWardrobe';
+import { preloadImageAsset } from '@/engine/world/assetPreloader';
 import { STORY_CUTSCENES } from '@/engine/game/storyData';
 import type { CharacterSpriteId, GameState } from '@/engine/game/types';
 import {
@@ -47,20 +48,20 @@ export const StoryCutscenePlayer: React.FC<StoryCutscenePlayerProps> = ({
   const artRef = React.useRef<Partial<Record<SceneArtId, HTMLImageElement>>>({});
 
   React.useEffect(() => {
+    let alive = true;
     CUTSCENE_SPRITES.forEach((id) => {
-      const img = new Image();
-      img.src = `/sprites/${id}_walk_side2.png`;
-      img.onload = () => {
-        spritesRef.current[id] = img;
-      };
+      void preloadImageAsset(`/sprites/${id}_walk_side2.png`, false).then((img) => {
+        if (alive && img) spritesRef.current[id] = img;
+      });
     });
     ALL_SCENE_ART_IDS.forEach((id) => {
-      const img = new Image();
-      img.src = `/scenes/${id}.png`;
-      img.onload = () => {
-        artRef.current[id] = img;
-      };
+      void preloadImageAsset(`/scenes/${id}.png`, true).then((img) => {
+        if (alive && img) artRef.current[id] = img;
+      });
     });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   React.useEffect(() => {

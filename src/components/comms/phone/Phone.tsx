@@ -26,6 +26,7 @@ import { contactName, formatTime, previewMessage, TOPICS } from '@/engine/game/c
 import { getGameSeason, getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import type { AppId, CommsState, Device, DeviceProps, Message } from '../types';
 import { IslandSky, type SkyTheme } from './IslandSky';
+import { withBase } from '@/engine/world/assetUrl';
 import { Notes, PhoneSettings, FIRST_ROOM } from './PhoneTools';
 import { dock, folderTile, getLayout, goTo, TILES, type AppTile, type Shortcut } from './launcher';
 import './phone.css';
@@ -327,7 +328,7 @@ export function Phone(props: DeviceProps) {
               {photo && photo.src !== badImage ? (
                 <img
                   className="isle-photo-bg"
-                  src={photo.src}
+                  src={withBase(photo.src)}
                   alt=""
                   onError={() => setBadImage(photo.src)}
                 />

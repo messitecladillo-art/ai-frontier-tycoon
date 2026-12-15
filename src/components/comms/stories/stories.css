@@ -672,7 +672,7 @@
 .cv-video {
   background:
     linear-gradient(180deg, #17192a66, #17192a17 30%, #17192ad9 65%, #17192a),
-    url(/scenes/interior_cafe.png) center/cover;
+    var(--isle-cafe-bg, url(/scenes/interior_cafe.png)) center/cover;
 }
 .cv-live > * {
   flex-shrink: 0;

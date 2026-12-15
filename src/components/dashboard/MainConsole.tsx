@@ -58,9 +58,11 @@ import {
 } from '@/engine/game/virtualMarket';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
+import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
 import { capturePolaroidPostcardDataUrl } from '@/engine/world/polaroidSnapshot';
 import { formatGameClock, getGameSeason, getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
@@ -116,6 +118,9 @@ const SettingsSaveModal = React.lazy(() =>
 const StudioDecorModal = React.lazy(() =>
   import('./StudioDecorModal').then((m) => ({ default: m.StudioDecorModal }))
 );
+const QaDebugConsole = React.lazy(() =>
+  import('./QaDebugConsole').then((m) => ({ default: m.QaDebugConsole }))
+);
 
 interface MainConsoleProps {
   onOpenCodex: () => void;
@@ -160,6 +165,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
       case 'map':
       case 'workstation':
       case 'labs': return setDrawer(target);
+      case 'cooling': return setCoolingGameOpen(true);
       case 'mailbox': return setMailboxOpen(true);
       case 'tutor': return setTutorOpen(true);
       case 'album':
@@ -184,6 +190,14 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
   const [tutorOpen, setTutorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [coolingGameOpen, setCoolingGameOpen] = React.useState(false);
+  const [exhibitCompanyId, setExhibitCompanyId] = React.useState<CompanyId | null>(null);
+  const [qaConsoleOpen, setQaConsoleOpen] = React.useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('debug') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [polaroidShot, setPolaroidShot] = React.useState<{
     dataUrl: string;
     filename: string;
@@ -200,28 +214,73 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
   }, []);
   const [questExpanded, setQuestExpanded] = React.useState(() => window.innerWidth >= 880);
 
-  const preview = previewWeeklyEconomics(state);
+  const completedLabsCount = React.useMemo(
+    () => Object.values(state.completedLabs).filter(Boolean).length,
+    [state.completedLabs]
+  );
+  const preview = React.useMemo(
+    () => previewWeeklyEconomics(state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      state.week,
+      state.cashRmb,
+      state.reputation,
+      state.fixedWeeklyOpsRmb,
+      state.activeContractIds,
+      state.stack,
+      state.market.epochIndex,
+      state.market.activePolicyId,
+      state.market.activeApiProviderId,
+      state.market.datacenterRegion,
+      state.market.ownModel,
+      state.market.capital,
+      state.completedLabs,
+    ]
+  );
   const epoch = WORLD_EPOCHS[state.market.epochIndex] ?? WORLD_EPOCHS[0];
   const activePolicy = getActivePolicyShock(state.market);
-  const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
-  const playerVal = computePlayerValuation({
-    weeklyRevenueRmb: preview.revenueRmb,
-    cashRmb: state.cashRmb,
-    ownedGpuIds: state.stack.ownedGpuIds,
-    completedTasksCount: state.completedAppTaskIds.length,
-    completedLabsCount,
-    reputation: state.reputation,
-    market: state.market,
-  });
-  const unlock = getMidLateUnlockStatus({
-    week: state.week,
-    ownedGpuIds: state.stack.ownedGpuIds,
-    isOom: state.stack.isOom,
-    completedTasksCount: state.completedAppTaskIds.length,
-    completedLabsCount,
-    completedRoundsCount: state.market.capital.completedRounds.length,
-    ownModelLaunched: state.market.ownModel.launched,
-  });
+  const playerVal = React.useMemo(
+    () =>
+      computePlayerValuation({
+        weeklyRevenueRmb: preview.revenueRmb,
+        cashRmb: state.cashRmb,
+        ownedGpuIds: state.stack.ownedGpuIds,
+        completedTasksCount: state.completedAppTaskIds.length,
+        completedLabsCount,
+        reputation: state.reputation,
+        market: state.market,
+      }),
+    [
+      preview.revenueRmb,
+      state.cashRmb,
+      state.stack.ownedGpuIds,
+      state.completedAppTaskIds.length,
+      completedLabsCount,
+      state.reputation,
+      state.market,
+    ]
+  );
+  const unlock = React.useMemo(
+    () =>
+      getMidLateUnlockStatus({
+        week: state.week,
+        ownedGpuIds: state.stack.ownedGpuIds,
+        isOom: state.stack.isOom,
+        completedTasksCount: state.completedAppTaskIds.length,
+        completedLabsCount,
+        completedRoundsCount: state.market.capital.completedRounds.length,
+        ownModelLaunched: state.market.ownModel.launched,
+      }),
+    [
+      state.week,
+      state.stack.ownedGpuIds,
+      state.stack.isOom,
+      state.completedAppTaskIds.length,
+      completedLabsCount,
+      state.market.capital.completedRounds.length,
+      state.market.ownModel.launched,
+    ]
+  );
 
   const period = getTimePeriod(state.timeOfDayMinutes);
   const clockStr = formatGameClock(state.timeOfDayMinutes);
@@ -242,6 +301,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
   // Close dialogue automatically if scene changes
   React.useEffect(() => {
     setTalkingCompanyId(null);
+    setExhibitCompanyId(null);
     setActiveCrossover(null);
     setFestivalModalOpen(false);
     setCafeShopOpen(false);
@@ -275,6 +335,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
     tutorOpen ||
     settingsOpen ||
     coolingGameOpen ||
+    exhibitCompanyId !== null ||
     polaroidShot !== null ||
     activeDilemma !== null ||
     state.activeCutsceneId !== null ||
@@ -285,30 +346,48 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
     const canvas = document.querySelector('canvas[data-rpg-canvas="true"]') as HTMLCanvasElement | null;
     if (!canvas) return;
     pixelSfx.cameraShutter();
-    const { dataUrl, meta } = capturePolaroidPostcardDataUrl(canvas, state);
+    const { dataUrl, meta } = capturePolaroidPostcardDataUrl(canvas, useGameStore.getState());
     setPolaroidShot({ dataUrl, filename: meta.filename, title: meta.locationTitle });
-  }, [state]);
+  }, []);
 
-  // Global RPG keyboard shortcuts (M=Map, J=Mailbox, C=Codex, K=Exchange, P=Polaroid, H=Home, ESC=Close)
+  // Global RPG keyboard shortcuts (stable listener — reads fresh store via getState() to avoid 1.5s re-bind churn)
+  const screenRef = React.useRef(screen);
+  screenRef.current = screen;
+  const overlayRef = React.useRef(anyOverlayOpen);
+  overlayRef.current = anyOverlayOpen;
+  const talkingRef = React.useRef(talkingCompanyId);
+  talkingRef.current = talkingCompanyId;
+
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (screen) {
-        if (e.key==='Escape'&&!e.isComposing) {
+      if (e.key === 'F9') {
+        e.preventDefault();
+        setQaConsoleOpen((prev) => !prev);
+        return;
+      }
+      const live = useGameStore.getState();
+      const currScreen = screenRef.current;
+      if (currScreen) {
+        if (e.key === 'Escape' && !e.isComposing) {
           e.preventDefault();
-          if (screen.station || screen.app === 'home' || screen.app === 'lock') closeDevice();
-          else setScreen({ device: screen.device, app: 'home' });
+          if (currScreen.station || currScreen.app === 'home' || currScreen.app === 'lock') {
+            if (currScreen.station && live.comms.activeCall) live.communicate({ type: 'hangup' });
+            setScreen(null);
+          } else {
+            setScreen({ device: currScreen.device, app: 'home' });
+          }
         }
         return;
       }
-      if(state.comms.meeting){
-        if(e.key==='Enter'||e.key==='Escape')state.communicate({type:'finishMeeting'});
+      if (live.comms.meeting) {
+        if (e.key === 'Enter' || e.key === 'Escape') live.communicate({ type: 'finishMeeting' });
         return;
       }
       if (
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement ||
-        state.activeCutsceneId !== null ||
-        state.pendingWeeklyReportWeek !== null
+        live.activeCutsceneId !== null ||
+        live.pendingWeeklyReportWeek !== null
       ) {
         return;
       }
@@ -325,15 +404,20 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         setTutorOpen(false);
         setSettingsOpen(false);
         setCoolingGameOpen(false);
+        setExhibitCompanyId(null);
         setPolaroidShot(null);
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if(k==='q'||k==='f'){
-        if(!anyOverlayOpen&&!talkingCompanyId&&!e.repeat){
+      if (k === 'q' || k === 'f') {
+        if (!overlayRef.current && !talkingRef.current && !e.repeat) {
           e.preventDefault();
-          setScreen(k==='q'?{device:'phone',app:state.comms.activeCall?'calls':'lock'}:{device:'desktop',app:'home'});
+          setScreen(
+            k === 'q'
+              ? { device: 'phone', app: live.comms.activeCall ? 'calls' : 'lock' }
+              : { device: 'desktop', app: 'home' }
+          );
         }
         return;
       }
@@ -342,7 +426,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
       } else if (k === '2') {
         setDrawer((prev) => (prev === 'workstation' ? 'none' : 'workstation'));
       } else if (k === 'k' || k === '3') {
-        state.setActiveView('market');
+        live.setActiveView('market');
       } else if (k === '4') {
         setDrawer((prev) => (prev === 'labs' ? 'none' : 'labs'));
       } else if (k === '5') {
@@ -357,15 +441,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         onOpenCodex();
       } else if (k === 't') {
         setTutorOpen((prev) => !prev);
-      } else if (k === 'p' && !anyOverlayOpen && !talkingCompanyId) {
+      } else if (k === 'p' && !overlayRef.current && !talkingRef.current) {
         handleSnapPolaroid();
-      } else if (k === 'h' && !anyOverlayOpen && !talkingCompanyId) {
-        state.enterScene('home');
+      } else if (k === 'h' && !overlayRef.current && !talkingRef.current) {
+        live.enterScene('home');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [anyOverlayOpen, handleSnapPolaroid, onOpenCodex, state, talkingCompanyId,screen]);
+  }, [handleSnapPolaroid, onOpenCodex]);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#060913] select-none">
@@ -386,6 +470,10 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         onOpenCafeShop={() => setCafeShopOpen(true)}
         onOpenBulletin={() => setBulletinOpen(true)}
         onOpenArenaBattle={() => setArenaOpen(true)}
+        onInspectExhibit={(cid) => {
+          state.inspectHqExhibit(cid);
+          setExhibitCompanyId(cid);
+        }}
         onTalkToFounder={(cid) => setTalkingCompanyId(cid)}
         onOpenCafeCrossover={(co) => {
           setActiveCrossover(co);
@@ -401,18 +489,20 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
 
       <WorldComms gs={state} show={setScreen} send={state.communicate} visible={!anyOverlayOpen && !talkingCompanyId} />
       {screen && (
-        <React.Suspense fallback={<div className="fixed inset-0 z-[72] grid place-items-center bg-slate-950/80 text-amber-100">正在打开星屿…</div>}>
-          <DeviceHub
-            gs={state}
-            c={state.comms}
-            {...screen}
-            send={state.communicate}
-            open={(app, thread) => setScreen({ device: screen.device, app, thread })}
-            switchDevice={(device, app, thread) => setScreen({ device, app: app ?? 'home', thread })}
-            launch={launchDeviceApp}
-            close={closeDevice}
-          />
-        </React.Suspense>
+        <ErrorBoundary scope="panel" title="星屿通讯设备局部熔断保护" onRecover={closeDevice}>
+          <React.Suspense fallback={<div className="fixed inset-0 z-[72] grid place-items-center bg-slate-950/80 text-amber-100">正在打开星屿…</div>}>
+            <DeviceHub
+              gs={state}
+              c={state.comms}
+              {...screen}
+              send={state.communicate}
+              open={(app, thread) => setScreen({ device: screen.device, app, thread })}
+              switchDevice={(device, app, thread) => setScreen({ device, app: app ?? 'home', thread })}
+              launch={launchDeviceApp}
+              close={closeDevice}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
       )}
       {/* ================= DIEGETIC STARDEW-STYLE TOP-LEFT HUD ================= */}
       <div className="world-summary pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-2">
@@ -1234,6 +1324,63 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ================= BESPOKE HQ LANDMARK EXHIBIT PLAQUE ================= */}
+      {exhibitCompanyId && (() => {
+        const exhibit = HQ_EXHIBITS[exhibitCompanyId];
+        const comp = COMPANY_SCENES[exhibitCompanyId];
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+            <div className="pixel-panel-amber w-full max-w-xl space-y-3.5 p-5">
+              <div className="flex items-start justify-between gap-3 border-b border-amber-500/30 pb-2.5">
+                <div>
+                  <div className="font-pixel text-[10px] text-amber-300">
+                    {comp.name} · {exhibit.cityTag}
+                  </div>
+                  <h3 className="mt-1 text-base font-black text-white">{exhibit.title}</h3>
+                  <p className="text-xs text-amber-200/90">{exhibit.subtitle}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExhibitCompanyId(null)}
+                  className="pixel-btn p-1.5 text-slate-200 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="pixel-panel-dark space-y-2.5 p-3.5 text-xs leading-relaxed text-slate-200">
+                <div>
+                  <span className="font-black text-cyan-300">🔍 展馆揭秘：</span>
+                  {exhibit.trivia}
+                </div>
+                <div className="border-t border-slate-800 pt-2">
+                  <span className="font-black text-emerald-300">💡 普通人现实锦囊：</span>
+                  {exhibit.realWorldTakeaway}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-mono text-amber-300">
+                  已打卡馆藏：{(state.inspectedExhibitIds ?? []).length} / 14 座全球 AI 总部
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setExhibitCompanyId(null)}
+                  className="pixel-btn-amber px-4 py-1.5 text-xs font-black cursor-pointer"
+                >
+                  收下启发 · 继续探索
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================= QA DEVELOPER DEBUG CONSOLE (?debug=1 / F9) ================= */}
+      {qaConsoleOpen && (
+        <React.Suspense fallback={null}>
+          <QaDebugConsole open={qaConsoleOpen} onClose={() => setQaConsoleOpen(false)} />
+        </React.Suspense>
       )}
 
       {/* ================= STARDEW MAILBOX & CAFE BARISTA SHOP ================= */}

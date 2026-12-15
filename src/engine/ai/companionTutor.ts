@@ -1,4 +1,5 @@
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
+import { getSessionApiKey } from '@/engine/ai/llmGateway';
 import { GIANT_MODEL_PROFILES } from '@/engine/game/modelRadar';
 import { CODEX_ENTRIES } from '@/engine/game/scenarios';
 import { GIFT_CATALOG, getNextGuidedQuest } from '@/engine/game/stardewLife';
@@ -29,6 +30,26 @@ export function answerTutorQuestionOffline(rawQuery: string, gs: GameState): Tut
   const q = rawQuery.trim().toLowerCase();
   const botName = gs.botCustomName || '小像素 Bot';
   const preview = previewWeeklyEconomics(gs);
+
+  // 0. Star Isle Devices, Appointments, Collaborators & HQ Exhibits (prioritized before generic 怎么玩)
+  if (
+    q.includes('手机') ||
+    q.includes('电脑') ||
+    q.includes('星屿') ||
+    q.includes('约会') ||
+    q.includes('赴约') ||
+    q.includes('招聘') ||
+    q.includes('协作者') ||
+    q.includes('拍照')
+  ) {
+    const metCount = (gs.comms?.appointments ?? []).filter((a) => a.status === 'met').length;
+    const teamCount = gs.comms?.team?.length ?? 0;
+    const photoCount = gs.comms?.photos?.length ?? 0;
+    return {
+      text: `📱 【星屿通讯与小镇生活指南】\n• 按 Q 掏出星屿手机（聊天/生活圈/相机/来电反诈），按 F 打开星屿电脑（协作项目/AI 工作流/GPU 散热/视频会议）；\n• 接受日历邀约后，在约定时间前往对应街区即可看到好友实景赴约；\n• 当前星屿进度：已拍 ${photoCount} 张照片 · 线下赴约 ${metCount} 次 · 团队协作者 ${teamCount} 人。`,
+      source: 'offline_engine',
+    };
+  }
 
   // 1. Live Save Financial & Next-Step Diagnosis
   if (
@@ -237,7 +258,9 @@ export function answerTutorQuestionOffline(rawQuery: string, gs: GameState): Tut
 
 export async function askLiveTutorApi(query: string, gs: GameState): Promise<TutorReply> {
   const creds = gs.stack.liveApiCreds;
-  if (!creds?.apiKey?.trim()) {
+  const resolvedKey = getSessionApiKey() || creds?.apiKey?.trim() || '';
+  const isLocalOllama = Boolean(creds?.baseUrl?.includes('localhost:11434'));
+  if (!resolvedKey && !isLocalOllama) {
     return answerTutorQuestionOffline(query, gs);
   }
   const preview = previewWeeklyEconomics(gs);
@@ -249,7 +272,7 @@ export async function askLiveTutorApi(query: string, gs: GameState): Promise<Tut
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${creds.apiKey.trim()}`,
+        ...(resolvedKey ? { Authorization: `Bearer ${resolvedKey}` } : {}),
       },
       body: JSON.stringify({
         model: creds.model || 'gpt-4o-mini',

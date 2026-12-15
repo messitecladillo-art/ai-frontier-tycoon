@@ -96,7 +96,7 @@ describe('Wave 26 (v28.0 — 100+ Tests Milestone): 30/30 Codex Reachability, 14
     maxed.solvedArenaIds = Array.from({ length: 8 }, (_, i) => `a_${i}`);
     maxed.ownedDecorIds = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6'];
     maxed.botEvolutionTier = 3;
-    maxed.unlockedAchievementIds = Array.from({ length: 24 }, (_, i) => `ach_${i}`);
+    maxed.unlockedAchievementIds = Array.from({ length: 28 }, (_, i) => `ach_${i}`);
 
     const endPerf = computePerfectionReport(maxed);
     expect(endPerf.totalPct).toBe(100);

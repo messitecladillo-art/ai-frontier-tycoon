@@ -118,6 +118,7 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     unlockedAchievementIds: [],
     resolvedDilemmaIds: [],
     solvedArenaIds: [],
+    inspectedExhibitIds: [],
 
     stack: createInitialStack(),
     market: createInitialVirtualMarket(),
@@ -243,7 +244,7 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
   );
   const activeProviderName = state.market ? getActiveApiProviderSpec(state.market).name : '默认聚合网关';
 
-  let apiOrComputeCostRmb = 0;
+  let apiOrComputeCostRmb: number;
   let creditsSavedRmb = 0;
   let oomPenaltyRmb = 0;
   let eventBonusRmb = 0;

@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
+import { savePlayerPrefs } from '@/engine/game/playerPrefs';
+import { withBase } from '@/engine/world/assetUrl';
 import type { DeviceProps, Prefs } from '../types';
 import { IslandSky } from './IslandSky';
 import { getLayout, TILES } from './launcher';
@@ -225,7 +227,7 @@ export function PhoneSettings({ c, gs, send }: ToolsProps) {
                 title={p.title}
                 onClick={() => patch({ wallpaper: p.id })}
               >
-                <img src={p.src} alt={p.title} />
+                <img src={withBase(p.src)} alt={p.title} />
                 {wall === p.id && (
                   <em>
                     <Check size={14} />
@@ -261,7 +263,13 @@ export function PhoneSettings({ c, gs, send }: ToolsProps) {
             role="switch"
             aria-label={title}
             aria-checked={prefs[key]}
-            onClick={() => patch({ [key]: !prefs[key] })}
+            onClick={() => {
+              const nextVal = !prefs[key];
+              patch({ [key]: nextVal });
+              if (key === 'largeText') {
+                savePlayerPrefs({ largeText: nextVal });
+              }
+            }}
           >
             <Icon size={17} />
             <span>

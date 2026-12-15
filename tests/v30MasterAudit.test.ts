@@ -19,7 +19,7 @@ import { ALL_COMPANIES } from '@/engine/game/worldData';
 
 describe('v30.0 Grand Flagship Master Audit (10 AI Pillars, 30 Codex, 24 Achievements, 9 Outfits, PWA & Chronicle)', () => {
   it('verifies all 24 achievements are balanced across 4 pillars and v30 new trophies unlock accurately', () => {
-    expect(ACHIEVEMENT_CATALOG.length).toBe(24);
+    expect(ACHIEVEMENT_CATALOG.length).toBe(28);
     const byCat: Record<string, number> = {};
     for (const a of ACHIEVEMENT_CATALOG) {
       byCat[a.category] = (byCat[a.category] ?? 0) + 1;
@@ -51,7 +51,7 @@ describe('v30.0 Grand Flagship Master Audit (10 AI Pillars, 30 Codex, 24 Achieve
     gs.companyName = '星辰三十代实验室';
     const poster = buildJourneyPosterData(gs);
     expect(poster.codexTotal).toBe(30);
-    expect(poster.achievementsTotal).toBe(24);
+    expect(poster.achievementsTotal).toBe(28);
 
     const html = buildStandaloneHtmlChronicle(gs);
     expect(html).toContain('星辰三十代实验室');

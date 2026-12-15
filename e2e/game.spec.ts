@@ -1,0 +1,118 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('AI Frontier Tycoon — Real Browser E2E Verification', () => {
+  test('boots cleanly, plays through HQ interiors, anti-scam phone call, market, and reload recovery with zero errors', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    const failedAssets: string[] = [];
+
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('response', (res) => {
+      if (res.status() >= 400 && res.url().startsWith('http://127.0.0.1:4173')) {
+        failedAssets.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    // 1. Load Title Screen with ?debug=1 enabled for QA verification
+    await page.goto('/?debug=1');
+    await expect(page.getByText('算力纪元')).toBeVisible();
+
+    // 2. Start Grad Campaign
+    await page.getByRole('button', { name: /开启漫游/ }).click();
+
+    // Wait for lazy StoryCutscenePlayer prologue and skip cleanly
+    const skipBtn = page.getByRole('button', { name: /跳过剧情/ });
+    await skipBtn.waitFor({ state: 'visible', timeout: 6000 });
+    await skipBtn.click();
+    await expect(skipBtn).toBeHidden({ timeout: 4000 });
+
+    // Dismiss onboarding overlay if visible
+    const canvas = page.locator('canvas[data-rpg-canvas="true"]');
+    await expect(canvas).toBeVisible({ timeout: 8000 });
+    const skipTour = page.getByRole('button', { name: /跳过指引/ }).first();
+    if (await skipTour.isVisible().catch(() => false)) {
+      await skipTour.click();
+    }
+
+    // 3. Verify bespoke HQ interiors load cleanly via QA teleport (NVIDIA, DeepSeek, Mistral)
+    await expect(page.getByText(/QA 开发者调试台/)).toBeVisible();
+    await page.locator('[data-qa-teleport="nvidia"]').click();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(700);
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_hq_nvidia.png` });
+    }
+    await page.keyboard.press('F9');
+    await page.locator('[data-qa-teleport="deepseek"]').click();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(700);
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_hq_deepseek.png` });
+    }
+    await page.keyboard.press('F9');
+    await page.locator('[data-qa-teleport="mistral"]').click();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(700);
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_hq_mistral.png` });
+    }
+
+    // 4. Trigger & defeat 3s AI Voice Cloning Anti-Scam Phone Call
+    await page.keyboard.press('F9');
+    await page.getByRole('button', { name: /触发反诈来电/ }).click();
+    await page.waitForTimeout(300);
+
+    // Close QA console so keyboard & device hub are unobstructed
+    await page.keyboard.press('F9');
+    await page.keyboard.press('q');
+    await expect(page.getByRole('dialog', { name: '星屿通讯设备' })).toBeVisible({ timeout: 5000 });
+
+    // Answer incoming anti-scam call if ringing
+    const answerBtn = page.getByRole('button', { name: '接听' });
+    if (await answerBtn.isVisible({ timeout: 2500 }).catch(() => false)) {
+      await answerBtn.click();
+    }
+    const defenseBtn = page.getByRole('button', { name: /挂断并核对家庭暗语/ });
+    await expect(defenseBtn).toBeVisible({ timeout: 4000 });
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_antiscam_call.png` });
+    }
+    await defenseBtn.click();
+    await expect(
+      page.getByText(/识破 3 秒 AI 声音克隆诈骗|电话反诈先锋/)
+    ).toBeVisible({ timeout: 4000 });
+
+    // Close Phone
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+
+    // 5. Verify Classroom Deep-Link directly into Lab 3 and return cleanly to pixel world
+    await page.goto('/?mode=classroom&jump=lab3');
+    await expect(page.getByText(/Lab 3|显存|量化/).first()).toBeVisible({ timeout: 8000 });
+    await page.getByRole('button', { name: /返回像素世界/ }).click();
+    await expect(page.locator('canvas[data-rpg-canvas="true"]')).toBeVisible({ timeout: 8000 });
+
+    // 6. Verify Reload Persistence (returns straight into active campaign without losing state)
+    await page.goto('/');
+    await expect(page.locator('canvas[data-rpg-canvas="true"]')).toBeVisible({ timeout: 8000 });
+
+    expect(pageErrors, `Page errors: ${pageErrors.join('\n')}`).toEqual([]);
+    expect(consoleErrors, `Console errors: ${consoleErrors.join('\n')}`).toEqual([]);
+    expect(failedAssets, `404/500 assets: ${failedAssets.join('\n')}`).toEqual([]);
+  });
+
+  test('renders cleanly on mobile 390x844 viewport without crashes', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/?mode=classroom');
+    await expect(page.locator('canvas[data-rpg-canvas="true"]')).toBeVisible({ timeout: 8000 });
+    expect(pageErrors).toEqual([]);
+  });
+});

@@ -158,13 +158,17 @@ const afterVisit: Record<string, [string, string]> = {
 export function communicationPatch(gs: GameState, action: CommAction): Partial<GameState> {
   const prev = gs.comms;
   const now = commTime(gs);
-  if (
-    action.type === 'sync' &&
-    prev.now === now &&
-    (!gs.stack.ownedGpuIds.length || prev.flags.includes('gpu')) &&
-    (!gs.market.ownModel.launched || prev.flags.includes('launch'))
-  )
-    return {};
+  const hasPendingStorySync =
+    (gs.stack.ownedGpuIds.length > 0 && !prev.flags.includes('gpu')) ||
+    (gs.market.ownModel.launched && !prev.flags.includes('launch')) ||
+    ((gs.completedLabs.lab1 || gs.completedLabs.lab4) && !prev.flags.includes('lab-research')) ||
+    (gs.completedLabs.lab3 && !prev.flags.includes('lab-ollama')) ||
+    (gs.completedLabs.lab5 && !prev.flags.includes('lab-mcp-poll')) ||
+    (gs.market.capital.completedRounds.length > 0 && !prev.flags.includes('vc-congrats')) ||
+    (gs.answeredQuizIds.length >= 10 && !prev.flags.includes('mom-antiscam-post')) ||
+    (gs.week >= 3 && !prev.flags.includes('scam-clone-call'));
+
+  if (action.type === 'sync' && prev.now === now && !hasPendingStorySync) return {};
   const c: CommsState = { ...prev, now };
   const patch: Partial<GameState> = { comms: c };
   const uid = () => 'c' + ++c.seq;
@@ -382,7 +386,8 @@ export function communicationPatch(gs: GameState, action: CommAction): Partial<G
         else later('gu', 'gu', '码头的钟也响了。新年快乐！', 1);
       }
     }
-    if (gs.financialHistory.at(-1)?.netProfitRmb! < 0 && c.projects.some((p) => p.status === 'delivered')) {
+    const latestNet = gs.financialHistory.at(-1)?.netProfitRmb;
+    if (latestNet !== undefined && latestNet < 0 && c.projects.some((p) => p.status === 'delivered')) {
       once('kindness', () =>
         mail(
           'nian',
@@ -397,6 +402,100 @@ export function communicationPatch(gs: GameState, action: CommAction): Partial<G
       once('launch', () =>
         mail('yao', '想邀请你做一期访谈', '新模型上线了！我想听听第一位用户遇到的事，可以在码头碰面吗？')
       );
+    if (gs.completedLabs.lab1 || gs.completedLabs.lab4) {
+      once('lab-research', () => {
+        msg(
+          'su',
+          'su',
+          '刚看到你跑通了底层推理/对齐实验！你的慢思考思路和我最近那篇论文不谋而合，有空来东区喝杯茶细聊？'
+        );
+        c.appointments = [
+          ...c.appointments,
+          {
+            id: uid(),
+            person: 'su',
+            title: '和苏晚晴讨论大模型慢思考与推理架构',
+            at: nextSlot(now, 150),
+            place: 'street_east',
+            status: 'pending',
+          },
+        ];
+      });
+    }
+    if (gs.completedLabs.lab3) {
+      once('lab-ollama', () =>
+        mail(
+          'nian',
+          '社区机房的旧电脑跑起开源 AI 了！',
+          '太感谢你的 INT4 量化与离线部署笔记！今天社区学校的孩子们在十年前的旧显卡上亲手跑通了开源模型，全班鼓掌了好久。'
+        )
+      );
+    }
+    if (gs.completedLabs.lab5) {
+      once('lab-mcp-poll', () => {
+        const studio = c.groups.find((g) => g.members.includes('mo')) ?? c.groups[0];
+        if (studio) {
+          msg(
+            studio.id,
+            'mo',
+            '你把 Lab 5 的 MCP Agent 防越狱护栏打通啦！大家投个票：要不要把这套安全规则整理成开源模板发出去？',
+            now,
+            undefined,
+            { options: ['全部开源给社区！', '先发科普精简版', '再测一周后发布'], votes: [2, 1, 0] }
+          );
+        } else {
+          msg('mo', 'mo', '你把 MCP 防越狱护栏打通啦！我已经把安全模板收进工作室文档。');
+        }
+      });
+    }
+    if (gs.market.capital.completedRounds.length > 0) {
+      once('vc-congrats', () => {
+        incoming('gu', now, false);
+        c.appointments = [
+          ...c.appointments,
+          {
+            id: uid(),
+            person: 'gu',
+            title: '顾沉邀你去先锋海港庆功复盘融资',
+            at: nextSlot(now, 180),
+            place: 'street_frontier',
+            status: 'pending',
+          },
+        ];
+      });
+    }
+    if (gs.answeredQuizIds.length >= 10) {
+      once('mom-antiscam-post', () => {
+        c.posts = [
+          {
+            id: uid(),
+            from: 'mom',
+            at: now,
+            text: '今天拿孩子教的 AI 防坑口诀，在小区广场拦下了三位差点买“¥9980 AI 暴富课”的邻居阿姨！科技懂一点，全家都安心。',
+            public: false,
+            liked: false,
+            likes: 18,
+            comments: [{ from: 'nian', text: '阿姨太厉害了！我们社区也需要这套科普口诀！' }],
+          },
+          ...c.posts,
+        ].slice(0, 160);
+      });
+    }
+    if (gs.week >= 3 && !c.activeCall && !c.prefs.dnd) {
+      once('scam-clone-call', () => {
+        const scamCall = {
+          id: uid(),
+          person: 'mom',
+          at: now,
+          video: false,
+          status: 'ringing' as const,
+          scamDefense: 'pending' as const,
+          text: '喂！宝贝快点——我手机刚摔进水里了借路人号打给你，医院这边急需先转 ¥3,000 押金，千万别挂电话快转给我！（⚠️ 细听背景有高频断层电流声，疑似 3 秒 AI 声音克隆诈骗）',
+        };
+        c.calls = [scamCall, ...c.calls];
+        c.activeCall = scamCall;
+      });
+    }
     if (c.messages !== prev.messages) c.messages.sort((a, b) => a.at - b.at);
   };
   syncClock();
@@ -554,6 +653,57 @@ export function communicationPatch(gs: GameState, action: CommAction): Partial<G
         c.activeCall = undefined;
       }
       break;
+    case 'triggerScamCall': {
+      const scamCall = {
+        id: uid(),
+        person: 'mom',
+        at: now,
+        video: false,
+        status: 'ringing' as const,
+        scamDefense: 'pending' as const,
+        text: '喂！宝贝快点——我手机刚摔进水里了借路人号打给你，医院这边急需先转 ¥3,000 押金，千万别挂电话快转给我！（⚠️ 细听背景有高频断层电流声，疑似 3 秒 AI 声音克隆诈骗）',
+      };
+      c.flags = unique([...c.flags, 'scam-clone-call']);
+      c.calls = [scamCall, ...c.calls];
+      c.activeCall = scamCall;
+      break;
+    }
+    case 'scamAction': {
+      const active = c.activeCall;
+      if (!active || active.scamDefense !== 'pending') break;
+      const won = action.choice === 'passphrase' || action.choice === 'video_check';
+      const outcome: 'passphrase' | 'video_check' | 'trapped' =
+        action.choice === 'transfer' ? 'trapped' : action.choice;
+      const feedback =
+        action.choice === 'passphrase'
+          ? '✅ 满分防诈！你立刻挂断陌生来电并用家庭私密暗语回拨核实，骗子原形毕露！（解锁百科《3秒声音克隆防诈》+150⚡）'
+          : action.choice === 'video_check'
+            ? '✅ 识破换脸！你要求对方切视频侧头挥手，AI 换脸立刻出现下巴边缘撕裂破绽并秒挂！（解锁百科《3秒声音克隆防诈》+150⚡）'
+            : '🛡️ 惊险拦截！小像素 AI 护栏拦住了 ¥3,000 转账：3 秒清晰语音即可克隆亲友声线，以后凡遇急催转账务必先挂断、走原号核对家庭暗语！';
+
+      const finished = { ...active, status: 'answered' as const, scamDefense: outcome, text: feedback };
+      c.calls = c.calls.map((x) => (x.id === active.id ? finished : x));
+      c.activeCall = undefined;
+      patch.unlockedCodexIds = unique([...gs.unlockedCodexIds, 'voice_cloning']);
+      if (won) {
+        c.flags = unique([...c.flags, 'antiscam-win']);
+        patch.computeCredits = gs.computeCredits + 150;
+        msg(
+          'mom',
+          'mom',
+          '刚刚真是吓我一跳，我一直在家里煲汤呢！幸好你机灵记住了咱家的防诈暗语，妈妈给你点一百个赞！'
+        );
+        note('🛡️ 识破 3 秒 AI 声音克隆诈骗！+150⚡ & 解锁防诈百科！');
+      } else {
+        msg(
+          'mom',
+          'mom',
+          '刚听小像素说差点遇到 AI 假声音骗子啦！没事没事，钱没转出去就是最好的演练，今晚咱俩定一个只有咱家知道的暗语！'
+        );
+        note('🛡️ 小像素拦截了拟真诈骗转账！已为你解锁《AI 声音克隆防诈》指南。', true);
+      }
+      break;
+    }
     case 'wait': {
       if (action.at <= now || Math.floor(action.at / 1440) !== gs.week - 1 || action.at % 1440 > 1410) break;
       const t = Math.floor(action.at % 1440);

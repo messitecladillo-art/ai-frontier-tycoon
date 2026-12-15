@@ -28,6 +28,7 @@ import {
   Phone,
   Radio,
   Settings,
+  Snowflake,
   Telescope,
   Video,
   WalletCards,
@@ -61,6 +62,7 @@ export const TILES = {
   music: ['音乐', Music2, '#cd5986'],
   market: ['智算行情', ChartNoAxesCombined, '#256761'],
   workstation: ['订单', WalletCards, '#8263b2'],
+  cooling: ['散热', Snowflake, '#2989b5'],
   map: ['地图', MapIcon, '#5c9c55'],
   labs: ['实验台', Telescope, '#48649e'],
   tutor: ['小像素', Bot, '#4865a9'],
@@ -76,6 +78,7 @@ export const dock: Shortcut[] = ['calls', 'chat', 'contacts', 'camera'];
 const launch: LaunchTarget[] = [
   'market',
   'workstation',
+  'cooling',
   'map',
   'labs',
   'tutor',

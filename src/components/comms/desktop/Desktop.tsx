@@ -35,6 +35,7 @@ import {
   Radio,
   Settings,
   Smartphone,
+  Snowflake,
   SquareTerminal,
   Star,
   Sun,
@@ -71,7 +72,8 @@ const program: Record<Program, [string, LucideIcon, string]> = {
   music: ['音乐', Headphones, '#d06b83'],
   market: ['交易所', Activity, '#0c948d'],
   camera: ['拍立得', Camera, '#707baa'],
-  workstation: ['商业订单', SquareTerminal, '#4f5c84'],
+  workstation: ['AI工作流&订单', SquareTerminal, '#4f5c84'],
+  cooling: ['GPU散热运维', Snowflake, '#2989b5'],
   labs: ['开发实验室', Lightbulb, '#bb7c3e'],
   tutor: ['小像素', Star, '#956fab'],
   codex: ['智算百科', BookOpen, '#3395a9'],
@@ -86,6 +88,7 @@ const shortcuts: LaunchTarget[] = [
   'market',
   'camera',
   'workstation',
+  'cooling',
   'labs',
   'tutor',
   'codex',
@@ -96,7 +99,7 @@ const shortcuts: LaunchTarget[] = [
 ];
 const spaces: Program[][] = [
   ['files', 'chat', 'mail', 'browser', 'photos', 'calendar', 'social', 'news'],
-  ['projects', 'mail', 'jobs', 'workstation', 'bank', 'market', 'meeting', 'files'],
+  ['workstation', 'cooling', 'projects', 'mail', 'jobs', 'market', 'meeting', 'files'],
 ];
 const docks: Program[][] = [
   ['chat', 'mail', 'files', 'projects', 'browser', 'music', 'settings'],

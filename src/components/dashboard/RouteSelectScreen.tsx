@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, Cpu, GraduationCap, Play, Rocket, Save, Sparkles, Terminal, Upload } from 'lucide-react';
 import { ROUTE_PROFILES } from '@/engine/game/scenarios';
+import { withBase } from '@/engine/world/assetUrl';
 import {readGameRecord} from '@/engine/game/communicationStorage';
 import type { CareerRoute, CharacterSpriteId, GameState } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
@@ -98,8 +99,7 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
     <div
       className="relative flex min-h-screen flex-col items-center justify-center px-4 py-6"
       style={{
-        backgroundImage:
-          'linear-gradient(180deg, rgba(10,14,28,0.82) 0%, rgba(12,16,32,0.92) 55%, rgba(8,11,22,0.96) 100%), url(/scenes/plaza_festival.png)',
+        backgroundImage: `linear-gradient(180deg, rgba(10,14,28,0.82) 0%, rgba(12,16,32,0.92) 55%, rgba(8,11,22,0.96) 100%), url(${withBase('/scenes/plaza_festival.png')})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         imageRendering: 'pixelated',
@@ -330,14 +330,14 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-400">
           <span className="flex items-center gap-1">
-            <Cpu className="h-3.5 w-3.5 text-cyan-500" /> 通关后支持无尽沙盒继续冲击 IPO &amp; Arena #1 · 5 轨混响音景 · 3 槽位本地存档
+            <Cpu className="h-3.5 w-3.5 text-cyan-500" /> 14 座独立定制像素总部 · 星屿四端设备 (Q/F) · 6 轨混响音景 · 离线 PWA 支持 · 3 槽位存档
           </span>
           <button
             type="button"
             onClick={() => setGuideOpen((v) => !v)}
             className="text-amber-300 underline hover:text-amber-200 cursor-pointer"
           >
-            {guideOpen ? '收起 v15.0 玩法速览 ▲' : '📖 v15.0 全功能与快捷键速览 ▼'}
+            {guideOpen ? '收起完整玩法与课堂直链速览 ▲' : '📖 完整玩法、快捷键与课堂直链速览 ▼'}
           </button>
         </div>
 
@@ -356,9 +356,9 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
               </p>
             </div>
             <div>
-              <div className="font-black text-emerald-300">🔬 零门槛科普到 CS336</div>
+              <div className="font-black text-emerald-300">🔬 零门槛科普到 CS336 &amp; 课堂直链</div>
               <p className="mt-1 leading-relaxed">
-                内置 20 题防坑反诈、AI 百年简史馆、14 大模型 1v1 横评、30 天成长路线图、现实电脑跑 Ollama 速查器，以及 6 座浏览器真算 CS336 实验台（可导出真实 Python Agent 代码）！
+                内置 20 题防坑反诈、星屿手机 3 秒 AI 声音克隆实战来电、AI 百年简史馆、14 大模型 1v1 横评、现实电脑跑 Ollama 速查器、6 座浏览器真算 CS336 实验台；教师可直接使用 <code className="text-cyan-300">?mode=classroom&amp;jump=lab3</code> 带全班直达指定实验台！
               </p>
             </div>
           </div>

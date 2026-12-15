@@ -195,8 +195,8 @@ describe('Stardew Valley × To the Moon Core RPG Narrative, Daily Rhythm & Colle
   it('ships all 10 bespoke studio pixel scenes, 17 founder/actor sprites, and Fusion Pixel CJK font', () => {
     const publicDir = path.resolve(process.cwd(), 'public');
 
-    // 1. All 10 scenes at exact target resolutions
-    expect(ALL_SCENE_ART_IDS.length).toBe(10);
+    // 1. All 24 bespoke scenes (10 town/world + 14 individually crafted AI Giant HQs) at exact target resolutions
+    expect(ALL_SCENE_ART_IDS.length).toBe(24);
     for (const id of ALL_SCENE_ART_IDS) {
       const p = path.join(publicDir, 'scenes', `${id}.png`);
       expect(fs.existsSync(p)).toBe(true);

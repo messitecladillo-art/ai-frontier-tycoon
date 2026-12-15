@@ -293,22 +293,45 @@ function LiveCall({ p, call }: { p: DeviceProps; call: Call }) {
               auto
             />
           )}
-          <div className="cv-wrap cv-call-topics">
-            {(['chat', 'memory', 'work'] as const).map((topic) => (
+          {call.scamDefense === 'pending' ? (
+            <div className="cv-wrap cv-call-topics" role="group" aria-label="反诈实战应对选项">
               <button
-                key={topic}
-                onClick={() => {
-                  mark(thread.length);
-                  p.send({ type: 'send', thread: call.person, topic, tone: 'warm' });
-                }}
+                style={{ background: '#047857', color: '#ecfdf5' }}
+                onClick={() => p.send({ type: 'scamAction', choice: 'passphrase' })}
               >
-                {TOPICS[topic]}
+                🔑 挂断并核对家庭暗语（满分防御）
               </button>
-            ))}
-            <button onClick={() => p.open('chat', call.person)}>
-              <MessageCircle size={14} /> 发消息或约见
-            </button>
-          </div>
+              <button
+                style={{ background: '#0369a1', color: '#e0f2fe' }}
+                onClick={() => p.send({ type: 'scamAction', choice: 'video_check' })}
+              >
+                📹 要求切视频侧头挥手验真
+              </button>
+              <button
+                style={{ background: '#9f1239', color: '#ffe4e6' }}
+                onClick={() => p.send({ type: 'scamAction', choice: 'transfer' })}
+              >
+                💸 情急之下先转 ¥3,000
+              </button>
+            </div>
+          ) : (
+            <div className="cv-wrap cv-call-topics">
+              {(['chat', 'memory', 'work'] as const).map((topic) => (
+                <button
+                  key={topic}
+                  onClick={() => {
+                    mark(thread.length);
+                    p.send({ type: 'send', thread: call.person, topic, tone: 'warm' });
+                  }}
+                >
+                  {TOPICS[topic]}
+                </button>
+              ))}
+              <button onClick={() => p.open('chat', call.person)}>
+                <MessageCircle size={14} /> 发消息或约见
+              </button>
+            </div>
+          )}
         </>
       )}
       <div className="cv-endpoints" ref={bottom}>

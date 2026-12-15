@@ -539,7 +539,7 @@ export async function runLiveApiAgentCase(
 
     messages.push({ role: 'assistant', content: rawContent });
 
-    let parsed: { thought?: string; action?: string; action_input?: string; final_answer?: string } | null = null;
+    let parsed: { thought?: string; action?: string; action_input?: string; final_answer?: string } | null;
     try {
       const cleaned = rawContent.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
       parsed = JSON.parse(cleaned);
