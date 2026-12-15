@@ -16,6 +16,7 @@ import {
   Palette,
   Search,
   Sparkles,
+  Target,
   TrendingUp,
   X,
   XCircle,
@@ -71,6 +72,9 @@ const PromptClinicPanel = React.lazy(() =>
 const VideoWorldLabPanel = React.lazy(() =>
   import('./VideoWorldLabPanel').then((m) => ({ default: m.VideoWorldLabPanel }))
 );
+const AiTaskRouterPanel = React.lazy(() =>
+  import('./AiTaskRouterPanel').then((m) => ({ default: m.AiTaskRouterPanel }))
+);
 
 interface CodexDrawerProps {
   open: boolean;
@@ -86,6 +90,7 @@ type HubTab =
   | 'codex'
   | 'quiz'
   | 'selector'
+  | 'router'
   | 'tokencalc'
   | 'prompts'
   | 'museum'
@@ -437,6 +442,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setHubTab('router')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'router' ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <Target className="h-3.5 w-3.5" />
+              <span>🎯 场景实战派单</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setHubTab('tokencalc')}
               className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
                 hubTab === 'tokencalc' ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
@@ -517,6 +532,29 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
             </button>
           </div>
         </div>
+
+        {hubTab === 'router' && (
+          <React.Suspense
+            fallback={<div className="p-8 text-center text-xs text-amber-300">正在载入场景实战派单模拟器...</div>}
+          >
+            <AiTaskRouterPanel
+              onScenarioSolved={(scenarioId) => {
+                const codexMap: Record<string, string[]> = {
+                  'rt-medical-parents': ['temperature', 'rag'],
+                  'rt-secret-contracts': ['local_ollama', 'rag'],
+                  'rt-long-podcast': ['context_window'],
+                  'rt-8gb-laptop-coder': ['quantization', 'vram_kvcache', 'local_ollama'],
+                  'rt-hard-algorithm': ['grpo_ttc'],
+                  'rt-short-video-shop': ['multimodal', 'dit_world_model'],
+                  'rt-ecommerce-agent': ['deepseek_moe', 'prompt_injection', 'mcp_protocol'],
+                  'rt-thesis-literature': ['rag', 'hallucination'],
+                };
+                const ids = codexMap[scenarioId];
+                if (ids && onUnlockCodex) onUnlockCodex(ids);
+              }}
+            />
+          </React.Suspense>
+        )}
 
         {/* ================= TAB 1: CODEX ENCYCLOPEDIA ================= */}
         {hubTab === 'codex' && (

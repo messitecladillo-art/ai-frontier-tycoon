@@ -1,6 +1,7 @@
 import type { CharacterSpriteId, WorldSceneId } from '@/engine/game/types';
 import {
   drawPixelSprite,
+  drawSpeechBubble,
   getTimePeriod,
   RPG_H,
   RPG_W,
@@ -10,6 +11,8 @@ import {
 export interface StreetVisitorSpec {
   id: string;
   spriteId: CharacterSpriteId;
+  name: string;
+  quotes: string[];
   baseX: number;
   y: number;
   speedPxPerSec: number;
@@ -20,16 +23,95 @@ export interface StreetVisitorSpec {
 /** Real studio 64x64 pixel-art visitors strolling each district promenade (matches main cast art fidelity!) */
 export const DISTRICT_VISITORS: Record<'street_west' | 'street_east' | 'street_frontier', StreetVisitorSpec[]> = {
   street_west: [
-    { id: 'vw-vc', spriteId: 'client_ceo', baseX: 390, y: 278, speedPxPerSec: 17, dir: -1, accent: '#38bdf8' },
-    { id: 'vw-guest', spriteId: 'npc_mistral', baseX: 760, y: 282, speedPxPerSec: 15, dir: 1, accent: '#fb923c' },
+    {
+      id: 'vw-vc',
+      spriteId: 'client_ceo',
+      name: '硅谷投资人',
+      quotes: [
+        '买显卡前记得去 Lab 3 算清回本线！',
+        '这周 AI 交易所算力板块波动不小，注意控仓~',
+        '别忘了进每家大厦打卡馆藏展品，白领 +35⚡！',
+      ],
+      baseX: 390,
+      y: 278,
+      speedPxPerSec: 17,
+      dir: -1,
+      accent: '#38bdf8',
+    },
+    {
+      id: 'vw-guest',
+      spriteId: 'npc_mistral',
+      name: '巴黎亚瑟',
+      quotes: [
+        '从巴黎左岸飞来硅谷逛逛，小而精的 MoE 才是浪漫！',
+        '去先锋海港我的工坊喝杯咖啡、看看埃菲尔落日吧~',
+      ],
+      baseX: 760,
+      y: 282,
+      speedPxPerSec: 15,
+      dir: 1,
+      accent: '#fb923c',
+    },
   ],
   street_east: [
-    { id: 've-vc', spriteId: 'client_ceo', baseX: 460, y: 278, speedPxPerSec: 16, dir: 1, accent: '#fbbf24' },
-    { id: 've-guest', spriteId: 'npc_demis', baseX: 810, y: 282, speedPxPerSec: 14, dir: -1, accent: '#38bdf8' },
+    {
+      id: 've-vc',
+      spriteId: 'client_ceo',
+      name: '创投观察员',
+      quotes: [
+        '东区开源生态性价比惊人，切低价 API 路由立省 70%！',
+        '工作台里新开了“实时测一测我的 AI”，快去试红队注入！',
+      ],
+      baseX: 460,
+      y: 278,
+      speedPxPerSec: 16,
+      dir: 1,
+      accent: '#fbbf24',
+    },
+    {
+      id: 've-guest',
+      spriteId: 'npc_demis',
+      name: '德米斯',
+      quotes: [
+        '杭州西湖的竹影真宁静，非常适合思考下一个科学突破！',
+        'AI 不只会聊天，AlphaFold 正在改写生命科学。',
+      ],
+      baseX: 810,
+      y: 282,
+      speedPxPerSec: 14,
+      dir: -1,
+      accent: '#38bdf8',
+    },
   ],
   street_frontier: [
-    { id: 'vf-vc', spriteId: 'client_ceo', baseX: 490, y: 278, speedPxPerSec: 16, dir: -1, accent: '#2dd4bf' },
-    { id: 'vf-guest', spriteId: 'npc_deepseek', baseX: 780, y: 282, speedPxPerSec: 15, dir: 1, accent: '#60a5fa' },
+    {
+      id: 'vf-vc',
+      spriteId: 'client_ceo',
+      name: '海港分析师',
+      quotes: [
+        '先锋海港水电冷算电费超便宜，记得去交易所看跨区迁机！',
+        '多模态音视频爆发了，但也记得防 3 秒 AI 声音克隆诈骗！',
+      ],
+      baseX: 490,
+      y: 278,
+      speedPxPerSec: 16,
+      dir: -1,
+      accent: '#2dd4bf',
+    },
+    {
+      id: 'vf-guest',
+      spriteId: 'npc_deepseek',
+      name: '量化梁总',
+      quotes: [
+        '吹吹海风散散步，算力效率提上去，工程师就能早点下班啦~',
+        '开源权重让全世界普通人都能在自己电脑上跑起大模型！',
+      ],
+      baseX: 780,
+      y: 282,
+      speedPxPerSec: 15,
+      dir: 1,
+      accent: '#60a5fa',
+    },
   ],
 };
 
@@ -291,7 +373,9 @@ export function drawLivingTownForegroundLife(
   rawNow: number,
   timeOfDayMinutes: number,
   reducedMotion = false,
-  sprites?: Partial<Record<CharacterSpriteId, HTMLImageElement>>
+  sprites?: Partial<Record<CharacterSpriteId, HTMLImageElement>>,
+  playerWorldX?: number,
+  showProximityChatter = true
 ) {
   const now = reducedMotion ? 0 : rawNow;
   const period = getTimePeriod(timeOfDayMinutes);
@@ -304,28 +388,54 @@ export function drawLivingTownForegroundLife(
         const wx = wrapWorldX(v.baseX + (now / 1000) * v.speedPxPerSec * v.dir, STREET_WORLD_W);
         const sx = wx - camX;
         if (sx < -42 || sx > RPG_W + 42) return;
-        drawPixelSprite(
-          ctx,
-          sprites,
-          v.spriteId,
-          sx,
-          v.y,
-          v.dir > 0 ? 0 : 1,
-          walkFrame,
-          v.accent
-        );
+        const nearPlayer =
+          showProximityChatter && playerWorldX !== undefined && Math.abs(playerWorldX - wx) < 58;
+        const facing: 0 | 1 = nearPlayer
+          ? playerWorldX! >= wx
+            ? 0
+            : 1
+          : v.dir > 0
+          ? 0
+          : 1;
+        drawPixelSprite(ctx, sprites, v.spriteId, sx, v.y, facing, walkFrame, v.accent);
+        if (nearPlayer) {
+          const quote = v.quotes[Math.floor(rawNow / 5000) % v.quotes.length];
+          drawSpeechBubble(ctx, sx, v.y - 76, `${v.name}：${quote}`, v.accent);
+        }
       });
     }
 
-    if (scene === 'street_west') {
-      const botX = wrapWorldX(210 + (now / 1000) * 26, STREET_WORLD_W) - camX;
-      drawAutonomousBot(ctx, botX, 297, 1, now, isLit, '#22d3ee');
-    } else if (scene === 'street_east') {
-      const botX = wrapWorldX(STREET_WORLD_W - (now / 1000) * 24, STREET_WORLD_W) - camX;
-      drawAutonomousBot(ctx, botX, 297, -1, now, isLit, '#f59e0b');
-    } else if (scene === 'street_frontier') {
-      const botX = wrapWorldX(320 + (now / 1000) * 20, STREET_WORLD_W) - camX;
-      drawAutonomousBot(ctx, botX, 297, 1, now, isLit, '#2dd4bf');
+    const roverCfg =
+      scene === 'street_west'
+        ? {
+            wx: wrapWorldX(210 + (now / 1000) * 26, STREET_WORLD_W),
+            dir: 1 as const,
+            accent: '#22d3ee',
+            chirp: '🤖 嘀嘀！正在运送 NVL72 液冷模组~',
+          }
+        : scene === 'street_east'
+        ? {
+            wx: wrapWorldX(STREET_WORLD_W - (now / 1000) * 24, STREET_WORLD_W),
+            dir: -1 as const,
+            accent: '#f59e0b',
+            chirp: '🤖 嘀嘀！江南东区算力快递准点达~',
+          }
+        : {
+            wx: wrapWorldX(320 + (now / 1000) * 20, STREET_WORLD_W),
+            dir: 1 as const,
+            accent: '#2dd4bf',
+            chirp: '🤖 嘀嘀！海港零碳水电快递请让行~',
+          };
+    const botSx = roverCfg.wx - camX;
+    drawAutonomousBot(ctx, botSx, 297, roverCfg.dir, now, isLit, roverCfg.accent);
+    if (
+      showProximityChatter &&
+      playerWorldX !== undefined &&
+      Math.abs(playerWorldX - roverCfg.wx) < 48 &&
+      botSx > 24 &&
+      botSx < RPG_W - 24
+    ) {
+      drawSpeechBubble(ctx, botSx, 246, roverCfg.chirp, roverCfg.accent);
     }
   }
 }

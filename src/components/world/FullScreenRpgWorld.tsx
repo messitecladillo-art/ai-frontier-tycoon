@@ -1207,7 +1207,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           now,
           gs.timeOfDayMinutes,
           reducedMotionRef.current,
-          spritesRef.current
+          spritesRef.current,
+          a.px,
+          !blockedRef.current
         );
       }
 

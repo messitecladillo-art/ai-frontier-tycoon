@@ -131,6 +131,21 @@ test.describe('AI Frontier Tycoon — Real Browser E2E Verification', () => {
     }
     await page.keyboard.press('Escape');
 
+    // 3f. Verify Real-Life AI Task Router Simulator inside AI Hub [9]
+    await page.keyboard.press('9');
+    await expect(page.getByRole('button', { name: /场景实战派单/ })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: /场景实战派单/ }).click();
+    await expect(page.getByText(/真实生活 · AI 场景实战派单模拟器/)).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: /保密财务合同/ }).click();
+    await page.getByRole('button', { name: /本地私有开源部署/ }).click();
+    await page.getByRole('button', { name: /开启 RAG 原文溯源检索/ }).click();
+    await page.getByRole('button', { name: /提交架构方案/ }).click();
+    await expect(page.getByText(/S 级金牌 AI 架构方案/)).toBeVisible();
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_task_router.png` });
+    }
+    await page.keyboard.press('Escape');
+
     // 4. Trigger & defeat 3s AI Voice Cloning Anti-Scam Phone Call
     await page.keyboard.press('F9');
     await page.getByRole('button', { name: /触发反诈来电/ }).click();
