@@ -23,6 +23,11 @@ import {
 import type { CharacterSpriteId, CompanyId, GameState, LabId, WorldSceneId } from '@/engine/game/types';
 import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
 import { drawHqBespokeAtmosphere } from '@/engine/world/hqAtmosphereRenderer';
+import {
+  drawLivingTownBackgroundLife,
+  drawLivingTownForegroundLife,
+  drawSceneEntranceBanner,
+} from '@/engine/world/livingTownRenderer';
 import { loadPlayerPrefs, subscribePlayerPrefs } from '@/engine/game/playerPrefs';
 import {
   ALL_SCENE_ART_IDS,
@@ -246,6 +251,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     lastCash: gameState.cashRmb,
     lastCredits: gameState.computeCredits,
     lastScene: gameState.currentScene,
+    sceneEnteredAt: 0,
   });
 
   // Gentle Stardew real-time clock progression (pauses automatically when browser tab is hidden)
@@ -295,6 +301,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       a.npcX = 368;
       a.npcY = 254;
       a.lastScene = gameState.currentScene;
+      a.sceneEnteredAt = performance.now();
       return () => window.clearTimeout(t);
     }
   }, [gameState.currentScene]);
@@ -912,11 +919,20 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       const artId = getSceneArtId(gs.currentScene, gs);
       drawStudioBackground(ctx, sceneArtRef.current, artId, a.camX, onStreet ? STREET_CAM_Y : 0);
 
-      // 1b. Bespoke Per-HQ Living Micro-Animations & Night Illumination (rendered behind actors & HUD tags)
+      // 1b. Bespoke Per-HQ Living Micro-Animations OR Living Town Sky/Harbor/Cafe Life (behind actors)
       if (isCompanyScene(gs.currentScene)) {
         drawHqBespokeAtmosphere(
           ctx,
           gs.currentScene,
+          now,
+          gs.timeOfDayMinutes,
+          reducedMotionRef.current
+        );
+      } else {
+        drawLivingTownBackgroundLife(
+          ctx,
+          gs.currentScene,
+          a.camX,
           now,
           gs.timeOfDayMinutes,
           reducedMotionRef.current
@@ -1182,6 +1198,19 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       drawList.sort((u, v) => u.y - v.y);
       drawList.forEach((item) => item.render());
 
+      // 3b. Living Street Visitors (real 64x64 studio pixel sprites) & Autonomous Delivery Rovers
+      if (onStreet) {
+        drawLivingTownForegroundLife(
+          ctx,
+          gs.currentScene,
+          a.camX,
+          now,
+          gs.timeOfDayMinutes,
+          reducedMotionRef.current,
+          spritesRef.current
+        );
+      }
+
       // 4. Living 4-Season Particles + Weather & Dynamic Sunrise / Sunset / Starry Night Color Grading
       drawAmbientWorldParticles(ctx, gs.currentScene, now, gs.week);
       drawWeatherAndLightingOverlay(ctx, gs.timeOfDayMinutes, now, {
@@ -1198,6 +1227,29 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             ? 'east'
             : 'frontier';
         drawStreetMinimapRadar(ctx, distKey, gs, a.camX, a.px, now);
+      }
+
+      // 4c. Cinematic Stardew-style 2.4s Scene Entrance Banner on district transitions
+      if (a.sceneEnteredAt > 0 && now - a.sceneEnteredAt < 2400 && !isCompanyScene(gs.currentScene)) {
+        const bannerMeta: Record<string, { title: string; sub: string; color: string }> = {
+          home: { title: gs.companyName || '温馨创业基地', sub: '你的 AI 梦想起点小窝', color: '#38bdf8' },
+          street_west: { title: '西区 · 硅谷算力大道', sub: 'NVIDIA · OpenAI · Anthropic · DeepMind · Meta', color: '#38bdf8' },
+          street_east: { title: '东区 · 江南智算大道', sub: 'DeepSeek · 通义千问 · Kimi · 智谱 · 豆包', color: '#fbbf24' },
+          street_frontier: { title: '先锋海港 · 超算多模态大道', sub: 'xAI · Mistral · MiniMax · 阶跃星辰', color: '#2dd4bf' },
+          starlight_cafe: { title: '星光 AI 咖啡馆', sub: '跨大厂掌门人夜谈 · 手冲提神 · 礼物专柜', color: '#f59e0b' },
+          festival_plaza: { title: '中央智算喷泉广场', sub: '季度开源盛典 · 悬赏公告栏 · 盲测擂台', color: '#34d399' },
+        };
+        const meta = bannerMeta[gs.currentScene];
+        if (meta) {
+          drawSceneEntranceBanner(
+            ctx,
+            meta.title,
+            meta.sub,
+            meta.color,
+            now - a.sceneEnteredAt,
+            reducedMotionRef.current
+          );
+        }
       }
 
       // 5. Contextual Bubble Above Player

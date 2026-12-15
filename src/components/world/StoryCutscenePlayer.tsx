@@ -4,7 +4,9 @@ import { ensureAudioUnlocked, pixelSfx, setBgmTrack } from '@/engine/audio/pixel
 import { getActiveOutfitId, getOutfitDef } from '@/engine/game/playerWardrobe';
 import { preloadImageAsset } from '@/engine/world/assetPreloader';
 import { STORY_CUTSCENES } from '@/engine/game/storyData';
-import type { CharacterSpriteId, GameState } from '@/engine/game/types';
+import { COMPANY_SCENES } from '@/engine/game/worldData';
+import type { CharacterSpriteId, CompanyId, GameState } from '@/engine/game/types';
+import { drawHqBespokeAtmosphere } from '@/engine/world/hqAtmosphereRenderer';
 import {
   ALL_SCENE_ART_IDS,
   drawEmoteBubble,
@@ -104,6 +106,9 @@ export const StoryCutscenePlayer: React.FC<StoryCutscenePlayerProps> = ({
           ctx.imageSmoothingEnabled = false;
           const artId = getSceneArtId(beat.scene, gameState);
           drawStudioBackground(ctx, artRef.current, artId, beat.cameraX ?? 0, 172);
+          if (beat.scene in COMPANY_SCENES) {
+            drawHqBespokeAtmosphere(ctx, beat.scene as CompanyId, now, beat.timeOfDayMinutes, false);
+          }
 
           const walkFrame = Math.floor(now / 180) % 4;
           const sorted = [...beat.actors].sort((a, b) => a.y - b.y);

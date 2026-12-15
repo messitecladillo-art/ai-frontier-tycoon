@@ -1,11 +1,14 @@
 import React from 'react';
-import { Briefcase, CheckCircle2, Lock, TrendingUp, Workflow, X } from 'lucide-react';
+import { Bot, Briefcase, CheckCircle2, Lock, TrendingUp, Workflow, X } from 'lucide-react';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import { CONTRACT_CATALOG, ROUTE_PROFILES } from '@/engine/game/scenarios';
-import type { GameState } from '@/engine/game/types';
+import type { GameState, LabId } from '@/engine/game/types';
 
 const WorkflowBuilderPanel = React.lazy(() =>
   import('./WorkflowBuilderPanel').then((m) => ({ default: m.WorkflowBuilderPanel }))
+);
+const LiveModelSandboxPanel = React.lazy(() =>
+  import('./LiveModelSandboxPanel').then((m) => ({ default: m.LiveModelSandboxPanel }))
 );
 
 interface WorkstationModalProps {
@@ -14,6 +17,7 @@ interface WorkstationModalProps {
   onClose: () => void;
   onToggleContract: (contractId: string) => void;
   onOpenCoolingGame: () => void;
+  onJumpLab?: (lab: LabId) => void;
 }
 
 export const WorkstationModal: React.FC<WorkstationModalProps> = ({
@@ -22,8 +26,9 @@ export const WorkstationModal: React.FC<WorkstationModalProps> = ({
   onClose,
   onToggleContract,
   onOpenCoolingGame,
+  onJumpLab,
 }) => {
-  const [deskTab, setDeskTab] = React.useState<'contracts' | 'workflow'>('contracts');
+  const [deskTab, setDeskTab] = React.useState<'contracts' | 'workflow' | 'sandbox'>('contracts');
 
   if (!open) return null;
 
@@ -62,6 +67,16 @@ export const WorkstationModal: React.FC<WorkstationModalProps> = ({
                 <Workflow className="h-3.5 w-3.5" />
                 <span>🧩 无代码 AI 工作流积木台</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setDeskTab('sandbox')}
+                className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-black cursor-pointer ${
+                  deskTab === 'sandbox' ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+                }`}
+              >
+                <Bot className="h-3.5 w-3.5" />
+                <span>🧪 实时测一测我的 AI</span>
+              </button>
             </div>
             <button
               type="button"
@@ -83,7 +98,23 @@ export const WorkstationModal: React.FC<WorkstationModalProps> = ({
           </button>
         </div>
 
-        {deskTab === 'workflow' ? (
+        {deskTab === 'sandbox' ? (
+          <React.Suspense
+            fallback={<div className="p-8 text-center text-xs text-cyan-300">正在唤醒实时 AI 实测沙盒...</div>}
+          >
+            <LiveModelSandboxPanel
+              gameState={gameState}
+              onJumpLab={
+                onJumpLab
+                  ? (lab) => {
+                      onClose();
+                      onJumpLab(lab);
+                    }
+                  : undefined
+              }
+            />
+          </React.Suspense>
+        ) : deskTab === 'workflow' ? (
           <React.Suspense
             fallback={<div className="p-8 text-center text-xs text-cyan-300">正在加载无代码 AI 工作流积木台...</div>}
           >

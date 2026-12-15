@@ -6,13 +6,16 @@ import {
   getMidLateUnlockStatus,
   WORLD_EPOCHS,
 } from '@/engine/game/virtualMarket';
-import type { GameState } from '@/engine/game/types';
+import { buildNextWeekStrategicAdvice } from '@/engine/game/weeklyTelemetry';
+import type { GameState, LabId, WorldSceneId } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
 interface WeeklyReportModalProps {
   gameState: GameState;
   onClose: () => void;
   onOpenMarket: () => void;
+  onJumpLab?: (lab: LabId) => void;
+  onJumpScene?: (scene: WorldSceneId) => void;
 }
 
 const WEEKLY_AI_INSIGHT_CARDS: string[] = [
@@ -34,6 +37,8 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
   gameState,
   onClose,
   onOpenMarket,
+  onJumpLab,
+  onJumpScene,
 }) => {
   const reportWeek = gameState.pendingWeeklyReportWeek;
   const report =
@@ -85,11 +90,12 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
     completedRoundsCount: gameState.market.capital.completedRounds.length,
     ownModelLaunched: gameState.market.ownModel.launched,
   });
+  const strategicAdvice = buildNextWeekStrategicAdvice(gameState, report);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
       <div
-        className={`w-full max-w-xl p-5 ${
+        className={`max-h-[90vh] w-full max-w-xl overflow-y-auto p-5 ${
           isProfit ? 'pixel-panel-emerald' : 'pixel-panel-crimson'
         }`}
       >
@@ -245,6 +251,52 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
                 <span>{ev}</span>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* Data-Driven Next-Week Strategic Advisor */}
+        {strategicAdvice.length > 0 && (
+          <div className="mt-3 space-y-1.5">
+            <div className="text-[11px] font-black text-emerald-300">
+              🧭 小像素下周破局建议（基于你当前的真实账面与模型短板）
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {strategicAdvice.map((tip) => (
+                <div
+                  key={tip.id}
+                  className={`flex flex-col justify-between gap-1.5 border p-2.5 text-[11px] ${
+                    tip.priority === 'critical'
+                      ? 'border-rose-500/50 bg-rose-950/30'
+                      : tip.priority === 'opportunity'
+                      ? 'border-cyan-500/45 bg-cyan-950/25'
+                      : 'border-amber-500/45 bg-amber-950/25'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-black text-white">{tip.title}</span>
+                      <span className="shrink-0 bg-black/50 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
+                        {tip.badge}
+                      </span>
+                    </div>
+                    <p className="mt-1 leading-snug text-slate-300">{tip.detail}</p>
+                  </div>
+                  {(tip.targetLab || tip.targetScene) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        if (tip.targetLab && onJumpLab) onJumpLab(tip.targetLab);
+                        else if (tip.targetScene && onJumpScene) onJumpScene(tip.targetScene);
+                      }}
+                      className="pixel-btn-cyan mt-1 w-fit px-2 py-0.5 text-[10px] font-black cursor-pointer"
+                    >
+                      {tip.targetLab ? `直达 ${tip.targetLab.toUpperCase()} →` : '一键前往 →'}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

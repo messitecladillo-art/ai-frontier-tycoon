@@ -1,5 +1,6 @@
 import React from 'react';
-import { Microscope, X } from 'lucide-react';
+import { BookOpen, Microscope, X } from 'lucide-react';
+import { AI_JARGON_DECODER } from '@/engine/game/weeklyTelemetry';
 import type { GameState, LabId } from '@/engine/game/types';
 import { StackCrossSection } from './StackCrossSection';
 
@@ -27,7 +28,11 @@ export const LabsCatalogModal: React.FC<LabsCatalogModalProps> = ({
   onClose,
   onEnterLab,
 }) => {
+  const [selectedTerm, setSelectedTerm] = React.useState(AI_JARGON_DECODER[0].term);
   if (!open) return null;
+
+  const activeJargon =
+    AI_JARGON_DECODER.find((j) => j.term === selectedTerm) ?? AI_JARGON_DECODER[0];
 
   const jumpLab = (lab: LabId) => {
     onClose();
@@ -53,11 +58,11 @@ export const LabsCatalogModal: React.FC<LabsCatalogModalProps> = ({
           </button>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-12">
+        <div className="grid gap-3 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <StackCrossSection gameState={gameState} onEnterLab={jumpLab} />
           </div>
-          <div className="grid grid-cols-2 gap-2.5 lg:col-span-7">
+          <div className="grid grid-cols-2 gap-2 lg:col-span-7">
             {LAB_CARDS.map((item) => {
               const done = gameState.completedLabs[item.id];
               return (
@@ -65,14 +70,14 @@ export const LabsCatalogModal: React.FC<LabsCatalogModalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => jumpLab(item.id)}
-                  className={`p-3 text-left cursor-pointer ${
+                  className={`p-2.5 text-left cursor-pointer ${
                     done ? 'pixel-panel-emerald' : 'pixel-panel-dark hover:border-violet-400'
                   }`}
                 >
                   <div className="font-pixel text-[10px] text-violet-300">{item.title}</div>
-                  <div className="mt-1 text-xs font-bold text-white">{item.sub}</div>
+                  <div className="mt-0.5 text-[11px] font-bold text-white">{item.sub}</div>
                   <div
-                    className={`mt-1.5 text-[10px] font-bold ${
+                    className={`mt-1 text-[10px] font-bold ${
                       done ? 'text-emerald-300' : 'text-slate-400'
                     }`}
                   >
@@ -81,6 +86,45 @@ export const LabsCatalogModal: React.FC<LabsCatalogModalProps> = ({
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* 30-Second Plain-Chinese AI Jargon Decoder Bar */}
+        <div className="pixel-panel-dark mt-3 space-y-2 border-cyan-500/35 p-3 text-xs">
+          <div className="flex items-center gap-1.5 font-black text-cyan-300">
+            <BookOpen className="h-4 w-4 text-cyan-400" />
+            <span>🌱 零基础 30 秒 AI 黑话「人话速查卡」（点任意术语看大白话类比，直通对应实验台）</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {AI_JARGON_DECODER.map((item) => (
+              <button
+                key={item.term}
+                type="button"
+                onClick={() => setSelectedTerm(item.term)}
+                className={`px-2 py-1 text-[11px] font-bold cursor-pointer ${
+                  activeJargon.term === item.term ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
+                }`}
+              >
+                {item.term}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border border-slate-800 bg-[#080d1c] p-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="font-black text-white">
+                {activeJargon.term} — <span className="text-amber-300">{activeJargon.plainCn}</span>
+              </div>
+              <div className="text-[11px] leading-relaxed text-slate-300">
+                💡 生活类比：{activeJargon.analogy}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => jumpLab(activeJargon.labId)}
+              className="pixel-btn-cyan shrink-0 px-3 py-1.5 text-xs font-black cursor-pointer"
+            >
+              去 {activeJargon.labId.toUpperCase()} 亲手玩懂它 →
+            </button>
           </div>
         </div>
       </div>

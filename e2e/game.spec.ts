@@ -97,6 +97,40 @@ test.describe('AI Frontier Tycoon — Real Browser E2E Verification', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByText(/全球 AI 生态打卡护照/)).toBeHidden();
 
+    // 3d. Verify Living Town Streets (Silicon Valley Blvd & Frontier Harbor) with pedestrians/bots/ships
+    await page.keyboard.press('F9');
+    await page.getByRole('button', { name: '西区硅谷' }).click();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(700);
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_street_west_alive.png` });
+    }
+    await page.keyboard.press('F9');
+    await page.getByRole('button', { name: '先锋海港' }).click();
+    await page.keyboard.press('F9');
+    await page.waitForTimeout(700);
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_street_frontier_harbor.png` });
+    }
+
+    // 3e. Verify Interactive Live AI Model Sandbox (Tab 3 in WorkstationModal) & AI Jargon Decoder
+    await page.keyboard.press('2');
+    await expect(page.getByRole('button', { name: /实时测一测我的 AI/ })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: /实时测一测我的 AI/ }).click();
+    await expect(page.getByText(/满配 CS336 旗舰对照组/)).toBeVisible({ timeout: 5000 });
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_model_sandbox.png` });
+    }
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('4');
+    await expect(page.getByText(/零基础 30 秒 AI 黑话/)).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: 'INT4 量化', exact: true }).click();
+    await expect(page.getByText(/真空压缩袋/)).toBeVisible();
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_jargon_decoder.png` });
+    }
+    await page.keyboard.press('Escape');
+
     // 4. Trigger & defeat 3s AI Voice Cloning Anti-Scam Phone Call
     await page.keyboard.press('F9');
     await page.getByRole('button', { name: /触发反诈来电/ }).click();

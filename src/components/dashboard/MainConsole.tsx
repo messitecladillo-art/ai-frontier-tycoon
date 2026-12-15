@@ -1194,6 +1194,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
             onClose={() => setDrawer('none')}
             onToggleContract={state.toggleContract}
             onOpenCoolingGame={() => setCoolingGameOpen(true)}
+            onJumpLab={state.setActiveView}
           />
         </React.Suspense>
       )}
@@ -1300,6 +1301,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
             gameState={state}
             onClose={state.dismissWeeklyReport}
             onOpenMarket={() => state.setActiveView('market')}
+            onJumpLab={state.setActiveView}
+            onJumpScene={state.enterScene}
           />
         )}
       </React.Suspense>

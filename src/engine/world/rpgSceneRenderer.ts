@@ -847,7 +847,7 @@ export function drawStreetMinimapRadar(
   const barW = 228;
   const barH = 22;
   const bx = Math.round((RPG_W - barW) / 2);
-  const by = 10;
+  const by = 28;
 
   ctx.fillStyle = 'rgba(8, 12, 26, 0.88)';
   ctx.fillRect(bx, by, barW, barH);
