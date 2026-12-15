@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
-import { pixelSfx, setSfxMuted } from '@/engine/audio/pixelSfx';
+import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
+import { OFFICE_MEMENTOS } from '@/engine/game/storyData';
 import {
   advanceWeekPure,
   createInitialGameState,
@@ -35,6 +36,16 @@ interface GameActions {
   continueEndlessMode: () => void;
   dismissWeeklyReport: () => void;
   toggleSfxMute: () => void;
+  toggleBgmMute: () => void;
+
+  // Stardew × To the Moon Life & Story Actions
+  tickClock: (deltaMinutes: number) => void;
+  waterStudioPlant: () => void;
+  petCompanionBot: () => void;
+  chatWithFounder: (companyId: CompanyId) => { heartsAfter: number; gainedHeart: boolean };
+  triggerCutscene: (cutsceneId: string) => void;
+  finishCutscene: () => void;
+  sleepInBedToAdvanceWeek: () => void;
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
   dismissCrisisModal: () => void;
@@ -188,16 +199,20 @@ export const useGameStore = create<GameState & GameActions>()(
         if (customName && customName.trim()) {
           next.companyName = customName.trim();
         }
-        next.activeCrisisModalId = 'quest-explore-first';
+        next.activeCrisisModalId = null;
+        next.activeCutsceneId = 'prologue';
         next.sfxMuted = get().sfxMuted;
+        next.bgmMuted = get().bgmMuted;
         setSfxMuted(next.sfxMuted);
+        setBgmMuted(next.bgmMuted);
         pixelSfx.levelUp();
         set(next);
       },
 
       resetGame: () => {
         const muted = get().sfxMuted;
-        set({ ...createInitialGameState('grad', false), sfxMuted: muted });
+        const bMuted = get().bgmMuted;
+        set({ ...createInitialGameState('grad', false), sfxMuted: muted, bgmMuted: bMuted });
       },
 
       continueEndlessMode: () => {
@@ -223,6 +238,117 @@ export const useGameStore = create<GameState & GameActions>()(
         setSfxMuted(nextMuted);
         if (!nextMuted) pixelSfx.coin();
         set({ sfxMuted: nextMuted });
+      },
+
+      toggleBgmMute: () => {
+        const nextMuted = !get().bgmMuted;
+        setBgmMuted(nextMuted);
+        set({ bgmMuted: nextMuted });
+      },
+
+      tickClock: (deltaMinutes) => {
+        const state = get();
+        if (!state.started || state.activeCutsceneId || state.pendingWeeklyReportWeek !== null) {
+          return;
+        }
+        const nextMin = Math.min(1410, state.timeOfDayMinutes + deltaMinutes);
+        if (nextMin !== state.timeOfDayMinutes) {
+          set({ timeOfDayMinutes: nextMin });
+        }
+      },
+
+      waterStudioPlant: () => {
+        const state = get();
+        if (state.wateredPlantToday) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '🌿 窗台绿植今天已经浇过水啦，叶片油亮有精神！',
+              tone: 'emerald',
+            },
+          });
+          return;
+        }
+        pixelSfx.waterPlant();
+        set({
+          wateredPlantToday: true,
+          stamina: Math.min(100, state.stamina + 12),
+          reputation: Math.min(100, state.reputation + 1),
+          timeOfDayMinutes: Math.min(1410, state.timeOfDayMinutes + 15),
+          latestToast: {
+            id: Date.now(),
+            text: '🌿 给龟背竹浇了晨露！专注精力 +12 · 心情愉悦（声誉 +1）',
+            tone: 'emerald',
+          },
+        });
+      },
+
+      petCompanionBot: () => {
+        const state = get();
+        pixelSfx.heartUp();
+        if (state.pettedBotToday) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '♥ 小像素 Bot 开心得转了个圈：“主人，今天也要元气满满哦！”',
+              tone: 'cyan',
+            },
+          });
+          return;
+        }
+        set({
+          pettedBotToday: true,
+          stamina: Math.min(100, state.stamina + 10),
+          computeCredits: state.computeCredits + 15,
+          latestToast: {
+            id: Date.now(),
+            text: '♥ 摸了摸小像素 Bot 的脑袋！精力 +10 · 顺手整理出 +15⚡ 闲置算力积分！',
+            tone: 'cyan',
+          },
+        });
+      },
+
+      chatWithFounder: (companyId) => {
+        const state = get();
+        const prevHearts = state.friendship[companyId] ?? 0;
+        const alreadyChatted = state.chattedThisWeekIds.includes(companyId);
+        if (alreadyChatted || prevHearts >= 5) {
+          return { heartsAfter: prevHearts, gainedHeart: false };
+        }
+        const nextHearts = Math.min(5, prevHearts + 1);
+        pixelSfx.heartUp();
+        set({
+          friendship: { ...state.friendship, [companyId]: nextHearts },
+          chattedThisWeekIds: [...state.chattedThisWeekIds, companyId],
+          stamina: Math.max(0, state.stamina - 6),
+          timeOfDayMinutes: Math.min(1410, state.timeOfDayMinutes + 35),
+          reputation: Math.min(100, state.reputation + 1),
+          latestToast: {
+            id: Date.now(),
+            text: `♥ 与「${COMPANY_SCENES[companyId].npcName}」深聊一番，好感度升至 ${nextHearts}/5 颗心！`,
+            tone: 'amber',
+          },
+        });
+        return { heartsAfter: nextHearts, gainedHeart: true };
+      },
+
+      triggerCutscene: (cutsceneId) => {
+        set({ activeCutsceneId: cutsceneId });
+      },
+
+      finishCutscene: () => {
+        const state = get();
+        const cid = state.activeCutsceneId;
+        if (!cid) return;
+        set({
+          activeCutsceneId: null,
+          seenCutsceneIds: mergeUnique(state.seenCutsceneIds, [cid]),
+        });
+      },
+
+      sleepInBedToAdvanceWeek: () => {
+        pixelSfx.sleepLullaby();
+        get().advanceWeek();
       },
 
       setActiveView: (view) => {
@@ -301,6 +427,8 @@ export const useGameStore = create<GameState & GameActions>()(
         const baseCash = milestonePatch.cashRmb ?? state.cashRmb;
         const baseCredits = milestonePatch.computeCredits ?? state.computeCredits;
         const baseRep = milestonePatch.reputation ?? state.reputation;
+        const prevHearts = state.friendship[companyId] ?? 0;
+        const memento = OFFICE_MEMENTOS[companyId];
 
         set({
           ...milestonePatch,
@@ -308,11 +436,15 @@ export const useGameStore = create<GameState & GameActions>()(
           computeCredits: baseCredits + task.rewardCredits,
           reputation: Math.min(100, baseRep + task.rewardReputation),
           completedAppTaskIds: nextCompleted,
+          unlockedMementos: mergeUnique(state.unlockedMementos, [companyId]),
+          friendship: { ...state.friendship, [companyId]: Math.min(5, prevHearts + 1) },
+          timeOfDayMinutes: Math.min(1410, state.timeOfDayMinutes + 60),
+          stamina: Math.max(0, state.stamina - 12),
           unlockedCodexIds: mergeUnique(state.unlockedCodexIds, task.unlockCodexIds),
           stack: nextStack,
           latestToast: {
             id: Date.now(),
-            text: `完成「${company.shortName}」实战任务！现金 +¥${task.rewardCashRmb.toLocaleString()} · 算力积分 +${task.rewardCredits}⚡`,
+            text: `完成「${company.shortName}」委托！+¥${task.rewardCashRmb.toLocaleString()} · +${task.rewardCredits}⚡ · 获赠纪念品「${memento.name}」！`,
             tone: 'emerald',
           },
         });
@@ -441,11 +573,14 @@ export const useGameStore = create<GameState & GameActions>()(
         const milestonePatch = resolveMilestone(state, 'quest-buy-gpu');
         const cashBase = milestonePatch.cashRmb ?? state.cashRmb;
         const creditBase = milestonePatch.computeCredits ?? state.computeCredits;
+        const shouldPlayFirstGpuScene =
+          state.stack.ownedGpuIds.length === 0 && !state.seenCutsceneIds.includes('first_gpu');
 
         set({
           ...milestonePatch,
           cashRmb: cashBase - quote.finalCashRmb,
           computeCredits: creditBase - quote.usableCredits,
+          activeCutsceneId: shouldPlayFirstGpuScene ? 'first_gpu' : state.activeCutsceneId,
           stack: {
             ...state.stack,
             ownedGpuIds: [...state.stack.ownedGpuIds, gpuId],
@@ -1183,8 +1318,10 @@ export const useGameStore = create<GameState & GameActions>()(
         });
 
         pixelSfx.levelUp();
+        const triggerFinaleScene = !state.seenCutsceneIds.includes('giant_15th_launched');
         set({
           reputation: Math.min(100, state.reputation + 10),
+          activeCutsceneId: triggerFinaleScene ? 'giant_15th_launched' : state.activeCutsceneId,
           market: {
             ...state.market,
             ownModel: {
@@ -1352,10 +1489,13 @@ export const useGameStore = create<GameState & GameActions>()(
         const passed = bpeMergesDone >= 12 && miniModelLoss < 1.8 && miniModelTrainedSteps >= 25;
         const firstPass = passed && !state.completedLabs.lab1;
         if (passed) pixelSfx.levelUp();
+        const triggerModelScene =
+          firstPass && !state.seenCutsceneIds.includes('first_model_trained');
 
         set({
           cashRmb: state.cashRmb + (firstPass ? 12000 : 0),
           computeCredits: state.computeCredits + (firstPass ? 450 : 0),
+          activeCutsceneId: triggerModelScene ? 'first_model_trained' : state.activeCutsceneId,
           completedLabs: passed ? { ...state.completedLabs, lab1: true } : state.completedLabs,
           stack: {
             ...state.stack,
@@ -1555,6 +1695,16 @@ export const useGameStore = create<GameState & GameActions>()(
           ...p,
           endlessMode: p.endlessMode ?? false,
           pendingWeeklyReportWeek: null,
+          bgmMuted: p.bgmMuted ?? false,
+          timeOfDayMinutes: p.timeOfDayMinutes ?? 510,
+          stamina: p.stamina ?? 100,
+          wateredPlantToday: p.wateredPlantToday ?? false,
+          pettedBotToday: p.pettedBotToday ?? false,
+          friendship: p.friendship ?? {},
+          chattedThisWeekIds: p.chattedThisWeekIds ?? [],
+          unlockedMementos: p.unlockedMementos ?? [],
+          seenCutsceneIds: p.seenCutsceneIds ?? [],
+          activeCutsceneId: null,
           market: mergedMarket,
         };
       },

@@ -166,6 +166,18 @@ export interface GameState {
   claimedPerkIds: string[];
   gpuDiscountUnlocked: boolean;
   sfxMuted: boolean;
+  bgmMuted: boolean;
+
+  // Stardew × To the Moon Narrative, Daily Rhythm & Collectibles
+  timeOfDayMinutes: number; // 480 (08:00) .. 1410 (23:30)
+  stamina: number; // 0 .. 100
+  wateredPlantToday: boolean;
+  pettedBotToday: boolean;
+  friendship: Partial<Record<CompanyId, number>>; // 0 .. 5 hearts
+  chattedThisWeekIds: CompanyId[];
+  unlockedMementos: CompanyId[];
+  seenCutsceneIds: string[];
+  activeCutsceneId: string | null;
 
   stack: AIStackState;
   market: VirtualMarketState;

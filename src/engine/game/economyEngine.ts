@@ -88,6 +88,17 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     claimedPerkIds: [],
     gpuDiscountUnlocked: false,
     sfxMuted: false,
+    bgmMuted: false,
+
+    timeOfDayMinutes: 510, // 08:30 crisp morning
+    stamina: 100,
+    wateredPlantToday: false,
+    pettedBotToday: false,
+    friendship: {},
+    chattedThisWeekIds: [],
+    unlockedMementos: [],
+    seenCutsceneIds: [],
+    activeCutsceneId: null,
 
     stack: createInitialStack(),
     market: createInitialVirtualMarket(),
@@ -519,6 +530,11 @@ export function advanceWeekPure(state: GameState): GameState {
     cashRmb: finalCash,
     computeCredits: nextCredits,
     reputation: nextReputation,
+    timeOfDayMinutes: 510, // Wake up refreshed at 08:30!
+    stamina: 100,
+    wateredPlantToday: false,
+    pettedBotToday: false,
+    chattedThisWeekIds: [],
     market: updatedMarket,
     financialHistory: [...state.financialHistory, enrichedReport],
     activeCrisisModalId: gameOutcome === 'playing' && nextCrisis ? nextCrisis.id : null,

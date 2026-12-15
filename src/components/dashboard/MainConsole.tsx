@@ -1,42 +1,52 @@
 import React from 'react';
 import {
-  AlertTriangle,
-  ArrowRight,
-  Award,
   BookOpen,
   Briefcase,
   CheckCircle2,
   Coins,
-  FastForward,
+  Compass,
   Globe,
+  Heart,
+  Home,
   Lock,
-  Newspaper,
+  Microscope,
+  Moon,
+  Music,
+  Rocket,
   RotateCcw,
-  ShieldAlert,
+  Sun,
+  Sunrise,
+  Sunset,
+  Train,
   TrendingUp,
   Trophy,
   Volume2,
   VolumeX,
+  X,
   Zap,
 } from 'lucide-react';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
-import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
-import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from '@/engine/game/scenarios';
+import { CONTRACT_CATALOG, ROUTE_PROFILES } from '@/engine/game/scenarios';
 import {
   computePlayerValuation,
-  getActiveApiProviderSpec,
   getActivePolicyShock,
-  getGlobalAiMarketCapTrillionUsd,
-  getPortfolioSummary,
-  REGIONAL_PROFILES,
+  getMidLateUnlockStatus,
   WORLD_EPOCHS,
 } from '@/engine/game/virtualMarket';
-import { ALL_COMPANIES, COMPANY_SCENES } from '@/engine/game/worldData';
+import {
+  COMPANY_SCENES,
+  EAST_COMPANIES,
+  FRONTIER_COMPANIES,
+  WEST_COMPANIES,
+} from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
+import { formatGameClock, getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
-import { PixelOpenWorld } from '@/components/world/PixelOpenWorld';
+import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
+import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
+import { MemoryAlbumModal } from './MemoryAlbumModal';
 import { StackCrossSection } from './StackCrossSection';
 import { WeeklyReportModal } from './WeeklyReportModal';
 
@@ -45,20 +55,20 @@ interface MainConsoleProps {
   onOpenPassport: () => void;
 }
 
+type OverlayDrawer = 'none' | 'workstation' | 'labs' | 'map' | 'mementos' | 'mission';
+
 function isCompanyScene(scene: WorldSceneId): scene is CompanyId {
   return scene in COMPANY_SCENES;
 }
 
-export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPassport }) => {
+export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
   const state = useGameStore();
-  const [bottomTab, setBottomTab] = React.useState<'biz' | 'stack'>('biz');
+  const [drawer, setDrawer] = React.useState<OverlayDrawer>('none');
+  const [talkingCompanyId, setTalkingCompanyId] = React.useState<CompanyId | null>(null);
+
   const preview = previewWeeklyEconomics(state);
   const profile = ROUTE_PROFILES[state.route];
-  const weeklyNews = pickWeeklyIndustryEvent(state.week);
   const epoch = WORLD_EPOCHS[state.market.epochIndex] ?? WORLD_EPOCHS[0];
-  const globalCapT = getGlobalAiMarketCapTrillionUsd(state.market);
-  const portfolio = getPortfolioSummary(state.market);
-  const activeProvider = getActiveApiProviderSpec(state.market);
   const activePolicy = getActivePolicyShock(state.market);
   const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
   const playerVal = computePlayerValuation({
@@ -70,664 +80,642 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
     reputation: state.reputation,
     market: state.market,
   });
-  const marqueeTickers = (['nvidia', 'openai', 'deepseek', 'anthropic', 'qwen', 'xai'] as CompanyId[]).map(
-    (cid) => state.market.companies[cid]
-  );
+  const unlock = getMidLateUnlockStatus({
+    week: state.week,
+    ownedGpuIds: state.stack.ownedGpuIds,
+    isOom: state.stack.isOom,
+    completedTasksCount: state.completedAppTaskIds.length,
+    completedLabsCount,
+    completedRoundsCount: state.market.capital.completedRounds.length,
+    ownModelLaunched: state.market.ownModel.launched,
+  });
+
+  const period = getTimePeriod(state.timeOfDayMinutes);
+  const clockStr = formatGameClock(state.timeOfDayMinutes);
+  const insideCompany = isCompanyScene(state.currentScene);
+
+  // Close dialogue automatically if scene changes
+  React.useEffect(() => {
+    setTalkingCompanyId(null);
+    if (drawer === 'mission') setDrawer('none');
+  }, [state.currentScene]);
 
   const availableContracts = CONTRACT_CATALOG.filter(
     (c) => (c.routeFilter === 'both' || c.routeFilter === state.route) && c.minWeek <= state.week + 2
   );
 
-  const activeQuest = CRISIS_QUESTS.find(
-    (q) => q.triggerWeek <= state.week && !state.resolvedQuestIds.includes(q.id)
-  );
-  const crisisModalQuest = CRISIS_QUESTS.find((q) => q.id === state.activeCrisisModalId);
+  const sceneLabel =
+    state.currentScene === 'home'
+      ? '温馨小窝基地'
+      : state.currentScene === 'street_west'
+      ? '西区 · 硅谷算力大道'
+      : state.currentScene === 'street_east'
+      ? '东区 · 东方智算大道'
+      : state.currentScene === 'street_frontier'
+      ? '先锋区 · 超算多模态港'
+      : COMPANY_SCENES[state.currentScene].name;
 
-  const cashProgressPct = Math.max(
-    0,
-    Math.min(100, Math.round((state.cashRmb / state.targetCashRmb) * 100))
-  );
-  const insideCompany = isCompanyScene(state.currentScene);
+  const PeriodIcon =
+    period === 'morning'
+      ? Sunrise
+      : period === 'day'
+      ? Sun
+      : period === 'sunset'
+      ? Sunset
+      : Moon;
+
+  const anyOverlayOpen =
+    drawer !== 'none' ||
+    state.activeCutsceneId !== null ||
+    state.pendingWeeklyReportWeek !== null ||
+    state.gameOutcome !== 'playing';
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 px-3 py-4 sm:px-5">
-      {/* Top Pixel RPG HUD Bar */}
-      <header className="pixel-panel flex flex-wrap items-center justify-between gap-3 p-3">
-        <div className="flex items-center gap-3">
-          <div className="pixel-panel-dark flex h-12 w-12 items-center justify-center overflow-hidden">
-            <PixelSpritePortrait character="founder" size={48} animateWalk />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-black text-white">{state.companyName}</h1>
-              <span className="font-pixel bg-cyan-950 px-1.5 py-0.5 text-[10px] text-cyan-300">
-                {state.route === 'grad' ? 'FRESH GRAD' : 'AI STARTUP'}
-              </span>
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-              <span className="font-pixel text-amber-300">
-                WEEK {state.week}
-                {state.endlessMode ? ' ♾️' : ` / ${state.maxWeeks}`}
-              </span>
-              <span>声誉 {state.reputation}/100</span>
-              <span>
-                打卡{' '}
-                <strong className="text-cyan-300">
-                  {state.completedAppTaskIds.length}/{ALL_COMPANIES.length}
-                </strong>
-              </span>
-              <span>
-                目标 <strong className="text-emerald-400">{cashProgressPct}%</strong>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Dual Currency & Global Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="pixel-panel-dark px-2.5 py-1.5">
-            <div className="text-[10px] text-slate-400">账面现金</div>
-            <div className="font-mono flex items-center gap-1 text-sm font-black text-amber-400">
-              <Coins className="h-3.5 w-3.5" />¥{state.cashRmb.toLocaleString()}
-            </div>
-          </div>
-
-          <div className="pixel-panel-dark px-2.5 py-1.5">
-            <div className="text-[10px] text-slate-400">算力积分</div>
-            <div className="font-mono flex items-center gap-1 text-sm font-black text-cyan-300">
-              <Zap className="h-3.5 w-3.5" />
-              {state.computeCredits.toLocaleString()}⚡
-            </div>
-          </div>
-
-          <div className="pixel-panel-dark px-2.5 py-1.5">
-            <div className="text-[10px] text-slate-400">本周预计净利</div>
-            <div
-              className={`font-mono text-sm font-black ${
-                preview.netProfitRmb >= 0 ? 'text-emerald-400' : 'text-rose-400'
-              }`}
-            >
-              {preview.netProfitRmb >= 0 ? '+' : ''}¥{preview.netProfitRmb.toLocaleString()}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => state.setActiveView('market')}
-            className="pixel-btn-cyan flex items-center gap-1.5 px-2.5 py-2 text-xs font-black cursor-pointer"
-          >
-            <Globe className="h-4 w-4" />
-            <span>
-              交易所
-              {portfolio.holdingCount > 0
-                ? ` (¥${portfolio.totalMarketValueRmb.toLocaleString()})`
-                : ''}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenPassport}
-            className="pixel-btn flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold text-cyan-200 cursor-pointer"
-          >
-            <Award className="h-4 w-4 text-cyan-400" />
-            <span>护照 ({state.completedAppTaskIds.length}/14)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenCodex}
-            className="pixel-btn flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold text-amber-200 cursor-pointer"
-          >
-            <BookOpen className="h-4 w-4 text-amber-400" />
-            <span>图鉴 ({state.unlockedCodexIds.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={state.advanceWeek}
-            disabled={state.gameOutcome !== 'playing'}
-            className="pixel-btn-amber flex items-center gap-1.5 px-3.5 py-2 text-xs font-black disabled:opacity-50 cursor-pointer"
-          >
-            <FastForward className="h-4 w-4" />
-            <span>结算下一周</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={state.toggleSfxMute}
-            title={state.sfxMuted ? '开启 8-bit 音效' : '静音 8-bit 音效'}
-            className="pixel-btn p-2 text-slate-300 hover:text-white cursor-pointer"
-          >
-            {state.sfxMuted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-emerald-400" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={state.resetGame}
-            title="重置并重选开局身份"
-            className="pixel-btn p-2 text-slate-400 hover:text-white cursor-pointer"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
-        </div>
-      </header>
-
-      {/* Unified Compact Macro Ticker + Weekly Headline Strip */}
-      <div className="pixel-panel flex flex-wrap items-center justify-between gap-2 border-cyan-500/40 px-3 py-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-pixel bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
-            {epoch.code}
-          </span>
-          <span className="font-black text-white">{epoch.title}</span>
-          <span className="font-mono text-[11px] text-slate-300">
-            估值{' '}
-            <strong className="text-violet-300">
-              ¥{(playerVal.totalValuationRmb / 10000).toFixed(1)}万
-            </strong>
-          </span>
-          <span className="font-mono text-[11px] text-slate-300">
-            总市值 <strong className="text-cyan-300">${globalCapT}T</strong>
-          </span>
-          <span className="font-mono text-[11px] text-slate-300">
-            机房 <strong className="text-lime-300">{REGIONAL_PROFILES[state.market.datacenterRegion].hubLabel}</strong>
-          </span>
-          <span className="font-mono text-[11px] text-slate-300">
-            路由 <strong className="text-emerald-300">{activeProvider.modelTag}</strong>
-          </span>
-          {activePolicy && (
-            <span className="bg-amber-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-              🌍 {activePolicy.tag}
-            </span>
-          )}
-          {weeklyNews && (
-            <span className="hidden items-center gap-1 text-[11px] text-cyan-200 lg:inline-flex">
-              <Newspaper className="h-3 w-3 text-cyan-400" />
-              <span className="max-w-xs truncate">{weeklyNews.headline}</span>
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden items-center gap-1.5 font-mono text-[11px] 2xl:flex">
-            {marqueeTickers.slice(0, 4).map((t) => (
-              <span key={t.ticker} className="bg-slate-900/90 px-1.5 py-0.5">
-                <strong className="text-slate-200">{t.ticker}</strong>{' '}
-                <span className={t.weeklyChangePct >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                  {t.weeklyChangePct >= 0 ? '+' : ''}
-                  {t.weeklyChangePct}%
-                </span>
-              </span>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => state.setActiveView('market')}
-            className="pixel-btn-cyan flex items-center gap-1 px-2.5 py-1 text-[11px] font-black cursor-pointer"
-          >
-            <span>进入全球交易所</span>
-            <ArrowRight className="h-3 w-3" />
-          </button>
-        </div>
-      </div>
-
-      {/* Centerpiece: 3-District 2D Open-Town Pixel World (Immediately Above the Fold!) */}
-      <PixelOpenWorld
+    <div className="relative h-screen w-screen overflow-hidden bg-[#060913] select-none">
+      {/* FULL-SCREEN 16:9 2D PIXEL OPEN-WORLD RPG */}
+      <FullScreenRpgWorld
         gameState={state}
+        dialogueOpen={talkingCompanyId !== null}
+        overlayBlocked={anyOverlayOpen}
         onEnterScene={state.enterScene}
         onEnterLab={state.setActiveView}
         onOpenMarket={() => state.setActiveView('market')}
+        onOpenWorkstation={() => setDrawer('workstation')}
+        onOpenMementos={() => setDrawer('mementos')}
+        onTalkToFounder={(cid) => setTalkingCompanyId(cid)}
+        onSleepInBed={state.sleepInBedToAdvanceWeek}
+        onWaterPlant={state.waterStudioPlant}
+        onPetBot={state.petCompanionBot}
+        onTickClock={state.tickClock}
       />
 
-      {/* Compact Active Guidance Quest Strip (Right Below World Canvas) */}
-      {activeQuest && !insideCompany && (
-        <div
-          className={`flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 ${
-            activeQuest.severity === 'critical' ? 'pixel-panel-crimson' : 'pixel-panel-amber'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <AlertTriangle
-              className={`h-4 w-4 shrink-0 ${
-                activeQuest.severity === 'critical' ? 'text-rose-400' : 'text-amber-400'
-              }`}
-            />
-            <div className="text-xs">
-              <span className="font-pixel mr-2 bg-black/40 px-1.5 py-0.5 text-[10px] text-amber-300">
-                主线指引
-              </span>
-              <strong className="text-white">{activeQuest.title}</strong>
-              <span className="ml-2 text-slate-200">{activeQuest.goalText}</span>
-              <span className="font-mono ml-2 font-bold text-emerald-300">
-                (+¥{activeQuest.bountyRmb.toLocaleString()} · +{activeQuest.creditsBonus}⚡)
-              </span>
-            </div>
-          </div>
-
+      {/* ================= DIEGETIC STARDEW-STYLE TOP-LEFT HUD ================= */}
+      <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-2">
+        <div className="pixel-panel pointer-events-auto flex items-center gap-3 bg-[#0e1326]/92 px-3 py-2 backdrop-blur-xs">
           <button
             type="button"
-            onClick={() => state.enterScene(activeQuest.targetScene)}
-            className="pixel-btn-cyan flex shrink-0 items-center gap-1 px-3 py-1.5 text-xs font-black cursor-pointer"
+            onClick={() => state.enterScene('home')}
+            title="点击快速回到基地"
+            className="pixel-panel-dark flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden cursor-pointer"
           >
-            <span>立即前往</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <PixelSpritePortrait character="founder" size={48} animateWalk />
           </button>
-        </div>
-      )}
 
-      {insideCompany ? (
-        <SceneInteractionDeck
-          companyId={state.currentScene as CompanyId}
-          gameState={state}
-          onCompleteAppTask={state.completeAppTask}
-          onClaimPerk={state.claimCompanyPerk}
-          onBuyGpu={state.buyGpuAtJensenShop}
-          onEnterLab={state.setActiveView}
-          onExitToStreet={state.enterScene}
-        />
-      ) : (
-        <div className="space-y-3">
-          {/* Clean 2-Tab Command Deck Switcher (Zero Vertical Wall!) */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setBottomTab('biz')}
-                className={`px-3.5 py-1.5 text-xs font-black cursor-pointer ${
-                  bottomTab === 'biz' ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
-                }`}
-              >
-                📋 商业订单与周财务账本 ({state.activeContractIds.length} 单在途)
-              </button>
-              <button
-                type="button"
-                onClick={() => setBottomTab('stack')}
-                className={`px-3.5 py-1.5 text-xs font-black cursor-pointer ${
-                  bottomTab === 'stack' ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
-                }`}
-              >
-                🧱 AI 全栈透视 &amp; 6 大 CS336 原理实验台 ({completedLabsCount}/6)
-              </button>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-black text-white">{state.companyName}</span>
+              <span className="font-pixel bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+                W{state.week}
+                {state.endlessMode ? '♾️' : `/${state.maxWeeks}`}
+              </span>
+              <span className="flex items-center gap-1 font-mono text-xs font-bold text-amber-200">
+                <PeriodIcon className="h-3.5 w-3.5 text-amber-300" />
+                {clockStr}
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={() => state.setActiveView('market')}
-              className="pixel-btn px-3 py-1.5 text-xs font-bold text-cyan-300 cursor-pointer"
-            >
-              🌐 全球智算交易所（多空 / 期货 / 融资 / 第15巨头）→
-            </button>
-          </div>
 
-          {bottomTab === 'biz' ? (
-            <div className="grid gap-4 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <div className="pixel-panel p-4">
-                  <div className="mb-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className="h-4 w-4 text-amber-400" />
-                      <h3 className="text-sm font-black text-white">本周单位经济拆解 (Unit Economics)</h3>
-                    </div>
-                    <span className="font-mono text-[11px] text-cyan-300">
-                      {preview.totalMillionTokens}M Tok/周
-                    </span>
-                  </div>
-
-                  <div className="space-y-1.5 font-mono text-xs">
-                    <div className="flex justify-between text-emerald-300">
-                      <span>
-                        + 合同{preview.ownModelRevenueRmb && preview.ownModelRevenueRmb > 0 ? '+自研API' : ''}周营收{' '}
-                        {state.completedLabs.lab5 ? '(Agent +25%)' : ''}
-                      </span>
-                      <span>+¥{preview.revenueRmb.toLocaleString()}</span>
-                    </div>
-                    {preview.eventBonusRmb > 0 && (
-                      <div className="flex justify-between text-lime-300">
-                        <span>
-                          + 行业红利与算力出租
-                          {preview.gpuLeaseIncomeRmb && preview.gpuLeaseIncomeRmb > 0
-                            ? ` (含并网 ¥${preview.gpuLeaseIncomeRmb.toLocaleString()})`
-                            : ''}
-                        </span>
-                        <span>+¥{preview.eventBonusRmb.toLocaleString()}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-cyan-300">
-                      <span>
-                        -{' '}
-                        {state.stack.deployMode === 'local_gpu'
-                          ? '本地显卡电费与折旧'
-                          : `云 API [${preview.activeProviderName ?? '标准路由'}] (折-${state.stack.apiDiscountPct}%)`}
-                      </span>
-                      <span>-¥{preview.apiOrComputeCostRmb.toLocaleString()}</span>
-                    </div>
-                    {preview.creditsSavedRmb > 0 && (
-                      <div className="flex justify-between text-[11px] text-sky-300">
-                        <span> ↳ 算力积分已自动帮抵扣</span>
-                        <span>省 ¥{preview.creditsSavedRmb.toLocaleString()}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-slate-300">
-                      <span>
-                        - 固定{state.route === 'grad' ? '房租与生活' : '团队与场地'}
-                        {preview.financingCostRmb && preview.financingCostRmb > 0
-                          ? ` + 贷/空息 ¥${preview.financingCostRmb.toLocaleString()}`
-                          : '开支'}
-                      </span>
-                      <span>-¥{preview.fixedOpsCostRmb.toLocaleString()}</span>
-                    </div>
-                    {preview.hallucinationPenaltyRmb > 0 && (
-                      <div className="flex justify-between font-bold text-rose-400">
-                        <span>- 幻觉退款扣款 ({preview.effectiveHallucinationPct}%)</span>
-                        <span>-¥{preview.hallucinationPenaltyRmb.toLocaleString()}</span>
-                      </div>
-                    )}
-                    {preview.oomPenaltyRmb > 0 && (
-                      <div className="flex justify-between font-bold text-rose-400">
-                        <span>- 显卡 OOM 宕机罚金</span>
-                        <span>-¥{preview.oomPenaltyRmb.toLocaleString()}</span>
-                      </div>
-                    )}
-                    <div className="mt-2 flex justify-between border-t-2 border-slate-700 pt-2 text-sm font-black">
-                      <span className="text-white">预计周净利润</span>
-                      <span className={preview.netProfitRmb >= 0 ? 'text-amber-400' : 'text-rose-400'}>
-                        {preview.netProfitRmb >= 0 ? '+' : ''}¥{preview.netProfitRmb.toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-
-                  {state.financialHistory.length > 0 && (
-                    <div className="mt-3 border-t border-slate-800 pt-3">
-                      <div className="mb-1.5 text-[11px] text-slate-400">历史周净利走势</div>
-                      <div className="flex h-14 items-end gap-1.5 bg-[#0c1020] p-2">
-                        {state.financialHistory.map((h) => {
-                          const maxAbs = Math.max(
-                            6000,
-                            ...state.financialHistory.map((x) => Math.abs(x.netProfitRmb))
-                          );
-                          const pct = Math.max(12, Math.round((Math.abs(h.netProfitRmb) / maxAbs) * 100));
-                          return (
-                            <div key={h.week} className="flex flex-1 flex-col items-center gap-0.5">
-                              <div
-                                title={`W${h.week}: ¥${h.netProfitRmb.toLocaleString()}`}
-                                className={`w-full ${h.netProfitRmb >= 0 ? 'bg-emerald-400' : 'bg-rose-500'}`}
-                                style={{ height: `${pct}%` }}
-                              />
-                              <span className="font-mono text-[9px] text-slate-500">W{h.week}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="lg:col-span-7">
-                <div className="pixel-panel p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Briefcase className="h-4 w-4 text-amber-400" />
-                      <h3 className="text-sm font-black text-white">
-                        {profile.title} · 现实外包与商业订单板
-                      </h3>
-                    </div>
-                    <span className="text-xs text-slate-400">
-                      在途 {state.activeContractIds.length} 份 · 去三大街区升级生态解锁高毛利大单
-                    </span>
-                  </div>
-
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {availableContracts.map((contract) => {
-                      const isActive = state.activeContractIds.includes(contract.id);
-                      const lockedApp =
-                        !!contract.requiresAppTaskId &&
-                        !state.completedAppTaskIds.includes(contract.requiresAppTaskId);
-                      const lockedClean = contract.requiresCleanData && !state.completedLabs.lab2;
-                      const lockedPrivate =
-                        contract.requiresPrivateDeploy &&
-                        (state.stack.deployMode !== 'local_gpu' || state.stack.isOom);
-                      const lockedAgent = contract.requiresAgentPassed && !state.completedLabs.lab5;
-                      const isLocked =
-                        !isActive && (lockedApp || lockedClean || lockedPrivate || lockedAgent);
-
-                      return (
-                        <div
-                          key={contract.id}
-                          className={`flex flex-col justify-between p-3 ${
-                            isActive ? 'pixel-panel-emerald' : 'pixel-panel-dark'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <div className="text-[11px] font-bold text-slate-400">
-                                  {contract.clientName}
-                                </div>
-                                <h4 className="text-xs font-black text-white">{contract.title}</h4>
-                              </div>
-                              <span className="font-mono shrink-0 text-xs font-black text-amber-400">
-                                +¥{contract.weeklyRevenueRmb.toLocaleString()}/周
-                              </span>
-                            </div>
-
-                            <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">
-                              {contract.description}
-                            </p>
-
-                            <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
-                              <span className="bg-slate-800 px-1.5 py-0.5 text-slate-300">
-                                {(contract.weeklyRequests / 1000).toFixed(0)}k 请求/周
-                              </span>
-                              {contract.requiresAppTaskId && (
-                                <span
-                                  className={`px-1.5 py-0.5 font-bold ${
-                                    lockedApp ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'
-                                  }`}
-                                >
-                                  {contract.requiresAppTaskId === 'app-minimax-alignment'
-                                    ? '需海螺音影任务'
-                                    : '需月之暗面任务'}
-                                </span>
-                              )}
-                              {contract.requiresCleanData && (
-                                <span
-                                  className={`px-1.5 py-0.5 font-bold ${
-                                    lockedClean ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'
-                                  }`}
-                                >
-                                  需 Lab 2 语料净化
-                                </span>
-                              )}
-                              {contract.requiresPrivateDeploy && (
-                                <span
-                                  className={`px-1.5 py-0.5 font-bold ${
-                                    lockedPrivate ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'
-                                  }`}
-                                >
-                                  需老黄买卡本地部署
-                                </span>
-                              )}
-                              {contract.requiresAgentPassed && (
-                                <span
-                                  className={`px-1.5 py-0.5 font-bold ${
-                                    lockedAgent ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'
-                                  }`}
-                                >
-                                  需 Lab 5 Agent 通关
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => state.toggleContract(contract.id)}
-                            className={`mt-3 flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-bold cursor-pointer ${
-                              isActive
-                                ? 'pixel-btn text-slate-200'
-                                : isLocked
-                                ? 'pixel-btn text-rose-300 opacity-75'
-                                : 'pixel-btn-emerald'
-                            }`}
-                          >
-                            {isActive ? (
-                              <>
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                                <span>履约中（点击暂停）</span>
-                              </>
-                            ) : isLocked ? (
-                              <>
-                                <Lock className="h-3.5 w-3.5" />
-                                <span>需先解锁对应门槛</span>
-                              </>
-                            ) : (
-                              <span>签下该合同</span>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
+              <span className="flex items-center gap-1 font-black text-amber-400">
+                <Coins className="h-3.5 w-3.5" />¥{state.cashRmb.toLocaleString()}
+              </span>
+              <span className="flex items-center gap-1 font-black text-cyan-300">
+                <Zap className="h-3.5 w-3.5" />
+                {state.computeCredits}⚡
+              </span>
+              <span className="text-[11px] text-violet-300">
+                估值 ¥{(playerVal.totalValuationRmb / 10000).toFixed(1)}万
+              </span>
             </div>
-          ) : (
-            <div className="grid gap-4 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <StackCrossSection gameState={state} onEnterLab={state.setActiveView} />
-              </div>
-              <div className="lg:col-span-7">
-                <div className="pixel-panel p-4">
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-black text-white">
-                        🔍 原理层深潜通道（选修 · 完整覆盖 Stanford CS336 A1~A5 + Agent）
-                      </h3>
-                      <p className="text-[11px] text-slate-400">
-                        通关不仅永久送强力商业 Buff，还会在中后期直接拉高你的自研大模型 Chatbot Arena Elo 排名！
-                      </p>
-                    </div>
-                    <span className="font-mono text-xs text-violet-300">
-                      {completedLabsCount} / 6 已通关
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {[
-                      { id: 'lab0' as const, title: 'Lab 0 · 推理黑盒', sub: '采样温度 / 记忆窗口' },
-                      { id: 'lab1' as const, title: 'Lab 1 · CS336 A1', sub: 'BPE 分词与微 Transformer' },
-                      { id: 'lab2' as const, title: 'Lab 2 · CS336 A4', sub: '语料清洗排毒与重训' },
-                      { id: 'lab3' as const, title: 'Lab 3 · CS336 A2/3', sub: '显存量化与缩放律' },
-                      { id: 'lab4' as const, title: 'Lab 4 · CS336 A5', sub: 'RLHF 防拍马屁 & GRPO' },
-                      { id: 'lab5' as const, title: 'Lab 5 · Agent 实战', sub: 'ReAct + MCP + 防注入' },
-                    ].map((item) => {
-                      const done = state.completedLabs[item.id];
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => state.setActiveView(item.id)}
-                          className={`p-3 text-left cursor-pointer ${
-                            done ? 'pixel-panel-emerald' : 'pixel-panel-dark hover:border-violet-400'
-                          }`}
-                        >
-                          <div className="font-pixel text-[10px] text-violet-300">{item.title}</div>
-                          <div className="mt-1 text-xs font-bold text-white">{item.sub}</div>
-                          <div
-                            className={`mt-1.5 text-[10px] font-bold ${
-                              done ? 'text-emerald-300' : 'text-slate-400'
-                            }`}
-                          >
-                            {done ? '★ 已深潜通关' : '点击进入实操 →'}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
-      {/* RPG Quest Modal */}
-      {crisisModalQuest && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="pixel-panel-amber w-full max-w-lg p-5">
-            <div className="flex items-start gap-4">
-              <div className="pixel-panel-dark shrink-0 p-1">
-                <PixelSpritePortrait
-                  character={
-                    crisisModalQuest.targetScene === 'nvidia'
-                      ? 'npc_jensen'
-                      : crisisModalQuest.targetScene === 'openai'
-                      ? 'npc_sam'
-                      : 'agent_bot'
-                  }
-                  size={64}
-                  animateWalk
+            {/* Stardew Focus Stamina Bar */}
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold text-emerald-300">精力</span>
+              <div className="h-2 w-28 border border-slate-700 bg-slate-950">
+                <div
+                  className={`h-full transition-all ${
+                    state.stamina > 35 ? 'bg-emerald-400' : 'bg-rose-400'
+                  }`}
+                  style={{ width: `${state.stamina}%` }}
                 />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-amber-400" />
-                  <span className="font-pixel text-[11px] text-amber-300">
-                    WEEK {state.week} // AI 时代机遇与挑战
-                  </span>
-                </div>
-                <h2 className="mt-1 text-lg font-black text-white">{crisisModalQuest.title}</h2>
-                <p className="mt-2 border-l-2 border-cyan-400 pl-2.5 text-xs leading-relaxed font-bold text-cyan-100">
-                  「{crisisModalQuest.headline}」
-                </p>
-              </div>
+              <span className="font-mono text-[10px] text-slate-400">{state.stamina}/100</span>
             </div>
+          </div>
+        </div>
 
-            <div className="pixel-panel-dark mt-4 space-y-2 p-3 text-xs leading-relaxed text-slate-200">
-              <div>
-                <span className="font-bold text-amber-300">现实痛点：</span>
-                {crisisModalQuest.symptom}
-              </div>
-              <div>
-                <span className="font-bold text-emerald-300">行动路线：</span>
-                {crisisModalQuest.goalText}
-              </div>
-              <div className="font-mono text-cyan-300">
-                里程碑奖金：+¥{crisisModalQuest.bountyRmb.toLocaleString()} · +
-                {crisisModalQuest.creditsBonus}⚡算力积分
-              </div>
-            </div>
+        {/* Location + Epoch Micro-Ribbon */}
+        <div className="pixel-panel-dark pointer-events-auto inline-flex w-fit flex-wrap items-center gap-2 bg-[#0b1020]/88 px-2.5 py-1 text-[11px] text-slate-200">
+          <span className="font-bold text-cyan-300">📍 {sceneLabel}</span>
+          <span className="text-slate-600">|</span>
+          <span className="text-amber-300">{epoch.code} · {epoch.title}</span>
+          {activePolicy && (
+            <>
+              <span className="text-slate-600">|</span>
+              <span className="text-rose-300">🌍 {activePolicy.tag}</span>
+            </>
+          )}
+        </div>
+      </div>
 
-            <div className="mt-4 flex justify-end gap-2.5">
+      {/* ================= DIEGETIC STARDEW-STYLE TOP-RIGHT HOTBAR ================= */}
+      <div className="pointer-events-auto absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={() => setDrawer('map')}
+          className="pixel-btn-cyan flex items-center gap-1 px-2.5 py-1.5 text-xs font-black cursor-pointer"
+        >
+          <Compass className="h-3.5 w-3.5" />
+          <span>快轨地图</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDrawer('workstation')}
+          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
+        >
+          <Briefcase className="h-3.5 w-3.5 text-amber-400" />
+          <span>
+            订单({state.activeContractIds.length}) ·{' '}
+            <span className={preview.netProfitRmb >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+              {preview.netProfitRmb >= 0 ? '+' : ''}¥{preview.netProfitRmb.toLocaleString()}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => state.setActiveView('market')}
+          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-cyan-200 cursor-pointer"
+        >
+          <Globe className="h-3.5 w-3.5 text-cyan-400" />
+          <span>交易所</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDrawer('labs')}
+          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-violet-200 cursor-pointer"
+        >
+          <Microscope className="h-3.5 w-3.5 text-violet-400" />
+          <span>实验台({completedLabsCount}/6)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDrawer('mementos')}
+          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-200 cursor-pointer"
+        >
+          <Heart className="h-3.5 w-3.5 text-rose-400" />
+          <span>信物({state.unlockedMementos.length}/14)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenCodex}
+          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-200 cursor-pointer"
+        >
+          <BookOpen className="h-3.5 w-3.5 text-amber-300" />
+          <span>图鉴</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={state.sleepInBedToAdvanceWeek}
+          disabled={state.gameOutcome !== 'playing'}
+          className="pixel-btn-amber flex items-center gap-1 px-3 py-1.5 text-xs font-black disabled:opacity-50 cursor-pointer"
+        >
+          <Moon className="h-3.5 w-3.5" />
+          <span>睡觉/结算周</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={state.toggleBgmMute}
+          title={state.bgmMuted ? '开启钢琴/小镇 BGM' : '静音背景音乐'}
+          className="pixel-btn p-1.5 text-slate-300 hover:text-white cursor-pointer"
+        >
+          <Music className={`h-4 w-4 ${state.bgmMuted ? 'text-slate-600' : 'text-amber-300'}`} />
+        </button>
+
+        <button
+          type="button"
+          onClick={state.toggleSfxMute}
+          title={state.sfxMuted ? '开启音效' : '静音音效'}
+          className="pixel-btn p-1.5 text-slate-300 hover:text-white cursor-pointer"
+        >
+          {state.sfxMuted ? (
+            <VolumeX className="h-4 w-4 text-rose-400" />
+          ) : (
+            <Volume2 className="h-4 w-4 text-emerald-400" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={state.resetGame}
+          title="返回标题页重新开始"
+          className="pixel-btn p-1.5 text-slate-400 hover:text-white cursor-pointer"
+        >
+          <RotateCcw className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Subtle Bottom-Left Controls Hint */}
+      {!talkingCompanyId && !anyOverlayOpen && (
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded bg-black/55 px-2.5 py-1 font-mono text-[10px] text-slate-300 sm:block">
+          [WASD / 方向键 / 鼠标点击] 自由走动 · [Space/E] 互动 · 点击小像素 Bot 可抚摸 ♥ · {unlock.currentPhaseLabel}
+        </div>
+      )}
+
+      {/* ================= CLASSIC RPG BOTTOM DIALOGUE BOX ================= */}
+      {talkingCompanyId && insideCompany && drawer === 'none' && (
+        <RpgDialogueBox
+          companyId={talkingCompanyId}
+          gameState={state}
+          onClose={() => setTalkingCompanyId(null)}
+          onChatHeart={state.chatWithFounder}
+          onOpenMissionModal={() => setDrawer('mission')}
+          onClaimPerk={state.claimCompanyPerk}
+          onEnterLab={(lab) => {
+            setTalkingCompanyId(null);
+            state.setActiveView(lab);
+          }}
+        />
+      )}
+
+      {/* ================= OVERLAY MODAL: COMPANY MISSION & LAO HUANG GPU SHOP ================= */}
+      {drawer === 'mission' && insideCompany && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-3 backdrop-blur-xs">
+          <div className="pixel-panel max-h-[90vh] w-full max-w-6xl overflow-y-auto p-4">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
+              <span className="text-sm font-black text-white">
+                {COMPANY_SCENES[state.currentScene as CompanyId].name} · 实战委托与专柜
+              </span>
               <button
                 type="button"
-                onClick={state.dismissCrisisModal}
-                className="pixel-btn px-4 py-2 text-xs font-bold text-slate-300 cursor-pointer"
+                onClick={() => setDrawer('none')}
+                className="pixel-btn flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-slate-200 cursor-pointer"
               >
-                自己随便逛逛
+                <X className="h-3.5 w-3.5" />
+                返回场景
+              </button>
+            </div>
+            <SceneInteractionDeck
+              companyId={state.currentScene as CompanyId}
+              gameState={state}
+              onCompleteAppTask={state.completeAppTask}
+              onClaimPerk={state.claimCompanyPerk}
+              onBuyGpu={state.buyGpuAtJensenShop}
+              onEnterLab={(lab) => {
+                setDrawer('none');
+                state.setActiveView(lab);
+              }}
+              onExitToStreet={(s) => {
+                setDrawer('none');
+                state.enterScene(s);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ================= OVERLAY MODAL: FAST-TRAVEL WORLD MAP ================= */}
+      {drawer === 'map' && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="pixel-panel max-h-[88vh] w-full max-w-5xl overflow-y-auto p-4">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
+              <div className="flex items-center gap-2">
+                <Compass className="h-4 w-4 text-cyan-400" />
+                <h3 className="text-sm font-black text-white">全球智算三区快轨地图（点击直达）</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawer('none')}
+                className="pixel-btn p-1 text-slate-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mb-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawer('none');
+                  state.enterScene('home');
+                }}
+                className="pixel-btn-cyan flex items-center gap-1.5 px-3 py-2 text-xs font-black cursor-pointer"
+              >
+                <Home className="h-4 w-4" /> 温馨小窝基地
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  state.dismissCrisisModal();
-                  state.enterScene(crisisModalQuest.targetScene);
+                  setDrawer('none');
+                  state.enterScene('street_west');
                 }}
-                className="pixel-btn-cyan px-4 py-2 text-xs font-black cursor-pointer"
+                className="pixel-btn flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-sky-300 cursor-pointer"
               >
-                立刻出发前往现场 →
+                <Train className="h-4 w-4" /> 西区·硅谷算力大道 (5)
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawer('none');
+                  state.enterScene('street_east');
+                }}
+                className="pixel-btn flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-amber-300 cursor-pointer"
+              >
+                <Train className="h-4 w-4" /> 东区·国产智算大道 (5)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawer('none');
+                  state.enterScene('street_frontier');
+                }}
+                className="pixel-btn flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-teal-300 cursor-pointer"
+              >
+                <Rocket className="h-4 w-4" /> 先锋区·超算多模态港 (4)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawer('none');
+                  state.setActiveView('market');
+                }}
+                className="pixel-btn-amber flex items-center gap-1.5 px-3 py-2 text-xs font-black cursor-pointer"
+              >
+                <Globe className="h-4 w-4" /> 全球智算虚拟交易所
+              </button>
+            </div>
+
+            {[
+              { title: '西区 · 硅谷算力大道', list: WEST_COMPANIES, cls: 'text-sky-300' },
+              { title: '东区 · 东方智算大道', list: EAST_COMPANIES, cls: 'text-amber-300' },
+              { title: '先锋区 · 超算与多模态港', list: FRONTIER_COMPANIES, cls: 'text-teal-300' },
+            ].map((group) => (
+              <div key={group.title} className="mb-3">
+                <div className={`mb-1.5 text-xs font-black ${group.cls}`}>{group.title}</div>
+                <div className="grid gap-2 sm:grid-cols-5">
+                  {group.list.map((c) => {
+                    const done = state.completedAppTaskIds.includes(c.appTask.id);
+                    const hearts = state.friendship[c.id] ?? 0;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          setDrawer('none');
+                          state.enterScene(c.id);
+                        }}
+                        className={`flex flex-col items-center p-2 text-center cursor-pointer ${
+                          done ? 'pixel-panel-emerald' : 'pixel-panel-dark hover:border-cyan-400'
+                        }`}
+                      >
+                        <PixelSpritePortrait character={c.npcSprite} size={46} animateWalk />
+                        <div className="mt-1 text-xs font-black text-white">{c.shortName}</div>
+                        <div className="text-[10px] text-slate-400">{c.npcName}</div>
+                        <div className="mt-0.5 text-[10px]">
+                          <span className={done ? 'text-emerald-300' : 'text-amber-300'}>
+                            {done ? '✓ 已通关' : '! 待委托'}
+                          </span>
+                          {hearts > 0 && <span className="ml-1 text-rose-400">{hearts}♥</span>}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ================= OVERLAY MODAL: WORKSTATION (CONTRACTS & UNIT ECONOMICS) ================= */}
+      {drawer === 'workstation' && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="pixel-panel max-h-[88vh] w-full max-w-6xl overflow-y-auto p-4">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
+              <div className="flex items-center gap-2">
+                <Briefcase className="h-4 w-4 text-amber-400" />
+                <h3 className="text-sm font-black text-white">
+                  {profile.title} · 电脑工作台（商业订单与本周单位经济）
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawer('none')}
+                className="pixel-btn p-1 text-slate-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="pixel-panel-dark space-y-2 p-4 font-mono text-xs lg:col-span-5">
+                <div className="mb-2 flex items-center justify-between font-sans">
+                  <span className="flex items-center gap-1.5 text-sm font-black text-white">
+                    <TrendingUp className="h-4 w-4 text-amber-400" />
+                    本周收支拆解
+                  </span>
+                  <span className="font-mono text-[11px] text-cyan-300">
+                    {preview.totalMillionTokens}M Tok/周
+                  </span>
+                </div>
+                <div className="flex justify-between text-emerald-300">
+                  <span>+ 合同/自研 API 周营收</span>
+                  <span>+¥{preview.revenueRmb.toLocaleString()}</span>
+                </div>
+                {preview.eventBonusRmb > 0 && (
+                  <div className="flex justify-between text-lime-300">
+                    <span>+ 行业/并网/区域红利</span>
+                    <span>+¥{preview.eventBonusRmb.toLocaleString()}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-cyan-300">
+                  <span>
+                    - {state.stack.deployMode === 'local_gpu' ? '本地显卡电费' : `云 API (${preview.activeProviderName})`}
+                  </span>
+                  <span>-¥{preview.apiOrComputeCostRmb.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-slate-300">
+                  <span>- 固定开支与贷/空息</span>
+                  <span>-¥{preview.fixedOpsCostRmb.toLocaleString()}</span>
+                </div>
+                {(preview.hallucinationPenaltyRmb > 0 || preview.oomPenaltyRmb > 0) && (
+                  <div className="flex justify-between font-bold text-rose-400">
+                    <span>- 幻觉({preview.effectiveHallucinationPct}%)/OOM赔付</span>
+                    <span>-¥{(preview.hallucinationPenaltyRmb + preview.oomPenaltyRmb).toLocaleString()}</span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-slate-700 pt-2 text-sm font-black">
+                  <span className="text-white">预计周净利润</span>
+                  <span className={preview.netProfitRmb >= 0 ? 'text-amber-400' : 'text-rose-400'}>
+                    {preview.netProfitRmb >= 0 ? '+' : ''}¥{preview.netProfitRmb.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:col-span-7">
+                {availableContracts.map((contract) => {
+                  const isActive = state.activeContractIds.includes(contract.id);
+                  const lockedApp =
+                    !!contract.requiresAppTaskId &&
+                    !state.completedAppTaskIds.includes(contract.requiresAppTaskId);
+                  const lockedClean = contract.requiresCleanData && !state.completedLabs.lab2;
+                  const lockedPrivate =
+                    contract.requiresPrivateDeploy &&
+                    (state.stack.deployMode !== 'local_gpu' || state.stack.isOom);
+                  const lockedAgent = contract.requiresAgentPassed && !state.completedLabs.lab5;
+                  const isLocked =
+                    !isActive && (lockedApp || lockedClean || lockedPrivate || lockedAgent);
+                  return (
+                    <div
+                      key={contract.id}
+                      className={`flex flex-col justify-between p-3 ${
+                        isActive ? 'pixel-panel-emerald' : 'pixel-panel-dark'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-[10px] text-slate-400">{contract.clientName}</div>
+                            <div className="text-xs font-black text-white">{contract.title}</div>
+                          </div>
+                          <span className="font-mono text-xs font-black text-amber-400">
+                            +¥{contract.weeklyRevenueRmb.toLocaleString()}/周
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-300">{contract.description}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => state.toggleContract(contract.id)}
+                        className={`mt-2.5 flex w-full items-center justify-center gap-1 py-1.5 text-xs font-bold cursor-pointer ${
+                          isActive
+                            ? 'pixel-btn text-slate-200'
+                            : isLocked
+                            ? 'pixel-btn text-rose-300 opacity-75'
+                            : 'pixel-btn-emerald'
+                        }`}
+                      >
+                        {isActive ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                            <span>履约中（点此暂停）</span>
+                          </>
+                        ) : isLocked ? (
+                          <>
+                            <Lock className="h-3.5 w-3.5" />
+                            <span>未解锁对应门槛</span>
+                          </>
+                        ) : (
+                          <span>签下该合同</span>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Weekly Settlement Report Modal */}
+      {/* ================= OVERLAY MODAL: AI STACK & 6 CS336 LABS ================= */}
+      {drawer === 'labs' && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="pixel-panel max-h-[88vh] w-full max-w-5xl overflow-y-auto p-4">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
+              <div className="flex items-center gap-2">
+                <Microscope className="h-4 w-4 text-violet-400" />
+                <h3 className="text-sm font-black text-white">
+                  AI 全栈架构透视 &amp; Stanford CS336 六大原理实验台 ({completedLabsCount}/6)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDrawer('none')}
+                className="pixel-btn p-1 text-slate-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-5">
+                <StackCrossSection
+                  gameState={state}
+                  onEnterLab={(lab) => {
+                    setDrawer('none');
+                    state.setActiveView(lab);
+                  }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 lg:col-span-7">
+                {[
+                  { id: 'lab0' as const, title: 'Lab 0 · 推理黑盒', sub: 'Softmax 采样轮盘 / 记忆窗口' },
+                  { id: 'lab1' as const, title: 'Lab 1 · CS336 A1', sub: 'BPE 分词与微 Transformer 反向传播' },
+                  { id: 'lab2' as const, title: 'Lab 2 · CS336 A4', sub: '语料清洗、去重排毒与重训' },
+                  { id: 'lab3' as const, title: 'Lab 3 · CS336 A2/3', sub: '显存 INT4 量化与 Chinchilla 缩放律' },
+                  { id: 'lab4' as const, title: 'Lab 4 · CS336 A5', sub: 'RLHF 防拍马屁 & GRPO 慢思考' },
+                  { id: 'lab5' as const, title: 'Lab 5 · Agent 沙盒', sub: 'ReAct + MCP 工具 + 防注入红队' },
+                ].map((item) => {
+                  const done = state.completedLabs[item.id];
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setDrawer('none');
+                        state.setActiveView(item.id);
+                      }}
+                      className={`p-3 text-left cursor-pointer ${
+                        done ? 'pixel-panel-emerald' : 'pixel-panel-dark hover:border-violet-400'
+                      }`}
+                    >
+                      <div className="font-pixel text-[10px] text-violet-300">{item.title}</div>
+                      <div className="mt-1 text-xs font-bold text-white">{item.sub}</div>
+                      <div
+                        className={`mt-1.5 text-[10px] font-bold ${
+                          done ? 'text-emerald-300' : 'text-slate-400'
+                        }`}
+                      >
+                        {done ? '★ 已通关（永久加成 + Arena Elo）' : '点击推门进入实验台 →'}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MEMORY ALBUM & FRIENDSHIP BOOK ================= */}
+      <MemoryAlbumModal
+        open={drawer === 'mementos'}
+        gameState={state}
+        onClose={() => setDrawer('none')}
+        onJumpScene={(s) => {
+          setDrawer('none');
+          state.enterScene(s);
+        }}
+        onReplayCutscene={(cid) => {
+          setDrawer('none');
+          state.triggerCutscene(cid);
+        }}
+      />
+
+      {/* ================= STARDEW WEEKLY SETTLEMENT REPORT ================= */}
       <WeeklyReportModal
         gameState={state}
         onClose={state.dismissWeeklyReport}
         onOpenMarket={() => state.setActiveView('market')}
       />
 
-      {/* Victory / Bankruptcy Ending Modal with Full Scorecard & Endless Sandbox */}
+      {/* ================= VICTORY / ENDLESS SANDBOX SCORECARD ================= */}
       {state.gameOutcome !== 'playing' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
           <div
@@ -752,51 +740,24 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
             </h2>
             <p className="mt-1.5 text-xs text-slate-200">
               {state.gameOutcome === 'victory'
-                ? `「${state.companyName}」在第 ${state.week} 周达成盈利目标！你可以直接开启「无尽智算沙盒」，继续冲刺敲钟 IPO、自研第 15 大模型与 Chatbot Arena #1！`
-                : `当前现金 ¥${state.cashRmb.toLocaleString()}。小技巧：先去星门/深度求索领免费积分与低价路由，攒积分找皮衣老黄抵扣买下 4090 并开启并网出租，利润瞬间翻正！`}
+                ? `「${state.companyName}」达成阶段盈利目标！随时进入「无尽智算沙盒」，收集全部 14 件记忆信物、冲击 IPO 与 Chatbot Arena #1！`
+                : `当前现金 ¥${state.cashRmb.toLocaleString()}。去逛星门/深度求索领免费积分、切低价路由、买 4090 开启并网出租即可轻松翻盘！`}
             </p>
 
-            {/* Career Scorecard */}
             <div className="mt-4 grid grid-cols-3 gap-2 font-mono text-xs">
-              <div className="pixel-panel-dark p-2.5">
+              <div className="pixel-panel-dark p-2">
                 <div className="text-[10px] text-slate-400">账面现金</div>
                 <div className="font-black text-amber-300">¥{state.cashRmb.toLocaleString()}</div>
               </div>
-              <div className="pixel-panel-dark p-2.5">
-                <div className="text-[10px] text-slate-400">实时投后估值</div>
+              <div className="pixel-panel-dark p-2">
+                <div className="text-[10px] text-slate-400">投后估值</div>
                 <div className="font-black text-violet-300">
                   ¥{(playerVal.totalValuationRmb / 10000).toFixed(1)}万
                 </div>
               </div>
-              <div className="pixel-panel-dark p-2.5">
-                <div className="text-[10px] text-slate-400">综合评级</div>
-                <div className="font-black text-emerald-300">
-                  {completedLabsCount >= 5 && state.completedAppTaskIds.length >= 10
-                    ? 'SSS · 算力教父'
-                    : completedLabsCount >= 3 || state.completedAppTaskIds.length >= 6
-                    ? 'S · 智算掌舵人'
-                    : state.gameOutcome === 'victory'
-                    ? 'A · 潜力新星'
-                    : 'B · 蓄力再战'}
-                </div>
-              </div>
-              <div className="pixel-panel-dark p-2.5">
-                <div className="text-[10px] text-slate-400">14 大厂实战</div>
-                <div className="font-black text-cyan-300">
-                  {state.completedAppTaskIds.length} / {ALL_COMPANIES.length}
-                </div>
-              </div>
-              <div className="pixel-panel-dark p-2.5">
-                <div className="text-[10px] text-slate-400">CS336 原理实验</div>
-                <div className="font-black text-violet-300">{completedLabsCount} / 6</div>
-              </div>
-              <div className="pixel-panel-dark p-2.5">
-                <div className="text-[10px] text-slate-400">第 15 巨头状态</div>
-                <div className="font-black text-amber-300">
-                  {state.market.ownModel.launched
-                    ? `Arena #${state.market.ownModel.arenaRank}`
-                    : '待无尽冲刺'}
-                </div>
+              <div className="pixel-panel-dark p-2">
+                <div className="text-[10px] text-slate-400">记忆信物</div>
+                <div className="font-black text-emerald-300">{state.unlockedMementos.length} / 14</div>
               </div>
             </div>
 
@@ -807,7 +768,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
                   onClick={state.continueEndlessMode}
                   className="pixel-btn-emerald px-5 py-2 text-xs font-black cursor-pointer"
                 >
-                  ♾️ 进入无尽沙盒（继续冲刺 IPO &amp; Arena #1）
+                  ♾️ 进入无尽沙盒（继续收集信物 &amp; 冲刺 Arena #1）
                 </button>
               )}
               <button
@@ -815,7 +776,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
                 onClick={onOpenCodex}
                 className="pixel-btn px-4 py-2 text-xs font-bold text-amber-200 cursor-pointer"
               >
-                导出 AI 学习笔记 ({state.unlockedCodexIds.length})
+                导出 AI 笔记
               </button>
               <button
                 type="button"

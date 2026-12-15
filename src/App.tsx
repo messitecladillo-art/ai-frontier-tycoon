@@ -1,10 +1,12 @@
 import React, { Suspense } from 'react';
-import { setSfxMuted } from '@/engine/audio/pixelSfx';
+import { setBgmMuted, setBgmTrack, setSfxMuted } from '@/engine/audio/pixelSfx';
+import { getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
 import { CodexDrawer } from '@/components/dashboard/CodexDrawer';
 import { MainConsole } from '@/components/dashboard/MainConsole';
 import { PassportModal } from '@/components/dashboard/PassportModal';
 import { RouteSelectScreen } from '@/components/dashboard/RouteSelectScreen';
+import { StoryCutscenePlayer } from '@/components/world/StoryCutscenePlayer';
 
 const Lab0Inference = React.lazy(() =>
   import('@/components/labs/Lab0Inference').then((m) => ({ default: m.Lab0Inference }))
@@ -40,7 +42,19 @@ const LabLoadingFallback: React.FC = () => (
 
 export const App: React.FC = () => {
   const state = useGameStore();
-  const { started, activeView, startRoute, unlockedCodexIds, latestToast, sfxMuted } = state;
+  const {
+    started,
+    activeView,
+    startRoute,
+    unlockedCodexIds,
+    latestToast,
+    sfxMuted,
+    bgmMuted,
+    activeCutsceneId,
+    finishCutscene,
+    currentScene,
+    timeOfDayMinutes,
+  } = state;
   const [codexOpen, setCodexOpen] = React.useState(false);
   const [passportOpen, setPassportOpen] = React.useState(false);
   const [visibleToastId, setVisibleToastId] = React.useState<number | null>(null);
@@ -48,6 +62,23 @@ export const App: React.FC = () => {
   React.useEffect(() => {
     setSfxMuted(sfxMuted);
   }, [sfxMuted]);
+
+  React.useEffect(() => {
+    setBgmMuted(bgmMuted);
+  }, [bgmMuted]);
+
+  // Adaptive To-the-Moon / Stardew BGM switching
+  React.useEffect(() => {
+    if (!started || activeCutsceneId) {
+      setBgmTrack('piano');
+    } else if (activeView !== 'world') {
+      setBgmTrack('lab');
+    } else if (currentScene === 'home' && getTimePeriod(timeOfDayMinutes) === 'night') {
+      setBgmTrack('piano');
+    } else {
+      setBgmTrack('town');
+    }
+  }, [started, activeCutsceneId, activeView, currentScene, timeOfDayMinutes]);
 
   React.useEffect(() => {
     if (!latestToast) return;
@@ -70,7 +101,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="bg-pixel-grid min-h-screen pb-10">
+    <div className={activeView === 'world' ? 'h-screen w-screen overflow-hidden' : 'bg-pixel-grid min-h-screen pb-10'}>
       {activeView === 'world' && (
         <MainConsole
           onOpenCodex={() => setCodexOpen(true)}
@@ -88,6 +119,8 @@ export const App: React.FC = () => {
           {activeView === 'lab5' && <Lab5AgentSandbox />}
         </Suspense>
       )}
+
+      <StoryCutscenePlayer cutsceneId={activeCutsceneId} onFinish={finishCutscene} />
 
       <CodexDrawer
         open={codexOpen}
