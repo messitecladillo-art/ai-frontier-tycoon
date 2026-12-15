@@ -18,13 +18,11 @@ interface SettingsSaveModalProps {
 
 const HOTKEYS: Array<{ key: string; desc: string }> = [
   { key: 'WASD / 方向键', desc: '四方向自由散步（支持鼠标点击寻路）' },
-  { key: 'Space / E', desc: '与靠近的掌门人、信箱、吧台、传送门或门面互动' },
-  { key: 'M', desc: '一键开关「全球智算三区快轨地图」' },
-  { key: 'J', desc: '一键开关「门口温馨信箱（小镇来信）」' },
-  { key: 'C', desc: '打开「AI 认知普及中心（图鉴 / 测验 / 像素证书）」' },
-  { key: 'K', desc: '直达「全球智算虚拟交易所」' },
-  { key: 'H', desc: '瞬间传送回「温馨小窝基地」' },
-  { key: 'ESC', desc: '关闭当前弹窗或对话框' },
+  { key: 'Space / E', desc: '与靠近的掌门人、信箱、吧台、公告栏或门面互动' },
+  { key: '数字键 1 ~ 9', desc: '一键打开底部《星露谷》快捷栏对应功能' },
+  { key: 'T', desc: '打开「问小像素 Bot」随身 AI 科普与账单诊断导师' },
+  { key: 'M / J / C / K', desc: '快轨地图 / 门口信箱 / AI 普及中心 / 虚拟交易所' },
+  { key: 'H / ESC', desc: '瞬间传送回家 / 关闭当前任意弹窗' },
 ];
 
 export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({

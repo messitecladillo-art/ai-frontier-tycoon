@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createBpeTrainer, DEFAULT_BPE_CORPUS, encodeWithBpe, runBpeSteps } from '@/engine/ai/bpeEngine';
 import {
   answerTutorQuestionOffline,
   TUTOR_QUICK_PROMPTS,
@@ -36,5 +37,13 @@ describe('Phase K: Dual-Track Interactive Companion AI Tutor', () => {
     // 5. Privacy & safety guide
     const safeAns = answerTutorQuestionOffline('公司隐私数据怎么防泄露和注入？', store.getState());
     expect(safeAns.targetLab).toBe('lab5');
+  });
+
+  it('compresses Chinese/English text with real BPE merges for the live Token Bill Visualizer', () => {
+    const trained = runBpeSteps(createBpeTrainer(DEFAULT_BPE_CORPUS), 24);
+    const sample = '人工智能企业客服大模型私有化部署与七天无理由退款政策';
+    const tokens = encodeWithBpe(sample, trained.merges);
+    expect(tokens.length).toBeGreaterThan(0);
+    expect(tokens.length).toBeLessThan([...sample].length);
   });
 });

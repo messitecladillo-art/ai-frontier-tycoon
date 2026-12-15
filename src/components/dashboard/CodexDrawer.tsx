@@ -3,6 +3,7 @@ import {
   Award,
   BookOpen,
   Brain,
+  Calculator,
   CheckCircle2,
   Compass,
   Copy,
@@ -14,6 +15,12 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import {
+  createBpeTrainer,
+  DEFAULT_BPE_CORPUS,
+  encodeWithBpe,
+  runBpeSteps,
+} from '@/engine/ai/bpeEngine';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
 import {
   AI_LITERACY_QUIZ,
@@ -39,7 +46,46 @@ interface CodexDrawerProps {
   onClose: () => void;
 }
 
-type HubTab = 'codex' | 'quiz' | 'selector' | 'diploma';
+type HubTab = 'codex' | 'quiz' | 'selector' | 'tokencalc' | 'diploma';
+
+const DEMO_BPE_MERGES = runBpeSteps(createBpeTrainer(DEFAULT_BPE_CORPUS), 24).merges;
+
+const TOKEN_CALC_PRESETS: Array<{ label: string; text: string }> = [
+  {
+    label: '📄 中文客服工单',
+    text: '您好，请问企业版人工智能客服系统年费是多少？支持私有化部署和七天无理由退款吗？我们公司有 30 名客服人员每天处理 2000 条咨询。',
+  },
+  {
+    label: '💻 Python 代码段',
+    text: 'def estimate_vram_gb(params_b: float, bits: int = 4) -> float:\n    weights_gb = params_b * (bits / 8)\n    return round(weights_gb * 1.25, 2)',
+  },
+  {
+    label: '📑 长文档合同条款',
+    text: '甲方委托乙方基于开源大语言模型与检索增强生成（RAG）技术构建企业内部合规问答系统，所有客户敏感数据均需脱敏处理并在本地显卡显存中完成推理。',
+  },
+];
+
+const REAL_API_RATES_PER_1M_RMB: Array<{
+  name: string;
+  tag: string;
+  rmbPer1M: number;
+  color: string;
+}> = [
+  { name: '豆包高并发极速版', tag: '国民性价比', rmbPer1M: 2.0, color: '#22d3ee' },
+  { name: 'DeepSeek-V3 / MoE', tag: '开源效率之王', rmbPer1M: 4.0, color: '#3b82f6' },
+  { name: '阿里通义 Qwen-Plus', tag: '中文全尺寸', rmbPer1M: 6.0, color: '#f59e0b' },
+  { name: 'Kimi 长文本引擎', tag: '长上下文专精', rmbPer1M: 12.0, color: '#a855f7' },
+  { name: 'OpenAI GPT 旗舰', tag: '综合推理天花板', rmbPer1M: 36.0, color: '#e2e8f0' },
+  { name: 'Claude 旗舰代码版', tag: '安全与代码标杆', rmbPer1M: 48.0, color: '#fb923c' },
+];
+
+const TOKEN_CHIP_COLORS = [
+  'bg-cyan-950/90 border-cyan-500/50 text-cyan-200',
+  'bg-amber-950/90 border-amber-500/50 text-amber-200',
+  'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+  'bg-violet-950/90 border-violet-500/50 text-violet-200',
+  'bg-rose-950/90 border-rose-500/50 text-rose-200',
+];
 
 export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   open,
@@ -53,6 +99,8 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   const [filterTier, setFilterTier] = React.useState<'ALL' | '应用层必懂' | '原理层深潜'>('ALL');
   const [quizCat, setQuizCat] = React.useState<'ALL' | QuizCategory>('ALL');
   const [useCaseId, setUseCaseId] = React.useState<RealWorldUseCaseId>('everyday_family');
+  const [tokenSampleText, setTokenSampleText] = React.useState(TOKEN_CALC_PRESETS[0].text);
+  const [callVolume, setCallVolume] = React.useState(10000);
   const [pickedByQ, setPickedByQ] = React.useState<Record<string, number>>({});
   const [copied, setCopied] = React.useState(false);
   const diplomaCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -286,7 +334,17 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
               }`}
             >
               <Compass className="h-3.5 w-3.5" />
-              <span>14 大模型现实选型</span>
+              <span>14 大模型选型</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('tokencalc')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'tokencalc' ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <Calculator className="h-3.5 w-3.5" />
+              <span>Token 账单透视</span>
             </button>
             <button
               type="button"
@@ -631,7 +689,145 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
           );
         })()}
 
-        {/* ================= TAB 4: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
+        {/* ================= TAB 4: LIVE REAL-TEXT BPE TOKEN & BILL CALCULATOR ================= */}
+        {hubTab === 'tokencalc' && (() => {
+          const encoded = encodeWithBpe(tokenSampleText, DEMO_BPE_MERGES);
+          const charCount = [...tokenSampleText].length;
+          const tokenCount = Math.max(1, encoded.length);
+          const ratio = (charCount / tokenCount).toFixed(2);
+          // Assume total roundtrip tokens = input + ~1.5x output
+          const roundtripTokens = Math.round(tokenCount * 2.5);
+          const totalMillionTokens = (roundtripTokens * callVolume) / 1_000_000;
+          const local4090Sec = Math.max(0.1, (tokenCount * 1.5) / 68).toFixed(2);
+
+          return (
+            <div className="flex-1 space-y-3.5 overflow-y-auto p-4 text-xs">
+              <div className="pixel-panel-dark space-y-2 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-black text-cyan-300">
+                    ⚡ 粘贴任意真实文本，用真 BPE 分词引擎看懂 Token 与全网账单！
+                  </span>
+                  <div className="flex flex-wrap gap-1">
+                    {TOKEN_CALC_PRESETS.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => setTokenSampleText(p.text)}
+                        className="border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-200 hover:border-amber-400 cursor-pointer"
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <textarea
+                  rows={3}
+                  value={tokenSampleText}
+                  onChange={(e) => setTokenSampleText(e.target.value)}
+                  className="pixel-panel-dark w-full p-2.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  placeholder="粘贴你想测算的任何中英文段落..."
+                />
+
+                <div className="grid grid-cols-3 gap-2 text-center font-mono">
+                  <div className="bg-slate-900/80 p-2">
+                    <div className="text-[10px] text-slate-400">原文字数</div>
+                    <div className="text-base font-black text-white">{charCount}</div>
+                  </div>
+                  <div className="bg-slate-900/80 p-2">
+                    <div className="text-[10px] text-slate-400">真实 BPE 词元数</div>
+                    <div className="text-base font-black text-cyan-300">{encoded.length} Tok</div>
+                  </div>
+                  <div className="bg-slate-900/80 p-2">
+                    <div className="text-[10px] text-slate-400">平均压缩率</div>
+                    <div className="text-base font-black text-emerald-300">{ratio} 字/Tok</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Color-Coded Live BPE Token Chips */}
+              <div className="pixel-panel-dark p-3.5">
+                <div className="mb-2 text-[11px] font-black text-amber-300">
+                  🎨 实时 BPE 分词切片透视（每个彩色方块 = 1 个计费 Token）：
+                </div>
+                <div className="flex max-h-28 flex-wrap gap-1 overflow-y-auto">
+                  {encoded.slice(0, 120).map((tok, idx) => (
+                    <span
+                      key={idx}
+                      className={`border px-1.5 py-0.5 font-mono text-[11px] ${
+                        TOKEN_CHIP_COLORS[idx % TOKEN_CHIP_COLORS.length]
+                      }`}
+                    >
+                      {tok === ' ' ? '␣' : tok === '\n' ? '↵' : tok}
+                    </span>
+                  ))}
+                  {encoded.length > 120 && (
+                    <span className="text-[10px] text-slate-400">...（共 {encoded.length} 词元）</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Real-World Multi-Model Bill Comparison */}
+              <div className="pixel-panel-dark space-y-2.5 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-black text-emerald-300">
+                    💰 若业务每月处理 {callVolume.toLocaleString()} 次（含约 1.5x 回复，共{' '}
+                    {totalMillionTokens.toFixed(2)}M Tokens）：
+                  </span>
+                  <div className="flex gap-1">
+                    {[1000, 10000, 100000].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setCallVolume(v)}
+                        className={`px-2 py-0.5 font-mono text-[10px] font-bold cursor-pointer ${
+                          callVolume === v
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}
+                      >
+                        {v >= 10000 ? `${v / 10000}万次` : `${v}次`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 font-mono text-xs">
+                  {REAL_API_RATES_PER_1M_RMB.map((prov) => {
+                    const cost = totalMillionTokens * prov.rmbPer1M;
+                    const barPct = Math.min(100, Math.max(4, (prov.rmbPer1M / 48) * 100));
+                    return (
+                      <div key={prov.name} className="space-y-0.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-sans font-bold text-slate-200">
+                            {prov.name}{' '}
+                            <span className="text-[10px] text-slate-500">({prov.tag})</span>
+                          </span>
+                          <span style={{ color: prov.color }} className="font-black">
+                            ¥{cost < 1 ? cost.toFixed(2) : Math.round(cost).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full bg-slate-900">
+                          <div
+                            className="h-full"
+                            style={{ width: `${barPct}%`, backgroundColor: prov.color }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="border-t border-slate-800 pt-2 text-[11px] text-cyan-200">
+                  🖥️ 若改用自家 <strong>RTX 4090 (INT4 本地部署 7B 模型)</strong>：单次回复耗时约{' '}
+                  <strong>{local4090Sec} 秒</strong>，边际 API 费 <strong>¥0</strong>（仅付显卡电费）！
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ================= TAB 5: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
         {hubTab === 'diploma' && (
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             <div className="pixel-panel-dark p-3.5 text-xs">
