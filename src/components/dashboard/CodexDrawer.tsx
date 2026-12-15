@@ -24,6 +24,11 @@ import {
 } from '@/engine/ai/bpeEngine';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
 import {
+  exportBlueprintMarkdown,
+  REAL_WORLD_BLUEPRINTS,
+  type RealWorldPersonaId,
+} from '@/engine/game/aiGrowthBlueprint';
+import {
   AI_HISTORY_EXHIBITS,
   type AiHistoryExhibit,
 } from '@/engine/game/aiHistoryMuseum';
@@ -117,6 +122,8 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   const [museumEra, setMuseumEra] = React.useState<'ALL' | AiHistoryExhibit['era']>('ALL');
   const [copiedPromptId, setCopiedPromptId] = React.useState<string | null>(null);
   const [pickedByQ, setPickedByQ] = React.useState<Record<string, number>>({});
+  const [personaId, setPersonaId] = React.useState<RealWorldPersonaId>('student');
+  const [copiedBlueprint, setCopiedBlueprint] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const diplomaCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
 
@@ -1157,6 +1164,89 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
                 <span>📸 下载高清像素证书 (960×540 PNG)</span>
               </button>
             </div>
+
+            {/* 30-Day Real-World AI Growth Blueprint Generator */}
+            {(() => {
+              const bp = REAL_WORLD_BLUEPRINTS[personaId];
+              return (
+                <div className="pixel-panel-dark space-y-3 border-cyan-500/40 p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-black text-cyan-300">
+                        🗺️ 现实落地：生成你的「30 天个人 AI 实战成长路线图」
+                      </h3>
+                      <p className="text-[11px] text-slate-400">
+                        选一个最贴近你的现实身份，直接带走免费工具清单、4 周动手任务与防割韭菜三铁律！
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(exportBlueprintMarkdown(personaId, gameState));
+                        setCopiedBlueprint(true);
+                        setTimeout(() => setCopiedBlueprint(false), 1800);
+                      }}
+                      className="pixel-btn-emerald flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-black cursor-pointer"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>{copiedBlueprint ? '✓ 已复制 Markdown!' : '一键复制路线图'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(Object.keys(REAL_WORLD_BLUEPRINTS) as RealWorldPersonaId[]).map((pid) => {
+                      const item = REAL_WORLD_BLUEPRINTS[pid];
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          onClick={() => setPersonaId(pid)}
+                          className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                            personaId === pid ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+                          }`}
+                        >
+                          {item.emoji} {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="bg-[#080d1a] p-2.5 text-[11px] text-amber-100">
+                    <strong className="text-amber-300">🎯 主线方向：</strong>
+                    {bp.tagline}
+                  </div>
+
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {bp.weeks.map((w) => (
+                      <div key={w.weekLabel} className="border border-slate-700/80 bg-slate-900/70 p-2.5">
+                        <div className="font-black text-emerald-300">{w.weekLabel}</div>
+                        <div className="mt-0.5 text-[11px] font-bold text-white">{w.goal}</div>
+                        <div className="mt-1 text-[10px] text-slate-300">▸ {w.action}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="bg-cyan-950/25 p-2.5">
+                      <div className="mb-1 font-black text-cyan-300">🧰 免费主力工具栈</div>
+                      {bp.freeToolStack.map((t, i) => (
+                        <div key={i} className="text-[10px] text-slate-200">
+                          • {t}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="bg-rose-950/25 p-2.5">
+                      <div className="mb-1 font-black text-rose-300">🛡️ 防割韭菜三铁律</div>
+                      {bp.antiScamRules.map((r, i) => (
+                        <div key={i} className="text-[10px] text-rose-100/90">
+                          {i + 1}. {r}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

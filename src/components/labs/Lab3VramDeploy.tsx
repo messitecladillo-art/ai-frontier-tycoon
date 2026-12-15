@@ -3,9 +3,11 @@ import { ArrowLeft, CheckCircle2, Cpu, Flame, Gauge, Scale, TrendingDown } from 
 import {
   calculateVramBreakdown,
   compareDenseVsMoe,
+  evaluateHomeDeviceLocalModels,
   generateIsoFlopFrontier,
   GPU_CLUSTERS,
   MODEL_SPECS,
+  REAL_HOME_DEVICES,
   type QuantizationLevel,
 } from '@/engine/ai/vramScaling';
 import { getEffectiveCloudApiPrice, previewWeeklyEconomics } from '@/engine/game/economyEngine';
@@ -26,6 +28,12 @@ export const Lab3VramDeploy: React.FC = () => {
   const [computeExp, setComputeExp] = React.useState(21.8); // 10^21.8 FLOPs
   const [moeActiveExperts, setMoeActiveExperts] = React.useState(2);
   const moeTotalExperts = 16;
+  const [homeDeviceId, setHomeDeviceId] = React.useState(REAL_HOME_DEVICES[2].id);
+  const [copiedCmd, setCopiedCmd] = React.useState<string | null>(null);
+  const homeCompat = React.useMemo(
+    () => evaluateHomeDeviceLocalModels(homeDeviceId),
+    [homeDeviceId]
+  );
 
   const selectedModel = MODEL_SPECS.find((m) => m.id === modelId) ?? MODEL_SPECS[2];
   const selectedGpu = GPU_CLUSTERS.find((g) => g.id === gpuId) ?? GPU_CLUSTERS[0];
@@ -442,6 +450,88 @@ export const Lab3VramDeploy: React.FC = () => {
               </span>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Real-World Home PC Local LLM Compatibility Checker + Ollama Commands */}
+      <div className="pixel-panel space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-white">
+              💻 现实工具箱：我家电脑 / 显卡能跑什么本地开源大模型？（含真实 Ollama 命令）
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              点选你现实中的电脑或服务器配置，用真实 INT4 量化显存公式一键查出能装哪些离线开源大模型与预估吐字速度！
+            </p>
+          </div>
+          <span className="font-mono text-xs text-cyan-300">
+            可用显存：{homeCompat.device.vramGB} GB · 带宽 {homeCompat.device.bandwidthGBs} GB/s
+          </span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {REAL_HOME_DEVICES.map((dev) => (
+            <button
+              key={dev.id}
+              type="button"
+              onClick={() => setHomeDeviceId(dev.id)}
+              className={`px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                homeDeviceId === dev.id ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              {dev.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-5">
+          {homeCompat.rows.map((row) => {
+            const ok = row.status !== '显存不足 (OOM)';
+            return (
+              <div
+                key={row.modelName}
+                className={`flex flex-col justify-between space-y-2 p-3 text-xs ${
+                  row.status === '畅快丝滑'
+                    ? 'pixel-panel-emerald'
+                    : row.status === '刚好能跑'
+                    ? 'pixel-panel-amber'
+                    : 'pixel-panel-dark opacity-55'
+                }`}
+              >
+                <div>
+                  <div className="font-black text-white">{row.modelName}</div>
+                  <div className="mt-1 font-mono text-[11px] text-slate-300">
+                    约需 {row.requiredInt4GB} GB
+                  </div>
+                  <div
+                    className={`mt-1 font-mono text-[11px] font-black ${
+                      row.status === '畅快丝滑'
+                        ? 'text-emerald-300'
+                        : row.status === '刚好能跑'
+                        ? 'text-amber-300'
+                        : 'text-rose-400'
+                    }`}
+                  >
+                    {row.status} {ok ? `· ~${row.estimatedTps} tok/s` : ''}
+                  </div>
+                </div>
+
+                {ok && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(row.ollamaCmd);
+                      setCopiedCmd(row.ollamaCmd);
+                      setTimeout(() => setCopiedCmd(null), 1600);
+                    }}
+                    className="pixel-btn w-full py-1 font-mono text-[10px] font-bold text-cyan-200 cursor-pointer"
+                  >
+                    {copiedCmd === row.ollamaCmd ? '✓ 已复制命令!' : `📋 ${row.ollamaCmd}`}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

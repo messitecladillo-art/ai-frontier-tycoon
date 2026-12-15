@@ -254,3 +254,62 @@ export function compareDenseVsMoe(
     vramNote: `注意：MoE 虽只需算 ${activeParamsB}B 活跃参数（提速 ${speedupRatio}×），但全部 ${totalParamsB}B 专家权重仍需常驻显存！`,
   };
 }
+
+export interface RealHomeDeviceSpec {
+  id: string;
+  name: string;
+  vramGB: number;
+  bandwidthGBs: number;
+  tierLabel: string;
+}
+
+export const REAL_HOME_DEVICES: RealHomeDeviceSpec[] = [
+  { id: 'rtx4060', name: 'RTX 4060 / 笔记本 8GB', vramGB: 8, bandwidthGBs: 272, tierLabel: '入门游戏本' },
+  { id: 'mac16', name: 'MacBook M3/M4 16GB 统一内存', vramGB: 12, bandwidthGBs: 150, tierLabel: '轻薄办公本' },
+  { id: 'rtx4090', name: '单卡 RTX 4090 / 5090 24GB', vramGB: 24, bandwidthGBs: 1008, tierLabel: '发烧旗舰桌面' },
+  { id: 'mac64', name: 'Mac Studio M2/M4 Max 64GB', vramGB: 48, bandwidthGBs: 400, tierLabel: '静音工作站' },
+  { id: 'a100_80', name: '企业单卡 A100 / H100 80GB', vramGB: 80, bandwidthGBs: 2039, tierLabel: '数据中心单卡' },
+  { id: 'h100_x8', name: '8×H100 满血智算节点 640GB', vramGB: 640, bandwidthGBs: 26000, tierLabel: '巨头旗舰集群' },
+];
+
+export interface LocalModelCompatibilityRow {
+  modelName: string;
+  paramsB: number;
+  requiredInt4GB: number;
+  estimatedTps: number;
+  status: '畅快丝滑' | '刚好能跑' | '显存不足 (OOM)';
+  ollamaCmd: string;
+}
+
+const REAL_OPEN_MODELS = [
+  { modelName: 'Qwen2.5-7B / DeepSeek-R1-8B', paramsB: 7.6, ollamaCmd: 'ollama run deepseek-r1:8b' },
+  { modelName: 'Qwen2.5-14B / DeepSeek-R1-14B', paramsB: 14.8, ollamaCmd: 'ollama run qwen2.5:14b' },
+  { modelName: 'QwQ-32B / DeepSeek-R1-32B', paramsB: 32.5, ollamaCmd: 'ollama run deepseek-r1:32b' },
+  { modelName: 'Llama-3.3-70B / Qwen2.5-72B', paramsB: 70.6, ollamaCmd: 'ollama run llama3.3:70b' },
+  { modelName: 'DeepSeek-V3 / R1 671B 满血版 (INT4)', paramsB: 671, ollamaCmd: 'ollama run deepseek-r1:671b' },
+];
+
+export function evaluateHomeDeviceLocalModels(deviceId: string): {
+  device: RealHomeDeviceSpec;
+  rows: LocalModelCompatibilityRow[];
+} {
+  const device = REAL_HOME_DEVICES.find((d) => d.id === deviceId) ?? REAL_HOME_DEVICES[0];
+  const rows: LocalModelCompatibilityRow[] = REAL_OPEN_MODELS.map((m) => {
+    // INT4 weights (~0.56 GB/B with quantization scales) + ~1.4 GB 4K KV-Cache + runtime overhead
+    const requiredInt4GB = Number((m.paramsB * 0.56 + 1.4).toFixed(1));
+    // Memory-bandwidth bound decode speed heuristic (for 671B MoE, active weights read per token is ~37B!)
+    const effectiveActiveB = m.paramsB > 200 ? 37 : m.paramsB;
+    const rawTps = Math.round((device.bandwidthGBs / (effectiveActiveB * 0.56)) * 0.65);
+    const fitsClean = requiredInt4GB <= device.vramGB * 0.88;
+    const fitsTight = requiredInt4GB <= device.vramGB;
+    return {
+      modelName: m.modelName,
+      paramsB: m.paramsB,
+      requiredInt4GB,
+      estimatedTps: fitsTight ? Math.max(4, Math.min(240, rawTps)) : 0,
+      status: fitsClean ? '畅快丝滑' : fitsTight ? '刚好能跑' : '显存不足 (OOM)',
+      ollamaCmd: m.ollamaCmd,
+    };
+  });
+  return { device, rows };
+}

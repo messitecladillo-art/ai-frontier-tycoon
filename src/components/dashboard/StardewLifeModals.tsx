@@ -1,5 +1,6 @@
 import React from 'react';
-import { Coffee, Gift, Mail, MailOpen, Sparkles, X } from 'lucide-react';
+import { Coffee, Gift, Mail, MailOpen, Sparkles, Tv, X } from 'lucide-react';
+import { getActiveTownFestival } from '@/engine/game/npcSchedule';
 import {
   CAFE_ESPRESSO_PRICE_RMB,
   CAFE_ESPRESSO_STAMINA,
@@ -8,6 +9,8 @@ import {
   getUnlockedMailboxLetters,
   type GiftId,
 } from '@/engine/game/stardewLife';
+import { getNextWeekForecast } from '@/engine/game/virtualMarket';
+import { getGameSeason } from '@/engine/world/rpgSceneRenderer';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
 import type { GameState } from '@/engine/game/types';
 
@@ -37,15 +40,18 @@ export const MailboxModal: React.FC<MailboxModalProps> = ({
 
   const activeLetter = letters.find((m) => m.id === selectedId) ?? letters[letters.length - 1];
   const isClaimed = activeLetter ? gameState.claimedMailIds.includes(activeLetter.id) : false;
+  const tvForecast = getNextWeekForecast(gameState.week);
+  const tvSeason = getGameSeason(gameState.week);
+  const tvFest = getActiveTownFestival(gameState.week);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-      <div className="pixel-panel flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden">
+      <div className="pixel-panel flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden">
         <div className="flex items-center justify-between border-b-2 border-slate-800 bg-[#101528] p-4">
           <div className="flex items-center gap-2.5">
             <Mail className="h-5 w-5 text-amber-400" />
             <div>
-              <h2 className="text-base font-black text-white">📬 门口温馨信箱（小镇来信）</h2>
+              <h2 className="text-base font-black text-white">📬 门口温馨信箱 &amp; 📺 晨间算力电视台</h2>
               <p className="text-xs text-slate-400">
                 已寄达 {letters.length} 封信 · 未领取心意{' '}
                 {letters.filter((m) => !gameState.claimedMailIds.includes(m.id)).length} 封
@@ -59,6 +65,23 @@ export const MailboxModal: React.FC<MailboxModalProps> = ({
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+
+        {/* Stardew Morning CRT TV Broadcast Strip */}
+        <div className="border-b border-cyan-500/30 bg-[#081224] px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 font-black text-cyan-300">
+              <Tv className="h-4 w-4 text-amber-400" />
+              📺 智算晨间预报台 · 第 {gameState.week} 周 {tvSeason.emoji} {tvSeason.label}
+              {tvFest ? ` · 🎉 本周盛典：${tvFest.title}` : ''}
+            </span>
+            <span className="font-mono text-[10px] text-emerald-300">
+              密探可信度 {tvForecast.confidencePct}% · 看好：{tvForecast.expectedWinners}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-amber-100">
+            📡 下周风向：{tvForecast.headline} <span className="text-cyan-300">（建议：{tvForecast.suggestedPlay}）</span>
+          </p>
         </div>
 
         <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-12">
