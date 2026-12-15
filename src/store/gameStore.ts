@@ -2176,7 +2176,7 @@ export const useGameStore = create<GameState & GameActions>()(
                 ? Math.min(state.stack.miniModelLoss, retrainedLoss)
                 : state.stack.miniModelLoss,
           },
-          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ['dedup', 'poisoning']),
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ['dedup', 'poisoning', 'rag']),
           latestToast: {
             id: Date.now(),
             text: firstPass
@@ -2223,6 +2223,7 @@ export const useGameStore = create<GameState & GameActions>()(
             'vram_kvcache',
             'quantization',
             'chinchilla',
+            'local_ollama',
           ]),
           latestToast: {
             id: Date.now(),

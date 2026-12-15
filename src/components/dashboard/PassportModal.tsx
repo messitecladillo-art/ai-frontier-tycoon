@@ -38,6 +38,15 @@ export const PassportModal: React.FC<PassportModalProps> = ({
   const perfection = React.useMemo(() => computePerfectionReport(gameState), [gameState]);
 
   React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  React.useEffect(() => {
     if (!open || !showPoster || !posterCanvasRef.current) return;
     renderJourneyPosterToCanvas(posterCanvasRef.current, posterData);
   }, [open, showPoster, posterData]);
@@ -201,6 +210,26 @@ export const PassportModal: React.FC<PassportModalProps> = ({
                 </div>
               ))}
             </div>
+            {(() => {
+              const closestIncomplete = [...perfection.rows]
+                .filter((r) => r.pct < 100)
+                .sort((a, b) => b.pct - a.pct)[0];
+              if (!closestIncomplete) {
+                return (
+                  <div className="border border-amber-400/60 bg-amber-950/35 px-2.5 py-1.5 text-[11px] font-black text-amber-200">
+                    🏆 恭喜达成《算力纪元》100% 满贯传奇完美度！你已成为真正的智算时代领航者！
+                  </div>
+                );
+              }
+              return (
+                <div className="flex items-center justify-between gap-2 border border-cyan-500/35 bg-cyan-950/25 px-2.5 py-1.5 text-[11px] text-cyan-200">
+                  <span>
+                    🎯 距离冲刺满贯最近维度：<strong className="text-white">{closestIncomplete.label}</strong>（当前 {closestIncomplete.current}/{closestIncomplete.target} · {closestIncomplete.pct}%）
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-400">按 ESC 退出</span>
+                </div>
+              );
+            })()}
           </div>
 
           {/* 14 Global & China AI Giants Stamp Grid */}

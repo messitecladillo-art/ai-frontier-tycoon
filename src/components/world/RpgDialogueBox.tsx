@@ -1,7 +1,8 @@
 import React from 'react';
-import { Cpu, Gift, Heart, Microscope, Sparkles, Target, X } from 'lucide-react';
+import { Cpu, Gift, Heart, Lightbulb, Microscope, Sparkles, Target, X } from 'lucide-react';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { HEART5_BONDS } from '@/engine/game/bondsAndDecor';
+import { GIANT_MODEL_PROFILES } from '@/engine/game/modelRadar';
 import { GIFT_CATALOG, type GiftId } from '@/engine/game/stardewLife';
 import { FOUNDER_STORIES, OFFICE_MEMENTOS } from '@/engine/game/storyData';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
@@ -185,6 +186,23 @@ export const RpgDialogueBox: React.FC<RpgDialogueBoxProps> = ({
                   {alreadyChatted ? '听听他的幕后心声' : '深入聊聊 AI 故事 (好感 ♥+1)'}
                 </span>
               </button>
+
+              {GIANT_MODEL_PROFILES[companyId] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    pixelSfx.letterOpen();
+                    const p = GIANT_MODEL_PROFILES[companyId];
+                    setCurrentText(
+                      `【现实怎么用 ${company.shortName}？代表：${p.flagshipExample}】最适合：${p.bestForPlainCn} ｜ ⚠️ 避坑提醒：${p.watchOutPlainCn}`
+                    );
+                  }}
+                  className="pixel-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-cyan-200 cursor-pointer"
+                >
+                  <Lightbulb className="h-3.5 w-3.5 text-cyan-300" />
+                  <span>现实怎么用你们家？</span>
+                </button>
+              )}
 
               {hearts >= 5 && HEART5_BONDS[companyId] && (
                 <button

@@ -77,6 +77,7 @@ interface CodexDrawerProps {
   unlockedIds: string[];
   gameState: GameState;
   onAnswerQuiz: (questionId: string, rewardCredits: number) => { firstTime: boolean };
+  onUnlockCodex?: (ids: string[]) => void;
   onJumpScene?: (scene: WorldSceneId) => void;
   onClose: () => void;
 }
@@ -138,6 +139,7 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   unlockedIds,
   gameState,
   onAnswerQuiz,
+  onUnlockCodex,
   onJumpScene,
   onClose,
 }) => {
@@ -166,6 +168,24 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   const rank = computeAiLiteracyRank(gameState);
   const answeredIds = gameState.answeredQuizIds ?? [];
   const completedLabsCount = Object.values(gameState.completedLabs).filter(Boolean).length;
+
+  // Wave 26: Auto-unlock matching modern AI pillar Codex entries whenever exploring interactive tabs!
+  React.useEffect(() => {
+    if (!open || !onUnlockCodex) return;
+    const tabUnlockMap: Partial<Record<HubTab, string[]>> = {
+      selector: ['deepseek_moe', 'multimodal'],
+      tokencalc: ['token', 'unit_economics'],
+      prompts: ['prompt_engineering'],
+      diffusion: ['diffusion_cfg'],
+      embedding: ['embedding_cosine', 'rag'],
+      voice: ['voice_cloning'],
+      video: ['dit_world_model'],
+    };
+    const toUnlock = tabUnlockMap[hubTab];
+    if (toUnlock && toUnlock.some((id) => !unlockedIds.includes(id))) {
+      onUnlockCodex(toUnlock);
+    }
+  }, [open, hubTab, onUnlockCodex, unlockedIds]);
 
   // Render crisp handcrafted Pixel AI Literacy Diploma onto Canvas whenever diploma tab is active
   React.useEffect(() => {
