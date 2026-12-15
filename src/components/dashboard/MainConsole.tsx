@@ -959,6 +959,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
                 onCompleteAppTask={state.completeAppTask}
                 onClaimPerk={state.claimCompanyPerk}
                 onBuyGpu={state.buyGpuAtJensenShop}
+                onBuyShares={state.buyCompanyShares}
+                onSellShares={state.sellCompanyShares}
                 onEnterLab={(lab) => {
                   setDrawer('none');
                   state.setActiveView(lab);

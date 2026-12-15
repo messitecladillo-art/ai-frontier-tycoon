@@ -27,10 +27,10 @@ interface SlotRecord {
 const SLOT_KEYS = ['ai-frontier-slot-1', 'ai-frontier-slot-2', 'ai-frontier-slot-3'] as const;
 
 const HOTKEYS: Array<{ key: string; desc: string }> = [
-  { key: 'WASD / 方向键', desc: '四方向自由散步（支持鼠标点击寻路）' },
+  { key: 'WASD / 方向键', desc: '四方向自由散步（支持鼠标点击寻路与顶部小地图直行）' },
   { key: 'Space / E', desc: '与靠近的掌门人、信箱、吧台、公告栏或门面互动' },
   { key: '数字键 1 ~ 9', desc: '一键打开底部《星露谷》快捷栏对应功能' },
-  { key: 'T', desc: '打开「问小像素 Bot」随身 AI 科普与账单诊断导师' },
+  { key: 'T / P', desc: 'T 呼叫小像素 AI 导师 · P 咔嚓拍摄拍立得实景明信片 PNG' },
   { key: 'M / J / C / K', desc: '快轨地图 / 门口信箱 / AI 普及中心 / 虚拟交易所' },
   { key: 'H / ESC', desc: '瞬间传送回家 / 关闭当前任意弹窗' },
 ];
@@ -349,9 +349,28 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
 
           {/* Keyboard Hotkeys Cheat Sheet */}
           <div className="pixel-panel-dark space-y-2 p-3.5">
-            <div className="flex items-center gap-1.5 font-black text-violet-300">
-              <Keyboard className="h-4 w-4" />
-              <span>全键盘快捷键一览</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-black text-violet-300">
+                <Keyboard className="h-4 w-4" />
+                <span>全键盘快捷键一览</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.localStorage.removeItem('ai-frontier-onboarded-v1');
+                    setStatusMsg({
+                      ok: true,
+                      text: '🎓 已重置新手引导！刷新页面或重开新局后将再次播放 3 步操作欢迎卡。',
+                    });
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="pixel-btn px-2.5 py-1 text-[10px] font-bold text-cyan-200 cursor-pointer"
+              >
+                🎓 重播首次新手引导
+              </button>
             </div>
             <div className="grid gap-1.5 sm:grid-cols-2">
               {HOTKEYS.map((hk) => (

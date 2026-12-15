@@ -223,3 +223,52 @@ export function rankModelsForUseCase(useCaseId: RealWorldUseCaseId): Array<{
   });
   return rows.sort((a, b) => b.matchScore - a.matchScore);
 }
+
+export interface VendorAxisComparison {
+  axisKey: keyof GiantModelProfile['scores'];
+  label: string;
+  scoreA: number;
+  scoreB: number;
+  winner: 'A' | 'B' | 'tie';
+}
+
+export interface HeadToHeadComparison {
+  a: GiantModelProfile;
+  b: GiantModelProfile;
+  axes: VendorAxisComparison[];
+  verdict: string;
+}
+
+export function compareTwoAiVendors(idA: CompanyId, idB: CompanyId): HeadToHeadComparison {
+  const a = GIANT_MODEL_PROFILES[idA];
+  const b = GIANT_MODEL_PROFILES[idB];
+  const axisDefs: Array<{ key: keyof GiantModelProfile['scores']; label: string }> = [
+    { key: 'reasoning', label: '🧠 推理深度' },
+    { key: 'coding', label: '💻 代码与工具' },
+    { key: 'longContext', label: '📑 长文档记忆' },
+    { key: 'multimodal', label: '🎨 音视频多模态' },
+    { key: 'valueForMoney', label: '💰 性价比/省钱' },
+  ];
+
+  const axes: VendorAxisComparison[] = axisDefs.map(({ key, label }) => {
+    const scoreA = a.scores[key];
+    const scoreB = b.scores[key];
+    return {
+      axisKey: key,
+      label,
+      scoreA,
+      scoreB,
+      winner: scoreA > scoreB ? 'A' : scoreB > scoreA ? 'B' : 'tie',
+    };
+  });
+
+  const winsA = axes.filter((x) => x.winner === 'A').map((x) => x.label);
+  const winsB = axes.filter((x) => x.winner === 'B').map((x) => x.label);
+
+  const verdict =
+    idA === idB
+      ? `你在拿同一家厂商自己跟自己比啦！换另一个对手看看吧。`
+      : `若侧重 ${winsA.length > 0 ? winsA.slice(0, 2).join('、') : '均衡体验'}，选【${a.flagshipExample}】；若侧重 ${winsB.length > 0 ? winsB.slice(0, 2).join('、') : '生态互补'}，选【${b.flagshipExample}】！${a.openWeight && !b.openWeight ? '此外前者支持开源本地私有化部署。' : !a.openWeight && b.openWeight ? '此外后者支持开源本地私有化部署。' : ''}`;
+
+  return { a, b, axes, verdict };
+}

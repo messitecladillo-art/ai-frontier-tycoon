@@ -33,6 +33,7 @@ import {
   type QuizCategory,
 } from '@/engine/game/aiLiteracyQuiz';
 import {
+  compareTwoAiVendors,
   rankModelsForUseCase,
   REAL_WORLD_USE_CASES,
   type RealWorldUseCaseId,
@@ -42,8 +43,8 @@ import {
   type PromptTemplateCategory,
 } from '@/engine/game/promptLibrary';
 import { CODEX_ENTRIES } from '@/engine/game/scenarios';
-import { COMPANY_SCENES } from '@/engine/game/worldData';
-import type { GameState, WorldSceneId } from '@/engine/game/types';
+import { ALL_COMPANIES, COMPANY_SCENES } from '@/engine/game/worldData';
+import type { CompanyId, GameState, WorldSceneId } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
 interface CodexDrawerProps {
@@ -108,6 +109,8 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   const [filterTier, setFilterTier] = React.useState<'ALL' | '应用层必懂' | '原理层深潜'>('ALL');
   const [quizCat, setQuizCat] = React.useState<'ALL' | QuizCategory>('ALL');
   const [useCaseId, setUseCaseId] = React.useState<RealWorldUseCaseId>('everyday_family');
+  const [vsA, setVsA] = React.useState<CompanyId>('deepseek');
+  const [vsB, setVsB] = React.useState<CompanyId>('anthropic');
   const [tokenSampleText, setTokenSampleText] = React.useState(TOKEN_CALC_PRESETS[0].text);
   const [callVolume, setCallVolume] = React.useState(10000);
   const [promptCat, setPromptCat] = React.useState<'ALL' | PromptTemplateCategory>('ALL');
@@ -717,6 +720,87 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
                   );
                 })}
               </div>
+
+              {/* 14-Vendor 1v1 Head-to-Head 5-Axis Comparator */}
+              {(() => {
+                const cmp = compareTwoAiVendors(vsA, vsB);
+                const compA = COMPANY_SCENES[vsA];
+                const compB = COMPANY_SCENES[vsB];
+                return (
+                  <div className="pixel-panel-dark space-y-3 border-cyan-500/45 p-3.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-black text-cyan-300">
+                        ⚔️ 14 大 AI 巨头 · 任意 1v1 五维现实横评对决
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-400">二选一秒出裁判结论</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        value={vsA}
+                        onChange={(e) => setVsA(e.target.value as CompanyId)}
+                        className="pixel-panel-dark px-2 py-1.5 text-xs font-bold text-cyan-200 focus:border-cyan-400 focus:outline-none"
+                      >
+                        {ALL_COMPANIES.map((c) => (
+                          <option key={c.id} value={c.id} className="bg-slate-900">
+                            蓝方：{c.shortName} ({c.npcName})
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={vsB}
+                        onChange={(e) => setVsB(e.target.value as CompanyId)}
+                        className="pixel-panel-dark px-2 py-1.5 text-xs font-bold text-amber-200 focus:border-amber-400 focus:outline-none"
+                      >
+                        {ALL_COMPANIES.map((c) => (
+                          <option key={c.id} value={c.id} className="bg-slate-900">
+                            金方：{c.shortName} ({c.npcName})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-2">
+                      {cmp.axes.map((ax) => (
+                        <div key={ax.axisKey} className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-mono font-black text-cyan-300">
+                              {compA.shortName} {ax.scoreA}
+                            </span>
+                            <span className="font-bold text-slate-300">{ax.label}</span>
+                            <span className="font-mono font-black text-amber-300">
+                              {ax.scoreB} {compB.shortName}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <div className="flex h-2 justify-end bg-slate-900">
+                              <div
+                                className={`h-full ${
+                                  ax.winner === 'A' ? 'bg-cyan-400' : 'bg-cyan-800/70'
+                                }`}
+                                style={{ width: `${ax.scoreA}%` }}
+                              />
+                            </div>
+                            <div className="flex h-2 justify-start bg-slate-900">
+                              <div
+                                className={`h-full ${
+                                  ax.winner === 'B' ? 'bg-amber-400' : 'bg-amber-800/70'
+                                }`}
+                                style={{ width: `${ax.scoreB}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="rounded border border-emerald-500/40 bg-emerald-950/25 p-2.5 text-[11px] leading-relaxed text-emerald-100">
+                      <strong className="text-emerald-300">⚖️ 一句话选型裁判：</strong>
+                      {cmp.verdict}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}

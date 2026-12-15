@@ -22,6 +22,8 @@ interface SceneInteractionDeckProps {
   onCompleteAppTask: (companyId: CompanyId) => void;
   onClaimPerk: (companyId: CompanyId) => void;
   onBuyGpu: (gpuId: string, creditsToSpend: number) => void;
+  onBuyShares?: (companyId: CompanyId, shares: number) => void;
+  onSellShares?: (companyId: CompanyId, shares: number) => void;
   onEnterLab: (lab: LabId) => void;
   onExitToStreet: (scene: WorldSceneId) => void;
 }
@@ -32,6 +34,8 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
   onCompleteAppTask,
   onClaimPerk,
   onBuyGpu,
+  onBuyShares,
+  onSellShares,
   onEnterLab,
   onExitToStreet,
 }) => {
@@ -444,6 +448,61 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
             </span>
           </button>
         </div>
+
+        {/* In-Building Live Stock Express Counter */}
+        {companyAsset && onBuyShares && onSellShares && (() => {
+          const holding = gameState.market?.portfolio?.[companyId];
+          const shares = holding?.shares ?? 0;
+          const unrealized =
+            shares > 0 ? Math.round((companyAsset.sharePriceRmb - holding!.avgCostRmb) * shares) : 0;
+          const isUp = companyAsset.weeklyChangePct >= 0;
+          return (
+            <div className="pixel-panel-dark space-y-2.5 border-amber-500/40 p-4 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-amber-300">
+                  📈 门前证券快车道 · {companyAsset.ticker}
+                </span>
+                <span
+                  className={`font-mono font-black ${isUp ? 'text-emerald-400' : 'text-rose-400'}`}
+                >
+                  ¥{companyAsset.sharePriceRmb}/股 ({isUp ? '+' : ''}
+                  {companyAsset.weeklyChangePct}%)
+                </span>
+              </div>
+              <div className="flex items-center justify-between bg-[#080d1a] px-2.5 py-1.5 font-mono text-[11px]">
+                <span className="text-slate-400">当前持股：{shares} 股</span>
+                <span className={unrealized >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                  浮盈：{unrealized >= 0 ? '+' : ''}¥{unrealized.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onBuyShares(companyId, 5)}
+                  className="pixel-btn-emerald flex-1 py-1 text-[11px] font-black cursor-pointer"
+                >
+                  现场买 5 股
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onBuyShares(companyId, 20)}
+                  className="pixel-btn-amber flex-1 py-1 text-[11px] font-black cursor-pointer"
+                >
+                  加仓 20 股
+                </button>
+                {shares > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onSellShares(companyId, Math.min(shares, 5))}
+                    className="pixel-btn flex-1 py-1 text-[11px] font-bold text-rose-300 cursor-pointer"
+                  >
+                    卖 5 股止盈
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="pixel-panel p-4">
           <h4 className="mb-2 text-xs font-black text-slate-200">我的生态背包（随时跨厂联动）</h4>
