@@ -9,6 +9,7 @@ import {
   Copy,
   Cpu,
   Download,
+  History,
   Lock,
   Sparkles,
   TrendingUp,
@@ -22,6 +23,10 @@ import {
   runBpeSteps,
 } from '@/engine/ai/bpeEngine';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
+import {
+  AI_HISTORY_EXHIBITS,
+  type AiHistoryExhibit,
+} from '@/engine/game/aiHistoryMuseum';
 import {
   AI_LITERACY_QUIZ,
   computeAiLiteracyRank,
@@ -50,7 +55,7 @@ interface CodexDrawerProps {
   onClose: () => void;
 }
 
-type HubTab = 'codex' | 'quiz' | 'selector' | 'tokencalc' | 'prompts' | 'diploma';
+type HubTab = 'codex' | 'quiz' | 'selector' | 'tokencalc' | 'prompts' | 'museum' | 'diploma';
 
 const DEMO_BPE_MERGES = runBpeSteps(createBpeTrainer(DEFAULT_BPE_CORPUS), 24).merges;
 
@@ -106,6 +111,7 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   const [tokenSampleText, setTokenSampleText] = React.useState(TOKEN_CALC_PRESETS[0].text);
   const [callVolume, setCallVolume] = React.useState(10000);
   const [promptCat, setPromptCat] = React.useState<'ALL' | PromptTemplateCategory>('ALL');
+  const [museumEra, setMuseumEra] = React.useState<'ALL' | AiHistoryExhibit['era']>('ALL');
   const [copiedPromptId, setCopiedPromptId] = React.useState<string | null>(null);
   const [pickedByQ, setPickedByQ] = React.useState<Record<string, number>>({});
   const [copied, setCopied] = React.useState(false);
@@ -361,6 +367,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
             >
               <Copy className="h-3.5 w-3.5" />
               <span>12 套生活提示词</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('museum')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'museum' ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              <span>AI 简史馆 (1950→2026)</span>
             </button>
             <button
               type="button"
@@ -912,7 +928,111 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
           );
         })()}
 
-        {/* ================= TAB 6: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
+        {/* ================= TAB 6: AI HISTORY TIMELINE MUSEUM ================= */}
+        {hubTab === 'museum' && (
+          <>
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800 bg-[#0d1122] px-4 py-2.5 text-xs">
+              {(
+                [
+                  'ALL',
+                  '启蒙奠基',
+                  '深度学习爆发',
+                  '大模型奇点',
+                  '推理与智能体时代',
+                ] as const
+              ).map((era) => (
+                <button
+                  key={era}
+                  type="button"
+                  onClick={() => setMuseumEra(era)}
+                  className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                    museumEra === era ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
+                  }`}
+                >
+                  {era === 'ALL' ? '全部 12 展柜' : era}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              <div className="pixel-panel-dark p-3 text-xs text-slate-300">
+                🏛️ <strong className="text-amber-300">3 分钟看懂 AI 76 年来龙去脉</strong>：从 1950 年图灵的一句提问，到 2012 年两张游戏显卡，再到今天的 DeepSeek-R1 慢思考与 MCP 智能体——每座展柜都连接着小镇里的真实掌门人与 CS336 实验台！
+              </div>
+
+              <div className="relative space-y-3 border-l-2 border-cyan-500/40 pl-4">
+                {AI_HISTORY_EXHIBITS.filter(
+                  (ex) => museumEra === 'ALL' || ex.era === museumEra
+                ).map((ex) => {
+                  const linkedCo = ex.linkedCompanyId
+                    ? COMPANY_SCENES[ex.linkedCompanyId]
+                    : null;
+                  return (
+                    <div
+                      key={ex.id}
+                      className="pixel-panel-dark relative space-y-2 p-3.5"
+                      style={{ borderLeftColor: ex.accent, borderLeftWidth: 3 }}
+                    >
+                      <span
+                        className="absolute -left-[22px] top-4 h-3 w-3 rounded-full border-2 border-[#0d1122]"
+                        style={{ backgroundColor: ex.accent }}
+                      />
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className="font-pixel px-2 py-0.5 text-[10px] font-black text-slate-950"
+                              style={{ backgroundColor: ex.accent }}
+                            >
+                              {ex.year}
+                            </span>
+                            <span className="text-[10px] font-bold text-slate-400">{ex.era}</span>
+                          </div>
+                          <h3 className="mt-1 text-sm font-black text-white">{ex.title}</h3>
+                          <div className="font-mono text-[10px] text-slate-400">{ex.subtitle}</div>
+                        </div>
+
+                        {ex.linkedScene && onJumpScene && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onJumpScene(ex.linkedScene!);
+                              onClose();
+                            }}
+                            className="pixel-btn-cyan shrink-0 px-2.5 py-1 text-[10px] font-black cursor-pointer"
+                          >
+                            🚪 去拜访 {linkedCo ? linkedCo.shortName : '关联现场'}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="bg-[#080d1a] p-2 text-xs leading-relaxed text-amber-100">
+                        <strong className="text-amber-300">💬 一句话看懂：</strong>
+                        {ex.plainSummary}
+                      </div>
+
+                      <div className="grid gap-1.5 text-[11px] sm:grid-cols-2">
+                        <div className="bg-slate-900/70 p-2 text-slate-300">
+                          <span className="font-bold text-cyan-300">⚙️ 关键突破：</span>
+                          {ex.techBreakthrough}
+                        </div>
+                        <div className="bg-slate-900/70 p-2 text-slate-300">
+                          <span className="font-bold text-emerald-300">🌍 现实影响：</span>
+                          {ex.everydayImpact}
+                        </div>
+                      </div>
+
+                      <div className="text-[10px] font-bold text-violet-300">
+                        🔬 游戏联动：{ex.linkedLabHint}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* ================= TAB 7: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
         {hubTab === 'diploma' && (
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             <div className="pixel-panel-dark p-3.5 text-xs">
