@@ -43,6 +43,16 @@ export default defineConfig({
           ) {
             return 'game-lore-data';
           }
+          if (
+            id.includes('/src/engine/game/virtualMarket') ||
+            id.includes('/src/engine/game/economyEngine') ||
+            id.includes('/src/engine/game/communications') ||
+            id.includes('/src/engine/game/communicationEvents') ||
+            id.includes('/src/engine/game/communicationData') ||
+            id.includes('/src/engine/game/snapshotShare')
+          ) {
+            return 'game-sim-engine';
+          }
         },
       },
     },

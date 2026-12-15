@@ -86,6 +86,17 @@ test.describe('AI Frontier Tycoon — Real Browser E2E Verification', () => {
     await pkDialog.getByRole('button', { name: '关闭 PK 面板' }).click();
     await expect(pkDialog).toBeHidden();
 
+    // 3c. Verify Passport Modal shows HQ exhibit progress, 30 achievements & PK shortcut
+    await page.getByRole('button', { name: /护照\/成就/ }).click();
+    await expect(page.getByText(/全球 AI 生态打卡护照/)).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText(/总部展品 \d+\/14/)).toBeVisible();
+    await expect(page.getByText(/\/ 30\)/)).toBeVisible();
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_passport_curator.png` });
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.getByText(/全球 AI 生态打卡护照/)).toBeHidden();
+
     // 4. Trigger & defeat 3s AI Voice Cloning Anti-Scam Phone Call
     await page.keyboard.press('F9');
     await page.getByRole('button', { name: /触发反诈来电/ }).click();

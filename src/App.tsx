@@ -112,12 +112,31 @@ const AudioDirector: React.FC = () => {
   React.useEffect(() => {
     const isFestivalNow =
       currentScene === 'festival_plaza' && getActiveTownFestival(week) !== null;
+    const stargazeHqs = currentScene === 'kimi' || currentScene === 'stepfun' || currentScene === 'deepmind';
+    const computeHqs =
+      currentScene === 'nvidia' ||
+      currentScene === 'xai' ||
+      currentScene === 'meta_hf' ||
+      currentScene === 'openai' ||
+      currentScene === 'doubao';
+    const atelierHqs =
+      currentScene === 'deepseek' ||
+      currentScene === 'anthropic' ||
+      currentScene === 'mistral' ||
+      currentScene === 'qwen' ||
+      currentScene === 'zhipu' ||
+      currentScene === 'minimax';
+
     if (!started || activeCutsceneId) {
       setBgmTrack('piano');
     } else if (activeView !== 'world') {
       setBgmTrack('lab');
-    } else if (currentScene === 'starlight_cafe') {
+    } else if (currentScene === 'starlight_cafe' || atelierHqs) {
       setBgmTrack('cafe');
+    } else if (stargazeHqs) {
+      setBgmTrack('stargaze');
+    } else if (computeHqs) {
+      setBgmTrack('lab');
     } else if (isFestivalNow) {
       setBgmTrack('festival');
     } else if (isHomeNight) {

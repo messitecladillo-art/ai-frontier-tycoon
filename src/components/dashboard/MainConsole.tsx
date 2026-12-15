@@ -60,6 +60,7 @@ import {
 import { COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
 import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
+import { HQ_ATMOSPHERE_PROFILES } from '@/engine/world/hqAtmosphereRenderer';
 import { capturePolaroidPostcardDataUrl } from '@/engine/world/polaroidSnapshot';
 import { formatGameClock, getGameSeason, getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
@@ -1346,13 +1347,23 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
       {exhibitCompanyId && (() => {
         const exhibit = HQ_EXHIBITS[exhibitCompanyId];
         const comp = COMPANY_SCENES[exhibitCompanyId];
+        const atmo = HQ_ATMOSPHERE_PROFILES[exhibitCompanyId];
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-            <div className="pixel-panel-amber w-full max-w-xl space-y-3.5 p-5">
+            <div
+              role="dialog"
+              aria-label="全球 AI 总部馆藏展品铭牌"
+              className="pixel-panel-amber w-full max-w-xl space-y-3.5 p-5"
+            >
               <div className="flex items-start justify-between gap-3 border-b border-amber-500/30 pb-2.5">
                 <div>
-                  <div className="font-pixel text-[10px] text-amber-300">
-                    {comp.name} · {exhibit.cityTag}
+                  <div className="flex flex-wrap items-center gap-2 font-pixel text-[10px] text-amber-300">
+                    <span>
+                      {comp.name} · {exhibit.cityTag}
+                    </span>
+                    <span className="bg-cyan-950/70 px-1.5 py-0.5 text-[9px] text-cyan-200">
+                      ✨ {atmo.themeLabel}
+                    </span>
                   </div>
                   <h3 className="mt-1 text-base font-black text-white">{exhibit.title}</h3>
                   <p className="text-xs text-amber-200/90">{exhibit.subtitle}</p>
@@ -1379,13 +1390,36 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
                 <span className="font-mono text-amber-300">
                   已打卡馆藏：{(state.inspectedExhibitIds ?? []).length} / 14 座全球 AI 总部
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setExhibitCompanyId(null)}
-                  className="pixel-btn-amber px-4 py-1.5 text-xs font-black cursor-pointer"
-                >
-                  收下启发 · 继续探索
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExhibitCompanyId(null);
+                      onOpenCodex();
+                    }}
+                    className="pixel-btn px-2.5 py-1.5 text-xs font-bold text-cyan-200 cursor-pointer"
+                  >
+                    📖 查阅关联百科
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetLab = comp.linkedLabId;
+                      setExhibitCompanyId(null);
+                      state.setActiveView(targetLab);
+                    }}
+                    className="pixel-btn-cyan px-3 py-1.5 text-xs font-black cursor-pointer"
+                  >
+                    🔬 进 {comp.linkedLabId.toUpperCase()} 原理台
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExhibitCompanyId(null)}
+                    className="pixel-btn-amber px-4 py-1.5 text-xs font-black cursor-pointer"
+                  >
+                    收下启发 · 继续探索
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1485,6 +1519,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
               >
                 🗞️ 制作《智算时代周刊》封面 PNG
               </button>
+              {onOpenCompare && (
+                <button
+                  type="button"
+                  onClick={onOpenCompare}
+                  className="pixel-btn-amber px-4 py-2 text-xs font-black cursor-pointer"
+                >
+                  ⚔️ 生成通关 PK 挑战链接
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenCodex}
