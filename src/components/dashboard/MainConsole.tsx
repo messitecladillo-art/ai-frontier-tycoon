@@ -72,11 +72,21 @@ import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
-import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
-import { DilemmaModal } from './DilemmaModal';
 import { StackCrossSection } from './StackCrossSection';
 import { CafeBaristaShopModal, MailboxModal } from './StardewLifeModals';
-import { WeeklyReportModal } from './WeeklyReportModal';
+
+const SceneInteractionDeck = React.lazy(() =>
+  import('@/components/world/SceneInteractionDeck').then((m) => ({ default: m.SceneInteractionDeck }))
+);
+const DilemmaModal = React.lazy(() =>
+  import('./DilemmaModal').then((m) => ({ default: m.DilemmaModal }))
+);
+const WeeklyReportModal = React.lazy(() =>
+  import('./WeeklyReportModal').then((m) => ({ default: m.WeeklyReportModal }))
+);
+const GpuCoolingMiniGameModal = React.lazy(() =>
+  import('./GpuCoolingMiniGameModal').then((m) => ({ default: m.GpuCoolingMiniGameModal }))
+);
 
 const AiEcosystemGraph = React.lazy(() =>
   import('./AiEcosystemGraph').then((m) => ({ default: m.AiEcosystemGraph }))
@@ -125,6 +135,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const [decorOpen, setDecorOpen] = React.useState(false);
   const [tutorOpen, setTutorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [coolingGameOpen, setCoolingGameOpen] = React.useState(false);
   const [polaroidShot, setPolaroidShot] = React.useState<{
     dataUrl: string;
     filename: string;
@@ -219,6 +230,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
     decorOpen ||
     tutorOpen ||
     settingsOpen ||
+    coolingGameOpen ||
     polaroidShot !== null ||
     activeDilemma !== null ||
     state.activeCutsceneId !== null ||
@@ -256,6 +268,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         setDecorOpen(false);
         setTutorOpen(false);
         setSettingsOpen(false);
+        setCoolingGameOpen(false);
         setPolaroidShot(null);
         return;
       }
@@ -937,21 +950,25 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
                 返回场景
               </button>
             </div>
-            <SceneInteractionDeck
-              companyId={state.currentScene as CompanyId}
-              gameState={state}
-              onCompleteAppTask={state.completeAppTask}
-              onClaimPerk={state.claimCompanyPerk}
-              onBuyGpu={state.buyGpuAtJensenShop}
-              onEnterLab={(lab) => {
-                setDrawer('none');
-                state.setActiveView(lab);
-              }}
-              onExitToStreet={(s) => {
-                setDrawer('none');
-                state.enterScene(s);
-              }}
-            />
+            <React.Suspense
+              fallback={<div className="py-10 text-center text-xs text-cyan-300">正在加载大厂专柜...</div>}
+            >
+              <SceneInteractionDeck
+                companyId={state.currentScene as CompanyId}
+                gameState={state}
+                onCompleteAppTask={state.completeAppTask}
+                onClaimPerk={state.claimCompanyPerk}
+                onBuyGpu={state.buyGpuAtJensenShop}
+                onEnterLab={(lab) => {
+                  setDrawer('none');
+                  state.setActiveView(lab);
+                }}
+                onExitToStreet={(s) => {
+                  setDrawer('none');
+                  state.enterScene(s);
+                }}
+              />
+            </React.Suspense>
           </div>
         </div>
       )}
@@ -1141,6 +1158,16 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
                 <h3 className="text-sm font-black text-white">
                   {profile.title} · 电脑工作台（商业订单与本周单位经济）
                 </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawer('none');
+                    setCoolingGameOpen(true);
+                  }}
+                  className="pixel-btn-cyan px-2.5 py-1 text-[11px] font-black cursor-pointer"
+                >
+                  ❄️ GPU 散热微操挑战 (+¥1,200)
+                </button>
               </div>
               <button
                 type="button"
@@ -1399,6 +1426,29 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
             onImportSave={state.importSaveState}
           />
         )}
+
+        {coolingGameOpen && (
+          <GpuCoolingMiniGameModal
+            open
+            alreadyClaimedThisWeek={(state.completedBulletinIds ?? []).includes(
+              `cool:${state.week}`
+            )}
+            onClose={() => setCoolingGameOpen(false)}
+            onWinReward={state.claimGpuCoolingReward}
+          />
+        )}
+
+        {activeDilemma && (
+          <DilemmaModal dilemma={activeDilemma} onChoose={state.resolveMoralDilemma} />
+        )}
+
+        {state.pendingWeeklyReportWeek !== null && (
+          <WeeklyReportModal
+            gameState={state}
+            onClose={state.dismissWeeklyReport}
+            onOpenMarket={() => state.setActiveView('market')}
+          />
+        )}
       </React.Suspense>
 
       {/* ================= POLAROID PIXEL POSTCARD SNAPSHOT PREVIEW ================= */}
@@ -1454,16 +1504,6 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         onClose={() => setCafeShopOpen(false)}
         onBuyGift={state.buyGiftAtCafe}
         onDrinkEspresso={state.drinkCafeEspresso}
-      />
-
-      {/* ================= BRANCHING AI ETHICS & BUSINESS MORAL DILEMMA ================= */}
-      <DilemmaModal dilemma={activeDilemma} onChoose={state.resolveMoralDilemma} />
-
-      {/* ================= STARDEW WEEKLY SETTLEMENT REPORT ================= */}
-      <WeeklyReportModal
-        gameState={state}
-        onClose={state.dismissWeeklyReport}
-        onOpenMarket={() => state.setActiveView('market')}
       />
 
       {/* ================= VICTORY / ENDLESS SANDBOX SCORECARD ================= */}

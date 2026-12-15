@@ -82,6 +82,7 @@ interface GameActions {
     puzzleId: string,
     cluesRevealed: 1 | 2 | 3
   ) => { ok: boolean; message: string };
+  claimGpuCoolingReward: (tokensServedK: number) => { ok: boolean; message: string };
   buyStudioDecor: (decorId: StudioDecorItem['id']) => { ok: boolean; message: string };
   evolveCompanionBot: () => { ok: boolean; message: string };
   renameCompanionBot: (name: string) => void;
@@ -670,6 +671,27 @@ export const useGameStore = create<GameState & GameActions>()(
           },
         });
         return { ok: true, message: '破谜领奖成功' };
+      },
+
+      claimGpuCoolingReward: (tokensServedK) => {
+        const state = get();
+        const key = `cool:${state.week}`;
+        if ((state.completedBulletinIds ?? []).includes(key)) {
+          return { ok: false, message: '本周已领取机房液冷运维津贴' };
+        }
+        pixelSfx.levelUp();
+        set({
+          cashRmb: state.cashRmb + 1200,
+          computeCredits: state.computeCredits + 90,
+          reputation: Math.min(100, state.reputation + 1),
+          completedBulletinIds: [...(state.completedBulletinIds ?? []), key],
+          latestToast: {
+            id: Date.now(),
+            text: `❄️ 机房运维保卫战大捷（稳态输出 ${tokensServedK}K Tok）！赢得 +¥1,200 · +90⚡ 津贴！`,
+            tone: 'cyan',
+          },
+        });
+        return { ok: true, message: '领取成功' };
       },
 
       buyStudioDecor: (decorId) => {
