@@ -348,3 +348,53 @@ export function runDataPipeline(
     trainingCorpus: lines.join('\n'),
   };
 }
+
+function buildCharNgramVector(text: string): Map<string, number> {
+  const clean = text.toLowerCase().replace(/[\s，。？！、：；""''()（）【】[\].,!?-]+/g, '');
+  const vec = new Map<string, number>();
+  const chars = [...clean];
+  for (let i = 0; i < chars.length; i++) {
+    vec.set(chars[i], (vec.get(chars[i]) ?? 0) + 1);
+    if (i + 1 < chars.length) {
+      const bi = chars[i] + chars[i + 1];
+      vec.set(bi, (vec.get(bi) ?? 0) + 2.2);
+    }
+  }
+  return vec;
+}
+
+function cosineSimilarity(a: Map<string, number>, b: Map<string, number>): number {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (const [k, v] of a) {
+    normA += v * v;
+    const bv = b.get(k);
+    if (bv !== undefined) dot += v * bv;
+  }
+  for (const v of b.values()) normB += v * v;
+  if (normA === 0 || normB === 0) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+export interface MiniRagHit {
+  doc: RawCorpusDoc;
+  similarity: number;
+}
+
+export function retrieveMiniRagTopK(
+  query: string,
+  docs: RawCorpusDoc[],
+  k = 3
+): MiniRagHit[] {
+  const qVec = buildCharNgramVector(query);
+  if (qVec.size === 0 || docs.length === 0) return [];
+  return docs
+    .map((doc) => ({
+      doc,
+      similarity: Number(cosineSimilarity(qVec, buildCharNgramVector(doc.text)).toFixed(3)),
+    }))
+    .filter((h) => h.similarity > 0)
+    .sort((a, b) => b.similarity - a.similarity)
+    .slice(0, k);
+}

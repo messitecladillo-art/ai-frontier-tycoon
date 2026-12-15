@@ -32,6 +32,10 @@ import {
   REAL_WORLD_USE_CASES,
   type RealWorldUseCaseId,
 } from '@/engine/game/modelRadar';
+import {
+  REAL_LIFE_PROMPT_LIBRARY,
+  type PromptTemplateCategory,
+} from '@/engine/game/promptLibrary';
 import { CODEX_ENTRIES } from '@/engine/game/scenarios';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
 import type { GameState, WorldSceneId } from '@/engine/game/types';
@@ -46,7 +50,7 @@ interface CodexDrawerProps {
   onClose: () => void;
 }
 
-type HubTab = 'codex' | 'quiz' | 'selector' | 'tokencalc' | 'diploma';
+type HubTab = 'codex' | 'quiz' | 'selector' | 'tokencalc' | 'prompts' | 'diploma';
 
 const DEMO_BPE_MERGES = runBpeSteps(createBpeTrainer(DEFAULT_BPE_CORPUS), 24).merges;
 
@@ -101,6 +105,8 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   const [useCaseId, setUseCaseId] = React.useState<RealWorldUseCaseId>('everyday_family');
   const [tokenSampleText, setTokenSampleText] = React.useState(TOKEN_CALC_PRESETS[0].text);
   const [callVolume, setCallVolume] = React.useState(10000);
+  const [promptCat, setPromptCat] = React.useState<'ALL' | PromptTemplateCategory>('ALL');
+  const [copiedPromptId, setCopiedPromptId] = React.useState<string | null>(null);
   const [pickedByQ, setPickedByQ] = React.useState<Record<string, number>>({});
   const [copied, setCopied] = React.useState(false);
   const diplomaCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -345,6 +351,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
             >
               <Calculator className="h-3.5 w-3.5" />
               <span>Token 账单透视</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('prompts')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'prompts' ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <Copy className="h-3.5 w-3.5" />
+              <span>12 套生活提示词</span>
             </button>
             <button
               type="button"
@@ -827,7 +843,76 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
           );
         })()}
 
-        {/* ================= TAB 5: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
+        {/* ================= TAB 5: 12 COPY-READY REAL-LIFE PROMPT TEMPLATES ================= */}
+        {hubTab === 'prompts' && (() => {
+          const list = REAL_LIFE_PROMPT_LIBRARY.filter(
+            (p) => promptCat === 'ALL' || p.category === promptCat
+          );
+          return (
+            <>
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800 bg-[#12172b] px-4 py-2.5">
+                {(['ALL', '家庭与生活', '职场效率', '学习与考试', '小微创业'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setPromptCat(cat)}
+                    className={`px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                      promptCat === cat
+                        ? 'bg-cyan-600 text-white'
+                        : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {cat === 'ALL' ? '全部 12 套万能模板' : cat}
+                  </button>
+                ))}
+              </div>
+              <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+                {list.map((tpl) => {
+                  const isCopied = copiedPromptId === tpl.id;
+                  return (
+                    <div key={tpl.id} className="pixel-panel-dark space-y-2 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg">{tpl.emoji}</span>
+                          <div>
+                            <div className="text-xs font-black text-white">{tpl.title}</div>
+                            <div className="text-[10px] text-cyan-300">
+                              推荐模型：{tpl.recommendedModels}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(tpl.promptText);
+                            pixelSfx.coin();
+                            setCopiedPromptId(tpl.id);
+                            window.setTimeout(() => setCopiedPromptId(null), 1800);
+                          }}
+                          className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-black cursor-pointer ${
+                            isCopied ? 'pixel-btn-emerald' : 'pixel-btn-amber'
+                          }`}
+                        >
+                          <Copy className="h-3 w-3" />
+                          <span>{isCopied ? '已复制！去粘贴给 AI' : '一键复制模板'}</span>
+                        </button>
+                      </div>
+
+                      <pre className="rounded border border-slate-700/80 bg-[#080d1a] p-2.5 font-sans text-[11px] leading-relaxed whitespace-pre-wrap text-slate-200">
+                        {tpl.promptText}
+                      </pre>
+                      <div className="text-[10px] text-emerald-300">
+                        💡 为什么好用：{tpl.whyItWorks}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          );
+        })()}
+
+        {/* ================= TAB 6: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
         {hubTab === 'diploma' && (
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             <div className="pixel-panel-dark p-3.5 text-xs">

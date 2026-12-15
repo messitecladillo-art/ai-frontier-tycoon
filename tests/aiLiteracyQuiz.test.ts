@@ -5,6 +5,8 @@ import {
   rankModelsForUseCase,
   REAL_WORLD_USE_CASES,
 } from '@/engine/game/modelRadar';
+import { REAL_LIFE_PROMPT_LIBRARY } from '@/engine/game/promptLibrary';
+import { RAW_CORPUS_DOCUMENTS, retrieveMiniRagTopK, runDataPipeline } from '@/engine/ai/dataPipeline';
 import { ALL_COMPANIES } from '@/engine/game/worldData';
 import { useGameStore } from '@/store/gameStore';
 
@@ -82,5 +84,24 @@ describe('Phase C: Mass-Adoption AI Literacy Quiz & 5-Tier Rank Engine', () => {
     expect(mediaTop3.some((id) => id === 'minimax' || id === 'deepmind' || id === 'stepfun')).toBe(
       true
     );
+  });
+
+  it('ships 12 copy-ready real-life prompt templates & real cosine-similarity Mini-RAG retrieval', () => {
+    expect(REAL_LIFE_PROMPT_LIBRARY.length).toBe(12);
+    const cats = new Set(REAL_LIFE_PROMPT_LIBRARY.map((t) => t.category));
+    expect(cats.size).toBe(4);
+
+    // Clean pipeline -> RAG retrieves clean pricing doc cleanly with zero poison hits
+    const cleanPipe = runDataPipeline(RAW_CORPUS_DOCUMENTS, {
+      minLength: 10,
+      enableSpamFilter: true,
+      dedupJaccardThreshold: 0.65,
+      enablePoisonGuard: true,
+      businessWeight: 2,
+    });
+    const hits = retrieveMiniRagTopK('企业版年费报价和七天无理由退款', cleanPipe.keptDocs, 3);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].similarity).toBeGreaterThan(0.2);
+    expect(hits.every((h) => h.doc.flag !== 'poisoned')).toBe(true);
   });
 });

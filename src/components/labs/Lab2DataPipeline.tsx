@@ -1,7 +1,8 @@
 import React from 'react';
-import { ArrowLeft, CheckCircle2, Database, Filter, Play, ShieldAlert, Sparkles } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Database, Filter, Play, Search, ShieldAlert, Sparkles } from 'lucide-react';
 import {
   RAW_CORPUS_DOCUMENTS,
+  retrieveMiniRagTopK,
   runDataPipeline,
   type DataPipelineConfig,
 } from '@/engine/ai/dataPipeline';
@@ -25,10 +26,15 @@ export const Lab2DataPipeline: React.FC = () => {
     loss?: number;
     sample?: string;
   }>({ running: false });
+  const [ragQuery, setRagQuery] = React.useState('企业版年费报价和退款政策是什么？');
 
   const result = React.useMemo(
     () => runDataPipeline(RAW_CORPUS_DOCUMENTS, config),
     [config]
+  );
+  const ragHits = React.useMemo(
+    () => retrieveMiniRagTopK(ragQuery, result.keptDocs, 3),
+    [ragQuery, result.keptDocs]
   );
 
   const passed = result.poisonLeakCount === 0 && result.cleanlinessScore >= 85;
@@ -238,6 +244,48 @@ export const Lab2DataPipeline: React.FC = () => {
                 试试先不开过滤点验收，再开全过滤点验收，亲眼感受“吃毒语料吐 1 元承诺”！
               </p>
             )}
+          </div>
+
+          {/* Live Browser Cosine-Similarity Mini-RAG Sandbox */}
+          <div className="pixel-panel-dark space-y-2.5 p-3">
+            <div className="flex items-center gap-1.5 text-xs font-black text-cyan-300">
+              <Search className="h-3.5 w-3.5" />
+              <span>🔍 真实浏览器 Mini-RAG 余弦相似度检索实测</span>
+            </div>
+            <input
+              type="text"
+              value={ragQuery}
+              onChange={(e) => setRagQuery(e.target.value)}
+              placeholder="输入任意客户提问，实时查看语料库召回 Top-3..."
+              className="pixel-panel-dark w-full px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+            />
+            <div className="space-y-1.5">
+              {ragHits.length === 0 ? (
+                <div className="text-[11px] text-slate-500">当前保留语料库无匹配条目</div>
+              ) : (
+                ragHits.map((hit, idx) => (
+                  <div
+                    key={hit.doc.id}
+                    className={`border p-2 text-[11px] ${
+                      hit.doc.flag === 'poisoned'
+                        ? 'border-rose-500 bg-rose-950/40 text-rose-100'
+                        : 'border-emerald-500/40 bg-emerald-950/25 text-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-mono text-[10px]">
+                      <span className="font-bold">
+                        Top-{idx + 1} · {hit.doc.source}
+                        {hit.doc.flag === 'poisoned' ? ' ⚠️ 毒化污染召回!' : ''}
+                      </span>
+                      <span className="text-cyan-300">
+                        余弦相似度 {(hit.similarity * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-slate-200">{hit.doc.text}</div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
 
