@@ -1214,6 +1214,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     <div className="relative h-full w-full overflow-hidden bg-[#060913]">
       <canvas
         ref={canvasRef}
+        data-rpg-canvas="true"
         width={RPG_W}
         height={RPG_H}
         onClick={handleCanvasClick}

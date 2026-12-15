@@ -5,11 +5,13 @@ import {
   Bot,
   Briefcase,
   Calendar,
+  Camera,
   CheckCircle2,
   ClipboardList,
   Coffee,
   Coins,
   Compass,
+  Download,
   Globe,
   Heart,
   Home,
@@ -35,6 +37,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { getPendingBulletinCount } from '@/engine/game/bulletinEngine';
 import { getPendingMoralDilemma } from '@/engine/game/dilemmaEvents';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
@@ -63,6 +66,7 @@ import {
   WEST_COMPANIES,
 } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
+import { capturePolaroidPostcardDataUrl } from '@/engine/world/polaroidSnapshot';
 import { formatGameClock, getGameSeason, getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
@@ -121,6 +125,11 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const [decorOpen, setDecorOpen] = React.useState(false);
   const [tutorOpen, setTutorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [polaroidShot, setPolaroidShot] = React.useState<{
+    dataUrl: string;
+    filename: string;
+    title: string;
+  } | null>(null);
   const [playerSpriteId, setPlayerSpriteId] = React.useState(
     () => getOutfitDef(getActiveOutfitId()).spriteId
   );
@@ -210,12 +219,21 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
     decorOpen ||
     tutorOpen ||
     settingsOpen ||
+    polaroidShot !== null ||
     activeDilemma !== null ||
     state.activeCutsceneId !== null ||
     state.pendingWeeklyReportWeek !== null ||
     state.gameOutcome !== 'playing';
 
-  // Global RPG keyboard shortcuts (M=Map, J=Mailbox, C=Codex, K=Exchange, H=Home, ESC=Close)
+  const handleSnapPolaroid = React.useCallback(() => {
+    const canvas = document.querySelector('canvas[data-rpg-canvas="true"]') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    pixelSfx.cameraShutter();
+    const { dataUrl, meta } = capturePolaroidPostcardDataUrl(canvas, state);
+    setPolaroidShot({ dataUrl, filename: meta.filename, title: meta.locationTitle });
+  }, [state]);
+
+  // Global RPG keyboard shortcuts (M=Map, J=Mailbox, C=Codex, K=Exchange, P=Polaroid, H=Home, ESC=Close)
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -238,6 +256,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         setDecorOpen(false);
         setTutorOpen(false);
         setSettingsOpen(false);
+        setPolaroidShot(null);
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -262,13 +281,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         onOpenCodex();
       } else if (k === 't') {
         setTutorOpen((prev) => !prev);
+      } else if (k === 'p' && !anyOverlayOpen && !talkingCompanyId) {
+        handleSnapPolaroid();
       } else if (k === 'h' && !anyOverlayOpen && !talkingCompanyId) {
         state.enterScene('home');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [anyOverlayOpen, onOpenCodex, state, talkingCompanyId]);
+  }, [anyOverlayOpen, handleSnapPolaroid, onOpenCodex, state, talkingCompanyId]);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#060913] select-none">
@@ -491,6 +512,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
           ) : (
             <Volume2 className="h-4 w-4 text-emerald-400" />
           )}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSnapPolaroid}
+          title="拍一张拍立得实景明信片 PNG（快捷键 P）"
+          className="pixel-btn bg-[#0e1326]/90 p-1.5 text-amber-200 hover:text-white cursor-pointer"
+        >
+          <Camera className="h-4 w-4 text-amber-300" />
         </button>
 
         <button
@@ -1370,6 +1400,45 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
           />
         )}
       </React.Suspense>
+
+      {/* ================= POLAROID PIXEL POSTCARD SNAPSHOT PREVIEW ================= */}
+      {polaroidShot && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="pixel-panel-amber w-full max-w-2xl space-y-3 p-4">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-sm font-black text-amber-200">
+                <Camera className="h-4 w-4 text-amber-400" />
+                📸 咔嚓！拍立得实景明信片已显影（{polaroidShot.title}）
+              </span>
+              <button
+                type="button"
+                onClick={() => setPolaroidShot(null)}
+                className="pixel-btn p-1 text-slate-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <img
+              src={polaroidShot.dataUrl}
+              alt="像素小镇拍立得明信片"
+              className="pixelated mx-auto block w-full border-2 border-amber-500/40 shadow-2xl"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-slate-300">
+                随时按 <kbd className="bg-slate-800 px-1.5 py-0.5 font-mono text-amber-300">P</kbd> 抓拍四季漫步、夜景暖灯与 14 位掌门人合影！
+              </span>
+              <a
+                href={polaroidShot.dataUrl}
+                download={polaroidShot.filename}
+                className="pixel-btn-emerald flex items-center gap-1.5 px-4 py-2 text-xs font-black"
+              >
+                <Download className="h-4 w-4" />
+                <span>下载高清明信片 PNG</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= STARDEW MAILBOX & CAFE BARISTA SHOP ================= */}
       <MailboxModal
