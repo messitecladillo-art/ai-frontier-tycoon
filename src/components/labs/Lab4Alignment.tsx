@@ -38,6 +38,34 @@ export const Lab4Alignment: React.FC = () => {
   const [thinkingBudget, setThinkingBudget] = React.useState(
     Math.max(0, stack.thinkingBudgetTokens)
   );
+  const [ahaStep, setAhaStep] = React.useState(0);
+
+  const AHA_MOMENT_STEPS = [
+    {
+      badge: 'STEP 1 · 审题拆账',
+      fastLine: '⚡ 快思考(0 Tok)：直接心算 12×3000+16000≈52000，打9折≈46800，扣400=46400！（抢答漏看条件！）',
+      slowLine: '🧠 慢思考(256 Tok)：先拆三项：① 企业版 12 套满 10 套打 9 折；② 私有包 2 套不打折；③ 400 算力积分换算现金。',
+      highlight: false,
+    },
+    {
+      badge: 'STEP 2 · 逐项精确算式',
+      fastLine: '⚡ 快思考：已提前交卷「46400元」，无法回头修改！',
+      slowLine: '🧠 慢思考：12 × 2999 = 35988，打 9 折 = 32389.2 元；私有包 2 × 8000 = 16000 元；合计 48389.2 元。',
+      highlight: false,
+    },
+    {
+      badge: 'STEP 3 · 💡 Aha Moment 自我反问纠错',
+      fastLine: '⚡ 快思考：把 400 积分直接当成 400 元扣减，彻底踩中出题陷阱！',
+      slowLine: '💡 「等等，让我复核一遍积分汇率！」题目说 10 积分 = 50 元，所以 400 积分不是 400 元，而是 (400/10)×50 = 2000 元！',
+      highlight: true,
+    },
+    {
+      badge: 'STEP 4 · 验算交卷',
+      fastLine: '❌ 快思考结果：46400 元（校验器打分 r = 0.0，业务直接算错账赔钱！）',
+      slowLine: '✅ 慢思考结果：48389.2 - 2000 = 46389.2 元（校验器满分 r = 1.0，正优势强化！）',
+      highlight: false,
+    },
+  ];
 
   const correctPrefs = React.useMemo(() => {
     return RLHF_PREFERENCE_PAIRS.filter((p) => {
@@ -488,6 +516,46 @@ export const Lab4Alignment: React.FC = () => {
                 传统 PPO 需要再养一个庞大的裁判 Critic 模型估分；而 <strong>GRPO</strong> 同一道题一口气采样 G=4 条解答，直接用精确校验器打分，再算组内标准化相对优势{' '}
                 <code>A_i = (r_i - μ) / (σ + ε)</code>：高于均值的正优势轨迹加强，低于均值的负优势轨迹抑制！
               </p>
+            </div>
+
+            {/* Interactive Aha Moment CoT Stepper */}
+            <div className="pixel-panel-dark space-y-2 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black text-amber-300">
+                  🔬 Aha Moment 思维链显微镜（快思考 vs 慢思考）
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setAhaStep((s) => (s + 1) % AHA_MOMENT_STEPS.length)}
+                    className="pixel-btn-amber px-2 py-0.5 text-[10px] font-black cursor-pointer"
+                  >
+                    下一步 ({ahaStep + 1}/4) →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setThinkingBudget(256)}
+                    className="pixel-btn-emerald px-2 py-0.5 text-[10px] font-bold cursor-pointer"
+                  >
+                    一键设 256 Tok
+                  </button>
+                </div>
+              </div>
+              <div
+                className={`border p-2.5 text-[11px] leading-relaxed ${
+                  AHA_MOMENT_STEPS[ahaStep].highlight
+                    ? 'border-amber-400 bg-amber-950/30'
+                    : 'border-slate-700 bg-[#080d1a]'
+                }`}
+              >
+                <div className="font-pixel mb-1 text-[10px] text-cyan-300">
+                  {AHA_MOMENT_STEPS[ahaStep].badge}
+                </div>
+                <div className="text-rose-300/90">{AHA_MOMENT_STEPS[ahaStep].fastLine}</div>
+                <div className="mt-1.5 font-bold text-emerald-200">
+                  {AHA_MOMENT_STEPS[ahaStep].slowLine}
+                </div>
+              </div>
             </div>
           </div>
 

@@ -42,9 +42,25 @@ export const Lab1Basics: React.FC = () => {
   const [sampleOutput, setSampleOutput] = React.useState('（尚未训练，点击下方按钮在浏览器里真实跑梯度下降！）');
   const [attnText, setAttnText] = React.useState('客户问报价：企业版2999元');
   const [selectedQueryIdx, setSelectedQueryIdx] = React.useState(7);
+  const [attnAutoScan, setAttnAutoScan] = React.useState(false);
   const [attnSnap, setAttnSnap] = React.useState<AttentionSnapshot>(() =>
     modelRef.current.inspectAttention('客户问报价：企业版2999元')
   );
+
+  const ATTN_PRESETS = [
+    { label: '💰 客服报价锚定', text: '客户问报价：企业版2999元' },
+    { label: '🖥️ 显存防爆提醒', text: '显存不足请开INT4量化' },
+    { label: '🛡️ 合规红线回看', text: '严禁编造1元体验版价格' },
+    { label: '🤖 工具调用衔接', text: '先查库存再回复客户订单' },
+  ];
+
+  React.useEffect(() => {
+    if (!attnAutoScan) return;
+    const timer = window.setInterval(() => {
+      setSelectedQueryIdx((idx) => (idx + 1) % Math.max(1, attnSnap.tokens.length));
+    }, 550);
+    return () => window.clearInterval(timer);
+  }, [attnAutoScan, attnSnap.tokens.length]);
 
   const currentLoss = lossHistory[lossHistory.length - 1] ?? 3.85;
   const passedAll = bpeState.merges.length >= 12 && currentLoss < 1.8 && stepsDone >= 25;
@@ -394,6 +410,35 @@ export const Lab1Basics: React.FC = () => {
               <p className="mt-0.5 text-xs text-slate-400">
                 点击下方任意字符作为当前位置，观察模型真实计算出的 <code>softmax(QKᵀ/√d)</code> 注意力光线如何只回头照亮前文（绝不偷看未来词）！
               </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                {ATTN_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => {
+                      setAttnText(p.text);
+                      setSelectedQueryIdx(Math.max(0, p.text.length - 1));
+                    }}
+                    className={`px-2 py-1 text-[10px] font-bold cursor-pointer ${
+                      attnText === p.text ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setAttnAutoScan((v) => !v)}
+                className={`px-2.5 py-1 text-[10px] font-black cursor-pointer ${
+                  attnAutoScan ? 'pixel-btn-amber' : 'pixel-btn-emerald'
+                }`}
+              >
+                {attnAutoScan ? '⏸ 暂停巡航' : '▶ 自动巡航聚光灯'}
+              </button>
             </div>
 
             <input
