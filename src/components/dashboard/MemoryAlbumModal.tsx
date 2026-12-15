@@ -13,9 +13,9 @@ import {
 } from '@/engine/audio/pixelSfx';
 import { computeAiLiteracyRank } from '@/engine/game/aiLiteracyQuiz';
 import { HEART5_BONDS } from '@/engine/game/bondsAndDecor';
-import { OFFICE_MEMENTOS, STORY_CUTSCENES } from '@/engine/game/storyData';
+import { FOUNDER_STORIES, OFFICE_MEMENTOS, STORY_CUTSCENES } from '@/engine/game/storyData';
 import { ALL_COMPANIES } from '@/engine/game/worldData';
-import type { GameState, WorldSceneId } from '@/engine/game/types';
+import type { CompanyId, GameState, WorldSceneId } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
 interface MemoryAlbumModalProps {
@@ -54,6 +54,7 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
   const [pomoSecondsLeft, setPomoSecondsLeft] = React.useState(25 * 60);
   const [pomoRunning, setPomoRunning] = React.useState(false);
   const [pomoSessionsDone, setPomoSessionsDone] = React.useState(0);
+  const [voicedCompanyId, setVoicedCompanyId] = React.useState<CompanyId | null>(null);
 
   React.useEffect(() => {
     if (!pomoRunning) return;
@@ -490,6 +491,65 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
                   <p className="mt-0.5 text-[11px] leading-relaxed text-slate-200">{item.detail}</p>
                 </div>
               ))}
+            </div>
+            {/* Wave 28 (v30.0): Interactive 14-Founder Pixel Voice Box Wall */}
+            <div className="pixel-panel-dark space-y-2.5 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-black text-cyan-300">
+                  🎙️ 14 位全球 AI 掌门人 · 像素原声留声墙（点击听专属声调与寄语）
+                </span>
+                <span className="font-mono text-[10px] text-slate-400">
+                  总羁绊 {totalHearts}/70 ♥
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 md:grid-cols-7">
+                {ALL_COMPANIES.map((c) => {
+                  const h = gameState.friendship[c.id] ?? 0;
+                  const active = voicedCompanyId === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        const story = FOUNDER_STORIES[c.id];
+                        pixelSfx.voiceBlip(story?.voicePitchHz ?? 460);
+                        setVoicedCompanyId(c.id);
+                      }}
+                      className={`flex flex-col items-center border p-1.5 text-center transition cursor-pointer ${
+                        active
+                          ? 'border-amber-300 bg-amber-950/35'
+                          : 'border-slate-800 bg-slate-950/75 hover:border-cyan-400/60'
+                      }`}
+                    >
+                      <PixelSpritePortrait character={c.npcSprite} size={36} animateWalk={active} />
+                      <span className="mt-0.5 truncate text-[10px] font-black text-white">
+                        {c.npcName}
+                      </span>
+                      <span className="font-mono text-[9px] text-rose-400">
+                        {h > 0 ? '♥'.repeat(h) : '初识'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {voicedCompanyId && (() => {
+                const c = ALL_COMPANIES.find((item) => item.id === voicedCompanyId);
+                const story = FOUNDER_STORIES[voicedCompanyId];
+                if (!c || !story) return null;
+                const h = gameState.friendship[voicedCompanyId] ?? 0;
+                const quote =
+                  h >= 5 && HEART5_BONDS[voicedCompanyId]
+                    ? HEART5_BONDS[voicedCompanyId].memoryQuote
+                    : story.heartDialogues[Math.min(2, Math.max(0, h - 1))] ?? c.npcGreeting;
+                return (
+                  <div className="border-l-2 border-amber-400 bg-[#070b18] px-3 py-2 text-[11px] leading-relaxed text-amber-100">
+                    <strong style={{ color: c.accentColor }}>
+                      {c.npcName}（{c.shortName} · {story.voicePitchHz}Hz）：
+                    </strong>
+                    「{quote}」
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}

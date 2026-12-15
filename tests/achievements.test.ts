@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENT_CATALOG } from '@/engine/game/achievements';
 import { useGameStore } from '@/store/gameStore';
 
-describe('Phase G: 20 Steam-Style Pixel Achievements Engine', () => {
-  it('defines 20 unique achievements across all 4 gameplay pillars', () => {
-    expect(ACHIEVEMENT_CATALOG.length).toBe(20);
+describe('Phase G & v30.0: 24 Steam-Style Pixel Achievements Engine', () => {
+  it('defines 24 unique achievements symmetrically across all 4 gameplay pillars', () => {
+    expect(ACHIEVEMENT_CATALOG.length).toBe(24);
     const ids = new Set(ACHIEVEMENT_CATALOG.map((a) => a.id));
-    expect(ids.size).toBe(20);
+    expect(ids.size).toBe(24);
     const cats = new Set(ACHIEVEMENT_CATALOG.map((a) => a.category));
     expect(cats.size).toBe(4);
   });

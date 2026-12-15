@@ -42,7 +42,7 @@ export function computePerfectionReport(gs: GameState): PerfectionReport {
     { id: 'quiz', label: '20 题 AI 防坑反诈', current: quizDone, target: AI_LITERACY_QUIZ.length, weightPct: 15 },
     { id: 'arena', label: '6 场盲测擂台裁判', current: arenaDone, target: ARENA_BATTLE_CASES.length, weightPct: 10 },
     { id: 'life', label: '温馨装潢 & Bot 进化', current: lifePoints, target: lifeTarget, weightPct: 10 },
-    { id: 'ach', label: '20 项成就奖杯墙', current: achDone, target: ACHIEVEMENT_CATALOG.length, weightPct: 5 },
+    { id: 'ach', label: `${ACHIEVEMENT_CATALOG.length} 项成就奖杯墙`, current: achDone, target: ACHIEVEMENT_CATALOG.length, weightPct: 5 },
   ];
 
   const rows: PerfectionCategoryRow[] = defs.map((d) => ({

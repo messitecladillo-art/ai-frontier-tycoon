@@ -50,6 +50,27 @@ export const ACHIEVEMENT_CATALOG: AchievementDef[] = [
     check: (gs) => (gs.answeredQuizIds ?? []).length >= 8,
   },
   {
+    id: 'ach-codex-scholar',
+    title: 'AI 全民百科通',
+    emoji: '📘',
+    category: '探索漫游',
+    description: '在 30 词条 AI 百科中累计点亮至少 15 个核心概念。',
+    rewardCredits: 80,
+    check: (gs) => gs.unlockedCodexIds.length >= 15,
+  },
+  {
+    id: 'ach-multi-modal-guard',
+    title: '全民防诈火眼金睛',
+    emoji: '👁️',
+    category: '探索漫游',
+    description: '探索声纹克隆与假视频鉴伪实验室（或答对 ≥ 15 道防坑题），练就 AI 时代防骗绝技！',
+    rewardCredits: 100,
+    check: (gs) =>
+      (gs.unlockedCodexIds.includes('voice_cloning') &&
+        gs.unlockedCodexIds.includes('dit_world_model')) ||
+      (gs.answeredQuizIds ?? []).length >= 15,
+  },
+  {
     id: 'ach-first-gpu',
     title: '午夜绿灯',
     emoji: '🟢',
@@ -95,6 +116,17 @@ export const ACHIEVEMENT_CATALOG: AchievementDef[] = [
     description: '公司账面现金突破 ¥1,000,000！',
     rewardCredits: 200,
     check: (gs) => gs.cashRmb >= 1_000_000,
+  },
+  {
+    id: 'ach-market-tycoon',
+    title: '华尔街智算大鳄',
+    emoji: '📈',
+    category: '资本算力',
+    description: '在虚拟智算交易所累计落袋交易利润 ≥ ¥50,000 或同时持有 ≥ 3 家 AI 巨头股权！',
+    rewardCredits: 120,
+    check: (gs) =>
+      gs.market.realizedTradingProfitRmb >= 50_000 ||
+      Object.values(gs.market.portfolio).filter((p) => (p?.shares ?? 0) > 0).length >= 3,
   },
   {
     id: 'ach-lab0-decode',
@@ -194,6 +226,15 @@ export const ACHIEVEMENT_CATALOG: AchievementDef[] = [
     description: '与任意一位 AI 巨头掌门人达到 5♥ 满好感并激活专属祝福！',
     rewardCredits: 120,
     check: (gs) => Object.values(gs.friendship).some((h) => (h ?? 0) >= 5),
+  },
+  {
+    id: 'ach-cozy-sanctuary',
+    title: '星露谷满分温馨小窝',
+    emoji: '🏡',
+    category: '小镇温情',
+    description: '添置 ≥ 4 件实景装潢并将小像素 Bot 进化至 LV.3 终极星辰形态！',
+    rewardCredits: 150,
+    check: (gs) => (gs.ownedDecorIds ?? []).length >= 4 && (gs.botEvolutionTier ?? 1) >= 3,
   },
 ];
 

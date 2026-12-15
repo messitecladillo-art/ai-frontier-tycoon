@@ -2,6 +2,7 @@ import { ACHIEVEMENT_CATALOG } from './achievements';
 import { computeAiLiteracyRank } from './aiLiteracyQuiz';
 import { previewWeeklyEconomics } from './economyEngine';
 import { computePerfectionReport } from './perfectionTracker';
+import { CODEX_ENTRIES } from './scenarios';
 import { computePlayerValuation } from './virtualMarket';
 import { ALL_COMPANIES } from './worldData';
 import type { GameState } from './types';
@@ -21,6 +22,8 @@ export interface JourneyPosterData {
   completedAppsCount: number;
   completedLabsCount: number;
   mementosCount: number;
+  codexCount: number;
+  codexTotal: number;
   achievementsCount: number;
   achievementsTotal: number;
   botName: string;
@@ -78,6 +81,8 @@ export function buildJourneyPosterData(gs: GameState): JourneyPosterData {
     completedAppsCount: gs.completedAppTaskIds.length,
     completedLabsCount,
     mementosCount: gs.unlockedMementos.length,
+    codexCount: gs.unlockedCodexIds.length,
+    codexTotal: CODEX_ENTRIES.length,
     achievementsCount: (gs.unlockedAchievementIds ?? []).length,
     achievementsTotal: ACHIEVEMENT_CATALOG.length,
     botName: gs.botCustomName || '小像素 Bot',
@@ -170,7 +175,7 @@ export function renderJourneyPosterToCanvas(canvas: HTMLCanvasElement, data: Jou
   ctx.fillStyle = '#a7f3d0';
   ctx.font = 'bold 13px "FusionPixelZH", "Noto Sans SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(
-    `◆ 14 大厂实战：${data.completedAppsCount}/14 关  |  Stanford CS336 实验台通关：${data.completedLabsCount}/6 座`,
+    `◆ 14 大厂实战：${data.completedAppsCount}/14 关  |  CS336 实验台：${data.completedLabsCount}/6 座  |  AI 百科：${data.codexCount}/${data.codexTotal}`,
     64,
     360
   );
@@ -198,7 +203,7 @@ export function renderJourneyPosterToCanvas(canvas: HTMLCanvasElement, data: Jou
   ctx.fillStyle = '#64748b';
   ctx.font = 'bold 11px monospace';
   ctx.fillText(
-    `算力纪元：AI 全球智算漫游记 (v21.0) · ${data.routeLabel} · PERSONAL EDITION`,
+    `算力纪元：AI 全球智算漫游记 (v30.0) · ${data.routeLabel} · PERSONAL EDITION`,
     W / 2,
     H - 36
   );
@@ -273,7 +278,7 @@ export function buildStandaloneHtmlChronicle(gs: GameState): string {
     <div class="section">
       <h2>★ 核心成果与挚友圈</h2>
       <p style="margin:6px 0;font-size:13px;color:#fde047;"><strong>旗舰成果：</strong>${escapeHtml(data.ownModelLine)}</p>
-      <p style="margin:6px 0;font-size:13px;color:#a7f3d0;"><strong>学习深度：</strong>14 大厂实战 ${data.completedAppsCount}/14 · CS336 实验台 ${data.completedLabsCount}/6 · 记忆信物 ${data.mementosCount}/14</p>
+      <p style="margin:6px 0;font-size:13px;color:#a7f3d0;"><strong>学习深度：</strong>14 大厂实战 ${data.completedAppsCount}/14 · CS336 实验台 ${data.completedLabsCount}/6 · AI 百科 ${data.codexCount}/${data.codexTotal} · 记忆信物 ${data.mementosCount}/14</p>
       <p style="margin:6px 0;font-size:13px;color:#fda4af;"><strong>智算挚友：</strong>${escapeHtml(data.bestFriends.join(' · '))}</p>
     </div>
 
