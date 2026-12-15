@@ -1,6 +1,7 @@
 import React from 'react';
-import { FastForward, Sparkles } from 'lucide-react';
+import { FastForward, Pause, Play, Sparkles } from 'lucide-react';
 import { ensureAudioUnlocked, pixelSfx, setBgmTrack } from '@/engine/audio/pixelSfx';
+import { getActiveOutfitId, getOutfitDef } from '@/engine/game/playerWardrobe';
 import { STORY_CUTSCENES } from '@/engine/game/storyData';
 import type { CharacterSpriteId, GameState } from '@/engine/game/types';
 import {
@@ -23,6 +24,7 @@ interface StoryCutscenePlayerProps {
 
 const CUTSCENE_SPRITES: CharacterSpriteId[] = [
   'founder',
+  'client_ceo',
   'agent_bot',
   'npc_jensen',
   'npc_sam',
@@ -38,6 +40,7 @@ export const StoryCutscenePlayer: React.FC<StoryCutscenePlayerProps> = ({
   const scene = cutsceneId ? STORY_CUTSCENES[cutsceneId] : null;
   const [beatIdx, setBeatIdx] = React.useState(0);
   const [visibleChars, setVisibleChars] = React.useState(0);
+  const [autoPlay, setAutoPlay] = React.useState(false);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
 
   const spritesRef = React.useRef<Partial<Record<CharacterSpriteId, HTMLImageElement>>>({});
@@ -121,10 +124,12 @@ export const StoryCutscenePlayer: React.FC<StoryCutscenePlayerProps> = ({
             posRef.current[actor.id] = cur;
 
             const isWalking = moving || Boolean(actor.walking);
+            const resolvedSprite =
+              actor.id === 'founder' ? getOutfitDef(getActiveOutfitId()).spriteId : actor.id;
             drawPixelSprite(
               ctx,
               spritesRef.current,
-              actor.id,
+              resolvedSprite,
               cur.x,
               cur.y,
               actor.facing === 'right' ? 0 : 1,
@@ -180,6 +185,14 @@ export const StoryCutscenePlayer: React.FC<StoryCutscenePlayerProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [handleAdvance, onFinish, scene]);
 
+  React.useEffect(() => {
+    if (!scene || !beat || !autoPlay || !isDoneTyping) return;
+    const t = window.setTimeout(() => {
+      handleAdvance();
+    }, 2200);
+    return () => window.clearTimeout(t);
+  }, [autoPlay, beat, handleAdvance, isDoneTyping, scene]);
+
   if (!scene || !beat) return null;
 
   return (
@@ -194,18 +207,33 @@ export const StoryCutscenePlayer: React.FC<StoryCutscenePlayerProps> = ({
           <span className="font-pixel text-[11px] text-amber-300">{scene.chapterTag}</span>
           <span className="hidden text-slate-300 sm:inline">· {scene.title}</span>
         </div>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            posRef.current = {};
-            onFinish();
-          }}
-          className="pixel-btn flex items-center gap-1 px-3 py-1 text-[11px] font-bold text-slate-300 cursor-pointer"
-        >
-          <FastForward className="h-3 w-3" />
-          <span>跳过剧情 (ESC)</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setAutoPlay((v) => !v);
+            }}
+            className={`flex items-center gap-1 px-3 py-1 text-[11px] font-bold cursor-pointer ${
+              autoPlay ? 'pixel-btn-amber' : 'pixel-btn text-cyan-200'
+            }`}
+          >
+            {autoPlay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+            <span>{autoPlay ? '自动播放中' : '自动播放'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              posRef.current = {};
+              onFinish();
+            }}
+            className="pixel-btn flex items-center gap-1 px-3 py-1 text-[11px] font-bold text-slate-300 cursor-pointer"
+          >
+            <FastForward className="h-3 w-3" />
+            <span>跳过剧情 (ESC)</span>
+          </button>
+        </div>
       </div>
 
       {/* Live In-World Choreographed Pixel Canvas Stage */}

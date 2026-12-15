@@ -73,7 +73,13 @@ import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { StackCrossSection } from './StackCrossSection';
-import { CafeBaristaShopModal, MailboxModal } from './StardewLifeModals';
+
+const MailboxModal = React.lazy(() =>
+  import('./StardewLifeModals').then((m) => ({ default: m.MailboxModal }))
+);
+const CafeBaristaShopModal = React.lazy(() =>
+  import('./StardewLifeModals').then((m) => ({ default: m.CafeBaristaShopModal }))
+);
 
 const SceneInteractionDeck = React.lazy(() =>
   import('@/components/world/SceneInteractionDeck').then((m) => ({ default: m.SceneInteractionDeck }))
@@ -1493,20 +1499,26 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
       )}
 
       {/* ================= STARDEW MAILBOX & CAFE BARISTA SHOP ================= */}
-      <MailboxModal
-        open={mailboxOpen}
-        gameState={state}
-        onClose={() => setMailboxOpen(false)}
-        onClaimLetter={state.claimMailboxLetter}
-      />
+      <React.Suspense fallback={null}>
+        {mailboxOpen && (
+          <MailboxModal
+            open
+            gameState={state}
+            onClose={() => setMailboxOpen(false)}
+            onClaimLetter={state.claimMailboxLetter}
+          />
+        )}
 
-      <CafeBaristaShopModal
-        open={cafeShopOpen}
-        gameState={state}
-        onClose={() => setCafeShopOpen(false)}
-        onBuyGift={state.buyGiftAtCafe}
-        onDrinkEspresso={state.drinkCafeEspresso}
-      />
+        {cafeShopOpen && (
+          <CafeBaristaShopModal
+            open
+            gameState={state}
+            onClose={() => setCafeShopOpen(false)}
+            onBuyGift={state.buyGiftAtCafe}
+            onDrinkEspresso={state.drinkCafeEspresso}
+          />
+        )}
+      </React.Suspense>
 
       {/* ================= VICTORY / ENDLESS SANDBOX SCORECARD ================= */}
       {state.gameOutcome !== 'playing' && (

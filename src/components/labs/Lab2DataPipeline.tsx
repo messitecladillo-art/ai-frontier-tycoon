@@ -5,6 +5,7 @@ import {
   retrieveMiniRagTopK,
   runDataPipeline,
   type DataPipelineConfig,
+  type RawCorpusDoc,
 } from '@/engine/ai/dataPipeline';
 import { MiniCausalTransformer } from '@/engine/ai/miniTransformer';
 import { useGameStore } from '@/store/gameStore';
@@ -27,15 +28,37 @@ export const Lab2DataPipeline: React.FC = () => {
     sample?: string;
   }>({ running: false });
   const [ragQuery, setRagQuery] = React.useState('企业版年费报价和退款政策是什么？');
+  const [customRagText, setCustomRagText] = React.useState('');
+  const [customDocs, setCustomDocs] = React.useState<RawCorpusDoc[]>([]);
 
   const result = React.useMemo(
     () => runDataPipeline(RAW_CORPUS_DOCUMENTS, config),
     [config]
   );
-  const ragHits = React.useMemo(
-    () => retrieveMiniRagTopK(ragQuery, result.keptDocs, 3),
-    [ragQuery, result.keptDocs]
+  const ragCorpus = React.useMemo(
+    () => [...customDocs, ...result.keptDocs],
+    [customDocs, result.keptDocs]
   );
+  const ragHits = React.useMemo(
+    () => retrieveMiniRagTopK(ragQuery, ragCorpus, 3),
+    [ragQuery, ragCorpus]
+  );
+
+  const handleAddCustomDoc = () => {
+    const trimmed = customRagText.trim();
+    if (!trimmed) return;
+    setCustomDocs((prev) => [
+      {
+        id: `custom-${Date.now()}`,
+        source: '📌 你注入的私有文档',
+        domain: 'business',
+        text: trimmed,
+        flag: 'clean',
+      },
+      ...prev.slice(0, 4),
+    ]);
+    setCustomRagText('');
+  };
 
   const passed = result.poisonLeakCount === 0 && result.cleanlinessScore >= 85;
 
@@ -259,6 +282,25 @@ export const Lab2DataPipeline: React.FC = () => {
               placeholder="输入任意客户提问，实时查看语料库召回 Top-3..."
               className="pixel-panel-dark w-full px-2.5 py-1.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
             />
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={customRagText}
+                onChange={(e) => setCustomRagText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAddCustomDoc();
+                }}
+                placeholder="➕ 粘贴你自己的商品说明/公司制度注入知识库试搜..."
+                className="pixel-panel-dark flex-1 px-2.5 py-1 text-[11px] text-amber-100 placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleAddCustomDoc}
+                className="pixel-btn-amber shrink-0 px-2.5 py-1 text-[10px] font-black cursor-pointer"
+              >
+                注入 RAG
+              </button>
+            </div>
             <div className="space-y-1.5">
               {ragHits.length === 0 ? (
                 <div className="text-[11px] text-slate-500">当前保留语料库无匹配条目</div>
