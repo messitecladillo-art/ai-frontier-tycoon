@@ -1,0 +1,106 @@
+{
+  "output": "c:\\Users\\zyy20\\Desktop\\Project\\ai-frontier-tycoon\\pixel_chars\\npc_deepseek\\out_v2\\npc_deepseek_walk_side2.png",
+  "perspective": "side2",
+  "archetype": "side_chibi_64",
+  "cellSize": [
+    64,
+    64
+  ],
+  "sheetSize": [
+    256,
+    128
+  ],
+  "cols": 4,
+  "rows": [
+    "R",
+    "L"
+  ],
+  "recommendedFps": 5.55,
+  "frameDurationMs": 180,
+  "canonicalDirsUsed": [
+    "R"
+  ],
+  "autoMirroredDirs": [
+    "L"
+  ],
+  "stabilized": true,
+  "lockHead": true,
+  "qc": {
+    "pass": true,
+    "totalClipFrames": 0,
+    "totalEmptyFrames": 0,
+    "floatingFootRows": [],
+    "maxBobSpanPx": 3,
+    "maxNeckShearPx": 1.0,
+    "maxHeadCxWobblePx": 1.0,
+    "maxHatTipWobblePx": 0.0,
+    "maxHeadPixelBoilPct": 0.15,
+    "hint": "Note: --lock-head on studio_64/heroic_128 can create a rigid 'chicken-head' feel; prefer natural 1-shot 2x4 extraction without --lock-head.",
+    "perRow": [
+      {
+        "frames": 4,
+        "emptyFrames": 0,
+        "clipFrames": 0,
+        "minH": 53,
+        "maxH": 56,
+        "bobSpanPx": 3,
+        "y0PerFrame": [
+          4,
+          7,
+          4,
+          7
+        ],
+        "y1PerFrame": [
+          59,
+          59,
+          59,
+          59
+        ],
+        "footPlantF4toF5Px": null,
+        "footPlantF8toF1Px": null,
+        "floatingFootAlert": false,
+        "neckShearSpanPx": 1.0,
+        "minFootSpanPx": 11,
+        "maxFootSpanPx": 22,
+        "hatTipWobblePx": 0.0,
+        "headWidthJitterPx": 0,
+        "torsoCxWobblePx": 1.0,
+        "headPixelBoilPct": 0.15,
+        "dir": "R",
+        "headCxWobblePx": 1.0
+      },
+      {
+        "frames": 4,
+        "emptyFrames": 0,
+        "clipFrames": 0,
+        "minH": 53,
+        "maxH": 56,
+        "bobSpanPx": 3,
+        "y0PerFrame": [
+          4,
+          7,
+          4,
+          7
+        ],
+        "y1PerFrame": [
+          59,
+          59,
+          59,
+          59
+        ],
+        "footPlantF4toF5Px": null,
+        "footPlantF8toF1Px": null,
+        "floatingFootAlert": false,
+        "neckShearSpanPx": 1.0,
+        "minFootSpanPx": 11,
+        "maxFootSpanPx": 22,
+        "hatTipWobblePx": 0.0,
+        "headWidthJitterPx": 0,
+        "torsoCxWobblePx": 1.0,
+        "headPixelBoilPct": 0.15,
+        "dir": "L",
+        "headCxWobblePx": 1.0
+      }
+    ]
+  }
+}

@@ -1,9 +1,10 @@
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import type { QuantizationLevel } from '@/engine/ai/vramScaling';
+import type { VirtualMarketState } from './virtualMarket';
 
 export type CareerRoute = 'grad' | 'enterprise';
 export type LabId = 'lab0' | 'lab1' | 'lab2' | 'lab3' | 'lab4' | 'lab5';
-export type ViewMode = 'world' | LabId;
+export type ViewMode = 'world' | 'market' | LabId;
 
 export type CompanyId =
   | 'nvidia'
@@ -83,6 +84,8 @@ export interface WeeklyFinancialReport {
   hallucinationPenaltyRmb: number;
   oomPenaltyRmb: number;
   eventBonusRmb: number;
+  gpuLeaseIncomeRmb?: number;
+  activeProviderName?: string;
   netProfitRmb: number;
   cashAfterRmb: number;
   totalMillionTokens: number;
@@ -162,6 +165,7 @@ export interface GameState {
   sfxMuted: boolean;
 
   stack: AIStackState;
+  market: VirtualMarketState;
   activeContractIds: string[];
   completedLabs: Record<LabId, boolean>;
   resolvedQuestIds: string[];

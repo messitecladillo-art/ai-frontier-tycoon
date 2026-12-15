@@ -2,7 +2,14 @@ import { computeHallucinationRisk, computeSamplingDistribution, INFERENCE_SCENAR
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS } from '@/engine/ai/vramScaling';
 import { pickWeeklyIndustryEvent } from './industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from './scenarios';
-import type { AIStackState, CareerRoute, GameState, WeeklyFinancialReport } from './types';
+import type { AIStackState, CareerRoute, CompanyId, GameState, WeeklyFinancialReport } from './types';
+import {
+  createInitialVirtualMarket,
+  getActiveApiProviderSpec,
+  stepVirtualMarketWeek,
+  type VirtualMarketState,
+} from './virtualMarket';
+import { ALL_COMPANIES } from './worldData';
 
 export const BASE_CLOUD_API_PRICE_PER_1M_TOKENS_RMB = 18;
 
@@ -77,6 +84,7 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     sfxMuted: false,
 
     stack: createInitialStack(),
+    market: createInitialVirtualMarket(),
     activeContractIds: [...profile.startingContractIds],
     completedLabs: {
       lab0: false,
@@ -96,14 +104,33 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
   };
 }
 
-export function getEffectiveCloudApiPrice(stack: AIStackState, week = 1): number {
+export function getEffectiveCloudApiPrice(
+  stack: AIStackState,
+  week = 1,
+  market?: VirtualMarketState,
+  completedAppTaskIds: string[] = []
+): number {
   const discount = Math.min(0.6, Math.max(0, stack.apiDiscountPct / 100));
+  if (market) {
+    const provider = getActiveApiProviderSpec(market);
+    const completedCompanyVip =
+      provider.companyId &&
+      ALL_COMPANIES.some(
+        (c) => c.id === provider.companyId && completedAppTaskIds.includes(c.appTask.id)
+      );
+    const vipMult = completedCompanyVip ? 0.9 : 1.0;
+    // Week 1 default cloud_standard keeps exact baseline ¥18/1M; dynamic providers follow real spot quotes
+    return Number((provider.spotPricePer1MTokensRmb * (1 - discount) * vipMult).toFixed(2));
+  }
   const evt = pickWeeklyIndustryEvent(week);
   const evtMult = evt ? evt.apiPriceMultiplier : 1.0;
   return Number((BASE_CLOUD_API_PRICE_PER_1M_TOKENS_RMB * (1 - discount) * evtMult).toFixed(2));
 }
 
-export function computeEffectiveHallucinationRate(stack: AIStackState): number {
+export function computeEffectiveHallucinationRate(
+  stack: AIStackState,
+  market?: VirtualMarketState
+): number {
   const scenario = INFERENCE_SCENARIOS[0];
   const dist = computeSamplingDistribution(scenario.candidateLogits, stack.temperature, stack.topP);
   const samplingRisk = computeHallucinationRisk(dist);
@@ -117,12 +144,20 @@ export function computeEffectiveHallucinationRate(stack: AIStackState): number {
     (stack.thinkingBudgetTokens >= 128 ? 0.02 : 0);
   const agentShield =
     (stack.agentConfig.enableGuardrail ? 0.03 : 0) + stack.passedAgentCases.length * 0.015;
+  const providerDelta =
+    market && stack.deployMode === 'cloud_api' ? getActiveApiProviderSpec(market).hallucinationDelta : 0;
 
   const combined = Math.max(
     0.012,
     Math.min(
       0.5,
-      samplingRisk * 0.42 + contextRisk + modelPenalty + dataRisk - agentShield - alignmentShield
+      samplingRisk * 0.42 +
+        contextRisk +
+        modelPenalty +
+        dataRisk +
+        providerDelta -
+        agentShield -
+        alignmentShield
     )
   );
   return Number(combined.toFixed(4));
@@ -134,6 +169,7 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
 
   const agentBoostMultiplier = state.completedLabs.lab5 ? 1.25 : 1.0;
   const appKnowledgeBoost = 1 + Math.min(0.28, state.completedAppTaskIds.length * 0.02);
+  const marketDemandBoost = state.market ? state.market.jevonsDemandMultiplier : 1.0;
   const evtAgentBonus =
     evt && evt.agentRevenueBonusPct > 0 && state.stack.agentConfig.enabledTools.length >= 2
       ? 1 + evt.agentRevenueBonusPct / 100
@@ -145,7 +181,11 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
 
   for (const contract of activeContracts) {
     revenueRmb += Math.round(
-      contract.weeklyRevenueRmb * agentBoostMultiplier * appKnowledgeBoost * evtAgentBonus
+      contract.weeklyRevenueRmb *
+        agentBoostMultiplier *
+        appKnowledgeBoost *
+        evtAgentBonus *
+        marketDemandBoost
     );
     const avgTokensPerReq =
       Math.ceil(contract.avgCharsPerRequest / Math.max(0.8, state.stack.bpeCharsPerToken)) +
@@ -156,18 +196,45 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
   }
 
   const totalMillionTokens = Number((totalTokens / 1_000_000).toFixed(2));
-  const effectiveHallu = computeEffectiveHallucinationRate(state.stack);
-  const effectiveCloudPrice = getEffectiveCloudApiPrice(state.stack, state.week);
+  const effectiveHallu = computeEffectiveHallucinationRate(state.stack, state.market);
+  const effectiveCloudPrice = getEffectiveCloudApiPrice(
+    state.stack,
+    state.week,
+    state.market,
+    state.completedAppTaskIds
+  );
+  const activeProviderName = state.market ? getActiveApiProviderSpec(state.market).name : '默认聚合网关';
 
   let apiOrComputeCostRmb = 0;
   let creditsSavedRmb = 0;
   let oomPenaltyRmb = 0;
   let eventBonusRmb = 0;
+  let gpuLeaseIncomeRmb = 0;
   const events: string[] = [];
 
   if (evt && evt.localGpuBonusRmb > 0 && state.stack.deployMode === 'local_gpu' && !state.stack.isOom) {
-    eventBonusRmb = evt.localGpuBonusRmb;
-    events.push(`📰 行业红利：本地显卡架构吃到本周头条红利 +¥${eventBonusRmb.toLocaleString()}！`);
+    eventBonusRmb += evt.localGpuBonusRmb;
+    events.push(`📰 行业红利：本地显卡架构吃到本周头条红利 +¥${evt.localGpuBonusRmb.toLocaleString()}！`);
+  }
+
+  // Idle GPU compute leasing to the global virtual compute grid
+  if (state.market?.leaseIdleGpu && state.stack.ownedGpuIds.length > 0) {
+    for (const gid of state.stack.ownedGpuIds) {
+      const quote = state.market.gpuQuotes.find((q) => q.gpuId === gid);
+      if (!quote) continue;
+      const isPrimaryActive = state.stack.deployMode === 'local_gpu' && state.stack.activeGpuId === gid;
+      // Primary GPU only leases off-peak capacity if not OOM; spare/inactive GPUs lease 100% capacity
+      if (isPrimaryActive && state.stack.isOom) continue;
+      gpuLeaseIncomeRmb += isPrimaryActive
+        ? quote.weeklyIdleLeaseYieldRmb
+        : Math.round(quote.weeklyIdleLeaseYieldRmb * 2.1);
+    }
+    if (gpuLeaseIncomeRmb > 0) {
+      eventBonusRmb += gpuLeaseIncomeRmb;
+      events.push(
+        `⚡ 算力并网出租：自有显卡闲时接入全球算力交易所，额外创收 +¥${gpuLeaseIncomeRmb.toLocaleString()}！`
+      );
+    }
   }
 
   if (state.stack.deployMode === 'cloud_api') {
@@ -228,6 +295,8 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     hallucinationPenaltyRmb,
     oomPenaltyRmb,
     eventBonusRmb,
+    gpuLeaseIncomeRmb,
+    activeProviderName,
     netProfitRmb,
     cashAfterRmb: state.cashRmb + netProfitRmb,
     totalMillionTokens,
@@ -271,12 +340,25 @@ export function advanceWeekPure(state: GameState): GameState {
     (q) => q.triggerWeek <= nextWeek && !state.resolvedQuestIds.includes(q.id)
   );
 
+  const completedCompanies: CompanyId[] = ALL_COMPANIES.filter((c) =>
+    state.completedAppTaskIds.includes(c.appTask.id)
+  ).map((c) => c.id);
+
+  const nextMarket = state.market
+    ? stepVirtualMarketWeek(state.market, Math.min(state.maxWeeks, nextWeek), {
+        completedCompanies,
+        ownedOpenModelsCount: state.ownedOpenModels.length,
+        playerLocalGpuActive: state.stack.deployMode === 'local_gpu' && !state.stack.isOom,
+      })
+    : createInitialVirtualMarket();
+
   return {
     ...state,
     week: Math.min(state.maxWeeks, nextWeek),
     cashRmb: nextCash,
     computeCredits: nextCredits,
     reputation: nextReputation,
+    market: nextMarket,
     financialHistory: [...state.financialHistory, report],
     activeCrisisModalId: gameOutcome === 'playing' && nextCrisis ? nextCrisis.id : null,
     gameOutcome,

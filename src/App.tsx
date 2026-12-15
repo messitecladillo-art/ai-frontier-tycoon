@@ -24,6 +24,11 @@ const Lab4Alignment = React.lazy(() =>
 const Lab5AgentSandbox = React.lazy(() =>
   import('@/components/labs/Lab5AgentSandbox').then((m) => ({ default: m.Lab5AgentSandbox }))
 );
+const GlobalMarketTerminal = React.lazy(() =>
+  import('@/components/market/GlobalMarketTerminal').then((m) => ({
+    default: m.GlobalMarketTerminal,
+  }))
+);
 
 const LabLoadingFallback: React.FC = () => (
   <div className="flex min-h-[60vh] items-center justify-center">
@@ -74,6 +79,7 @@ export const App: React.FC = () => {
       )}
       {activeView !== 'world' && (
         <Suspense fallback={<LabLoadingFallback />}>
+          {activeView === 'market' && <GlobalMarketTerminal />}
           {activeView === 'lab0' && <Lab0Inference />}
           {activeView === 'lab1' && <Lab1Basics />}
           {activeView === 'lab2' && <Lab2DataPipeline />}

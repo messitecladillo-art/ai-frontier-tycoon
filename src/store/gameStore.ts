@@ -7,6 +7,11 @@ import { advanceWeekPure, createInitialGameState, getEffectiveCloudApiPrice } fr
 import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS } from '@/engine/game/scenarios';
 import { calculateJensenGpuQuote, COMPANY_SCENES } from '@/engine/game/worldData';
+import {
+  createInitialVirtualMarket,
+  MARKET_TX_FEE_RATE,
+  type ApiProviderId,
+} from '@/engine/game/virtualMarket';
 import type { CareerRoute, CompanyId, GameState, LabId, ViewMode, WorldSceneId } from '@/engine/game/types';
 
 interface GameActions {
@@ -25,6 +30,13 @@ interface GameActions {
   toggleContract: (contractId: string) => void;
   setDeployMode: (mode: 'cloud_api' | 'local_gpu') => void;
   unlockCodex: (ids: string[]) => void;
+
+  // Virtual AI Market Actions
+  setApiProvider: (providerId: ApiProviderId) => void;
+  toggleLeaseIdleGpu: () => void;
+  sellOwnedGpu: (gpuId: string) => { ok: boolean; message: string };
+  buyCompanyShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
+  sellCompanyShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
 
   applyLab0Result: (params: {
     temperature: number;
@@ -326,11 +338,13 @@ export const useGameStore = create<GameState & GameActions>()(
 
         const evt = pickWeeklyIndustryEvent(state.week);
         const safeCredits = Math.min(state.computeCredits, Math.max(0, creditsToSpend));
+        const liveGpuMult =
+          state.market?.gpuSpotMultiplier ?? (evt ? evt.gpuShopMultiplier : 1.0);
         const quote = calculateJensenGpuQuote(
           gpu.purchaseCostRmb,
           safeCredits,
           state.gpuDiscountUnlocked,
-          evt ? evt.gpuShopMultiplier : 1.0
+          liveGpuMult
         );
 
         if (state.cashRmb < quote.finalCashRmb) {
@@ -490,6 +504,165 @@ export const useGameStore = create<GameState & GameActions>()(
       unlockCodex: (ids) => {
         const state = get();
         set({ unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ids) });
+      },
+
+      setApiProvider: (providerId) => {
+        const state = get();
+        const provider = state.market.apiProviders.find((p) => p.id === providerId);
+        if (!provider) return;
+        pixelSfx.door();
+        set({
+          market: {
+            ...state.market,
+            activeApiProviderId: providerId,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `API 路由已切换至「${provider.name}」（现货 ¥${provider.spotPricePer1MTokensRmb}/1M Tok）`,
+            tone: 'cyan',
+          },
+        });
+      },
+
+      toggleLeaseIdleGpu: () => {
+        const state = get();
+        if (state.stack.ownedGpuIds.length === 0) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '机柜里还没有自有显卡，先去绿厂找皮衣老黄买一张卡再并网出租吧！',
+              tone: 'rose',
+            },
+          });
+          return;
+        }
+        const nextVal = !state.market.leaseIdleGpu;
+        pixelSfx.coin();
+        set({
+          market: {
+            ...state.market,
+            leaseIdleGpu: nextVal,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: nextVal
+              ? '⚡ 已开启闲置算力并网出租！每周按全球算力现货价自动结算出租收益'
+              : '已暂停闲置算力并网出租',
+            tone: nextVal ? 'emerald' : 'cyan',
+          },
+        });
+      },
+
+      sellOwnedGpu: (gpuId) => {
+        const state = get();
+        if (!state.stack.ownedGpuIds.includes(gpuId)) {
+          return { ok: false, message: '未持有该显卡' };
+        }
+        const quote = state.market.gpuQuotes.find((q) => q.gpuId === gpuId);
+        const resale = quote?.resaleValueRmb ?? 10000;
+        const remaining = state.stack.ownedGpuIds.filter((id) => id !== gpuId);
+        const nextActiveGpu =
+          state.stack.activeGpuId === gpuId ? remaining[0] ?? null : state.stack.activeGpuId;
+        const nextDeployMode =
+          remaining.length === 0 ? 'cloud_api' : state.stack.deployMode;
+
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb + resale,
+          stack: {
+            ...state.stack,
+            ownedGpuIds: remaining,
+            activeGpuId: nextActiveGpu,
+            deployMode: nextDeployMode,
+            isOom: remaining.length === 0 ? false : state.stack.isOom,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `已在二手算力交易所变现 ${quote?.name ?? gpuId}，回笼现金 +¥${resale.toLocaleString()}！`,
+            tone: 'amber',
+          },
+        });
+        return { ok: true, message: '变现成功' };
+      },
+
+      buyCompanyShares: (companyId, shares) => {
+        const state = get();
+        const qty = Math.max(1, Math.floor(shares));
+        const asset = state.market.companies[companyId];
+        if (!asset) return { ok: false, message: '未找到标的' };
+        const gross = asset.sharePriceRmb * qty;
+        const fee = Math.max(1, Math.round(gross * MARKET_TX_FEE_RATE));
+        const totalCost = gross + fee;
+        if (state.cashRmb < totalCost) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: `资金不足：买入 ${qty} 股 ${asset.ticker} 需 ¥${totalCost.toLocaleString()}（含 0.2% 手续费）`,
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '资金不足' };
+        }
+        const prevHolding = state.market.portfolio[companyId] ?? { shares: 0, avgCostRmb: 0 };
+        const nextShares = prevHolding.shares + qty;
+        const nextAvgCost = Number(
+          ((prevHolding.shares * prevHolding.avgCostRmb + totalCost) / nextShares).toFixed(2)
+        );
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb - totalCost,
+          market: {
+            ...state.market,
+            portfolio: {
+              ...state.market.portfolio,
+              [companyId]: { shares: nextShares, avgCostRmb: nextAvgCost },
+            },
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `买入 ${asset.ticker} (${asset.name}) ×${qty} 股，成交价 ¥${asset.sharePriceRmb}（总计 -¥${totalCost.toLocaleString()}）`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '买入成功' };
+      },
+
+      sellCompanyShares: (companyId, shares) => {
+        const state = get();
+        const prevHolding = state.market.portfolio[companyId];
+        const asset = state.market.companies[companyId];
+        if (!asset || !prevHolding || prevHolding.shares <= 0) {
+          return { ok: false, message: '无持仓可卖' };
+        }
+        const qty = Math.min(prevHolding.shares, Math.max(1, Math.floor(shares)));
+        const gross = asset.sharePriceRmb * qty;
+        const fee = Math.max(1, Math.round(gross * MARKET_TX_FEE_RATE));
+        const netProceeds = gross - fee;
+        const realizedPnl = Math.round(netProceeds - prevHolding.avgCostRmb * qty);
+        const remainingShares = prevHolding.shares - qty;
+        const nextPortfolio = { ...state.market.portfolio };
+        if (remainingShares <= 0) {
+          delete nextPortfolio[companyId];
+        } else {
+          nextPortfolio[companyId] = { ...prevHolding, shares: remainingShares };
+        }
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb + netProceeds,
+          market: {
+            ...state.market,
+            portfolio: nextPortfolio,
+            realizedTradingProfitRmb: state.market.realizedTradingProfitRmb + realizedPnl,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `卖出 ${asset.ticker} ×${qty} 股回款 +¥${netProceeds.toLocaleString()}（本笔盈亏 ${realizedPnl >= 0 ? '+' : ''}¥${realizedPnl.toLocaleString()}）`,
+            tone: realizedPnl >= 0 ? 'amber' : 'rose',
+          },
+        });
+        return { ok: true, message: '卖出成功' };
       },
 
       // ======================== Principle Layer CS336 Lab Write-backs ========================
@@ -704,6 +877,14 @@ export const useGameStore = create<GameState & GameActions>()(
     {
       name: 'ai-frontier-tycoon-v4-save',
       storage: createJSONStorage(() => getSafeStorage()),
+      merge: (persistedState, currentState) => {
+        const p = (persistedState as Partial<GameState>) ?? {};
+        return {
+          ...currentState,
+          ...p,
+          market: p.market?.companies ? p.market : createInitialVirtualMarket(),
+        };
+      },
     }
   )
 );

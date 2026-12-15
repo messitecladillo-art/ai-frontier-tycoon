@@ -41,7 +41,9 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
   const perkClaimed = company.perk ? gameState.claimedPerkIds.includes(company.perk.id) : true;
   const labDone = gameState.completedLabs[company.linkedLabId];
   const weeklyEvt = pickWeeklyIndustryEvent(gameState.week);
-  const gpuMarketMult = weeklyEvt ? weeklyEvt.gpuShopMultiplier : 1.0;
+  const gpuMarketMult =
+    gameState.market?.gpuSpotMultiplier ?? (weeklyEvt ? weeklyEvt.gpuShopMultiplier : 1.0);
+  const companyAsset = gameState.market?.companies?.[companyId];
 
   const [selectedOptId, setSelectedOptId] = React.useState<string | null>(null);
   const [wrongFeedback, setWrongFeedback] = React.useState<string | null>(null);
@@ -127,6 +129,24 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
               >
                 「{company.npcGreeting}」
               </div>
+              {companyAsset && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-300">
+                  <span className="bg-slate-900 px-1.5 py-0.5 font-black text-cyan-300">
+                    {companyAsset.ticker} ¥{companyAsset.sharePriceRmb}
+                  </span>
+                  <span
+                    className={
+                      companyAsset.weeklyChangePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    }
+                  >
+                    {companyAsset.weeklyChangePct >= 0 ? '+' : ''}
+                    {companyAsset.weeklyChangePct}%
+                  </span>
+                  <span className="text-slate-400">
+                    虚拟估值 ${companyAsset.valuationBillionUsd}B · {companyAsset.driverTag}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 

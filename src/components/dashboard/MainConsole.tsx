@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Coins,
   FastForward,
+  Globe,
   Lock,
   Newspaper,
   RotateCcw,
@@ -21,6 +22,12 @@ import {
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from '@/engine/game/scenarios';
+import {
+  getActiveApiProviderSpec,
+  getGlobalAiMarketCapTrillionUsd,
+  getPortfolioSummary,
+  WORLD_EPOCHS,
+} from '@/engine/game/virtualMarket';
 import { ALL_COMPANIES, COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
 import { useGameStore } from '@/store/gameStore';
@@ -43,6 +50,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const preview = previewWeeklyEconomics(state);
   const profile = ROUTE_PROFILES[state.route];
   const weeklyNews = pickWeeklyIndustryEvent(state.week);
+  const epoch = WORLD_EPOCHS[state.market.epochIndex] ?? WORLD_EPOCHS[0];
+  const globalCapT = getGlobalAiMarketCapTrillionUsd(state.market);
+  const portfolio = getPortfolioSummary(state.market);
+  const activeProvider = getActiveApiProviderSpec(state.market);
+  const marqueeTickers = (['nvidia', 'openai', 'deepseek', 'anthropic', 'qwen', 'xai'] as CompanyId[]).map(
+    (cid) => state.market.companies[cid]
+  );
 
   const availableContracts = CONTRACT_CATALOG.filter(
     (c) => (c.routeFilter === 'both' || c.routeFilter === state.route) && c.minWeek <= state.week + 2
@@ -122,6 +136,20 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
 
           <button
             type="button"
+            onClick={() => state.setActiveView('market')}
+            className="pixel-btn-cyan flex items-center gap-1.5 px-2.5 py-2 text-xs font-black cursor-pointer"
+          >
+            <Globe className="h-4 w-4" />
+            <span>
+              交易所
+              {portfolio.holdingCount > 0
+                ? ` (¥${portfolio.totalMarketValueRmb.toLocaleString()})`
+                : ''}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenPassport}
             className="pixel-btn flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold text-cyan-200 cursor-pointer"
           >
@@ -167,6 +195,51 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
           </button>
         </div>
       </header>
+
+      {/* Live Virtual AI Market & Macro Civilization Ticker Ribbon */}
+      <div className="pixel-panel flex flex-wrap items-center justify-between gap-2.5 border-cyan-500/40 px-3.5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="font-pixel bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
+            {epoch.code}
+          </span>
+          <span className="font-black text-white">{epoch.title}</span>
+          <span className="font-mono text-[11px] text-slate-300">
+            总市值 <strong className="text-cyan-300">${globalCapT}T</strong>
+          </span>
+          <span className="font-mono text-[11px] text-slate-300">
+            算力指数 <strong className="text-lime-300">{state.market.globalComputeIndex}</strong>
+          </span>
+          <span className="font-mono text-[11px] text-slate-300">
+            Token 均价{' '}
+            <strong className="text-amber-300">¥{state.market.tokenPriceIndexRmb}/1M</strong>
+          </span>
+          <span className="font-mono text-[11px] text-slate-300">
+            路由 <strong className="text-emerald-300">{activeProvider.modelTag}</strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden items-center gap-2 font-mono text-[11px] xl:flex">
+            {marqueeTickers.map((t) => (
+              <span key={t.ticker} className="bg-slate-900/90 px-1.5 py-0.5">
+                <strong className="text-slate-200">{t.ticker}</strong>{' '}
+                <span className={t.weeklyChangePct >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                  ¥{t.sharePriceRmb} ({t.weeklyChangePct >= 0 ? '+' : ''}
+                  {t.weeklyChangePct}%)
+                </span>
+              </span>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => state.setActiveView('market')}
+            className="pixel-btn-cyan flex items-center gap-1 px-2.5 py-1 text-[11px] font-black cursor-pointer"
+          >
+            <span>进入全球交易所</span>
+            <ArrowRight className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
 
       {/* Weekly Dynamic Global AI Industry Black-Swan News Ticker */}
       {weeklyNews && (
@@ -263,7 +336,12 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
                 </div>
                 {preview.eventBonusRmb > 0 && (
                   <div className="flex justify-between text-lime-300">
-                    <span>+ 本周行业红利加成</span>
+                    <span>
+                      + 行业红利与算力出租
+                      {preview.gpuLeaseIncomeRmb && preview.gpuLeaseIncomeRmb > 0
+                        ? ` (含并网 ¥${preview.gpuLeaseIncomeRmb.toLocaleString()})`
+                        : ''}
+                    </span>
                     <span>+¥{preview.eventBonusRmb.toLocaleString()}</span>
                   </div>
                 )}
@@ -272,7 +350,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
                     -{' '}
                     {state.stack.deployMode === 'local_gpu'
                       ? '本地显卡电费与折旧'
-                      : `云 API 账单 (折扣-${state.stack.apiDiscountPct}%)`}
+                      : `云 API [${preview.activeProviderName ?? '标准路由'}] (折-${state.stack.apiDiscountPct}%)`}
                   </span>
                   <span>-¥{preview.apiOrComputeCostRmb.toLocaleString()}</span>
                 </div>
