@@ -22,6 +22,11 @@ import {
 } from '@/engine/game/worldData';
 import type { CharacterSpriteId, CompanyId, GameState, LabId, WorldSceneId } from '@/engine/game/types';
 import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
+import {
+  findClickedHotspot,
+  resolveHotspotClickMode,
+  type ClickBox,
+} from '@/engine/world/hotspotHitTest';
 import { drawHqBespokeAtmosphere } from '@/engine/world/hqAtmosphereRenderer';
 import {
   drawLivingTownBackgroundLife,
@@ -78,6 +83,8 @@ interface InteractiveHotspot {
   y: number;
   rx: number;
   ry: number;
+  clickBox?: ClickBox;
+  maxAutoTriggerDist?: number;
   label: string;
   accent: string;
   action: () => void;
@@ -165,6 +172,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   );
   const [fadeAlpha, setFadeAlpha] = React.useState(0);
   const [touchPadVisible, setTouchPadVisible] = React.useState(false);
+  const [hoverInteractive, setHoverInteractive] = React.useState(false);
   const outfitRef = React.useRef(getOutfitDef(getActiveOutfitId()));
   const reducedMotionRef = React.useRef(loadPlayerPrefs().reducedMotion);
 
@@ -252,6 +260,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     lastCredits: gameState.computeCredits,
     lastScene: gameState.currentScene,
     sceneEnteredAt: 0,
+    hoveredSpotId: null as string | null,
   });
 
   // Gentle Stardew real-time clock progression (pauses automatically when browser tab is hidden)
@@ -302,6 +311,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       a.npcY = 254;
       a.lastScene = gameState.currentScene;
       a.sceneEnteredAt = performance.now();
+      a.hoveredSpotId = null;
+      setHoverInteractive(false);
       setPromptHint(null);
       return () => window.clearTimeout(t);
     }
@@ -348,30 +359,33 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       const scene = gs.currentScene;
       if (scene === 'home') {
         const stage = getHomeStage(gs);
+        const plantX = stage === 1 ? 250 : 212;
         return [
           {
             id: 'bed',
             x: 92,
             y: 238,
-            rx: 52,
-            ry: 40,
+            rx: 42,
+            ry: 28,
+            clickBox: { left: 24, right: 146, top: 156, bottom: 242 },
             label: '🛏 躺下睡觉（结算本周并恢复 100 精力）',
             accent: '#38bdf8',
             action: handleSleepTransition,
           },
           {
             id: 'plant',
-            x: stage === 1 ? 250 : 212,
+            x: plantX,
             y: 218,
-            rx: 34,
-            ry: 32,
+            rx: 24,
+            ry: 22,
+            clickBox: { left: plantX - 26, right: plantX + 26, top: 124, bottom: 212 },
             label: '🌿 给龟背竹浇晨露 (+12精力)',
             accent: '#34d399',
             action: () => {
               onWaterPlant();
               actorsRef.current.floatingTags.push({
                 id: performance.now() + 9,
-                x: stage === 1 ? 250 : 212,
+                x: plantX,
                 y: 184,
                 text: '🌿 +12 精力',
                 color: '#34d399',
@@ -381,40 +395,44 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           },
           {
             id: 'desk',
-            x: 340,
-            y: 224,
-            rx: 56,
-            ry: 34,
+            x: 354,
+            y: 222,
+            rx: 42,
+            ry: 24,
+            clickBox: { left: 302, right: 410, top: 104, bottom: 216 },
             label: '💻 星屿电脑（协作、项目、订单与邮箱）',
             accent: '#f472b6',
             action: onOpenWorkstation,
           },
           {
             id: 'mementos',
-            x: 340,
+            x: 356,
             y: 196,
-            rx: 54,
-            ry: 20,
+            rx: 42,
+            ry: 16,
+            clickBox: { left: 306, right: 410, top: 76, bottom: 103 },
             label: '🏆 查看记忆信物陈列架与 14 位好友羁绊',
             accent: '#fbbf24',
             action: onOpenMementos,
           },
           {
             id: 'rack',
-            x: 456,
+            x: 464,
             y: 222,
-            rx: 42,
-            ry: 34,
+            rx: 32,
+            ry: 24,
+            clickBox: { left: 432, right: 496, top: 124, bottom: 216 },
             label: '🖥 检修老黄显卡机柜 (Lab 3 显存与缩放)',
             accent: '#84cc16',
             action: () => onEnterLab('lab3'),
           },
           {
             id: 'exchange',
-            x: 554,
+            x: 558,
             y: 222,
-            rx: 46,
-            ry: 36,
+            rx: 36,
+            ry: 24,
+            clickBox: { left: 520, right: 598, top: 138, bottom: 206 },
             label: '📈 打开全球智算虚拟交易所',
             accent: '#22d3ee',
             action: onOpenMarket,
@@ -425,8 +443,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
                   id: 'cat_turing',
                   x: 224,
                   y: 296,
-                  rx: 28,
-                  ry: 24,
+                  rx: 22,
+                  ry: 18,
+                  clickBox: { left: 204, right: 244, top: 274, bottom: 306 },
                   label: gs.pettedCatToday
                     ? '🐱 撸一撸呼噜中的橘猫「图灵」'
                     : '🐱 撸一撸橘猫「图灵」(+15精力 & +20⚡)',
@@ -447,10 +466,11 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             : []),
           {
             id: 'mailbox',
-            x: 222,
-            y: 326,
-            rx: 42,
-            ry: 24,
+            x: 186,
+            y: 274,
+            rx: 32,
+            ry: 18,
+            clickBox: { left: 136, right: 236, top: 254, bottom: 282 },
             label:
               getUnreadMailboxCount(gs) > 0
                 ? `📬 拆开门口信箱 (${getUnreadMailboxCount(gs)} 封未读来信！)`
@@ -461,9 +481,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           {
             id: 'exit_town',
             x: 320,
-            y: 332,
-            rx: 56,
-            ry: 24,
+            y: 314,
+            rx: 44,
+            ry: 16,
+            clickBox: { left: 270, right: 370, top: 288, bottom: 322 },
             label: '🚪 出门前往小镇（三区快轨 / 咖啡馆 / 喷泉广场）',
             accent: '#fbbf24',
             action: onOpenMap,
@@ -484,8 +505,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             id: 'gate_left',
             x: 30,
             y: 266,
-            rx: 38,
-            ry: 58,
+            rx: 26,
+            ry: 26,
+            clickBox: { left: 4, right: 76, top: 246, bottom: 278 },
+            maxAutoTriggerDist: 115,
             label:
               scene === 'street_west'
                 ? '🏠 返回温馨小窝基地'
@@ -505,9 +528,17 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           ...list.map((c) => ({
             id: `company_${c.id}`,
             x: STREET_DOOR_X[c.id],
-            y: 242,
-            rx: scene === 'street_frontier' ? 76 : 62,
-            ry: 46,
+            y: 240,
+            rx: 32,
+            ry: 20,
+            // Tight doorway + storefront plaque box only — never bleeds down onto the brick sidewalk!
+            clickBox: {
+              left: STREET_DOOR_X[c.id] - 32,
+              right: STREET_DOOR_X[c.id] + 32,
+              top: 126,
+              bottom: 226,
+            },
+            maxAutoTriggerDist: 105,
             label: `推门进入 ${c.name}（拜访 ${c.npcName}）`,
             accent: c.accentColor,
             action: () => onEnterScene(c.id),
@@ -516,8 +547,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             id: 'gate_right',
             x: STREET_WORLD_W - 30,
             y: 266,
-            rx: 38,
-            ry: 58,
+            rx: 26,
+            ry: 26,
+            clickBox: { left: STREET_WORLD_W - 76, right: STREET_WORLD_W - 4, top: 246, bottom: 278 },
+            maxAutoTriggerDist: 115,
             label:
               scene === 'street_west'
                 ? '🏮 乘快轨去 东区·江南智算长街'
@@ -544,28 +577,34 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             id: 'cafe_barista',
             x: 320,
             y: 210,
-            rx: 76,
-            ry: 36,
+            rx: 56,
+            ry: 24,
+            clickBox: { left: 220, right: 420, top: 132, bottom: 214 },
             label: '☕ 星光吧台（手冲美式提神 / 购入掌门人最爱礼物）',
             accent: '#f59e0b',
             action: onOpenCafeShop,
           },
-          ...crossovers.map((co, idx) => ({
-            id: `cafe_table_${idx}`,
-            x: idx === 0 ? 156 : 496,
-            y: 290,
-            rx: 72,
-            ry: 46,
-            label: `☕ 旁听夜谈：${co.title}`,
-            accent: '#fbbf24',
-            action: () => onOpenCafeCrossover(co),
-          })),
+          ...crossovers.map((co, idx) => {
+            const tableX = idx === 0 ? 156 : 496;
+            return {
+              id: `cafe_table_${idx}`,
+              x: tableX,
+              y: 288,
+              rx: 54,
+              ry: 28,
+              clickBox: { left: tableX - 58, right: tableX + 58, top: 200, bottom: 296 },
+              label: `☕ 旁听夜谈：${co.title}`,
+              accent: '#fbbf24',
+              action: () => onOpenCafeCrossover(co),
+            };
+          }),
           {
             id: 'exit_cafe',
-            x: 310,
-            y: 332,
-            rx: 64,
-            ry: 24,
+            x: 320,
+            y: 312,
+            rx: 44,
+            ry: 16,
+            clickBox: { left: 264, right: 376, top: 296, bottom: 324 },
             label: '🚪 离开星光咖啡馆（打开小镇快轨）',
             accent: '#fbbf24',
             action: onOpenMap,
@@ -583,8 +622,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             id: 'plaza_stage',
             x: 320,
             y: 184,
-            rx: 94,
-            ry: 32,
+            rx: 64,
+            ry: 22,
+            clickBox: { left: 250, right: 390, top: 112, bottom: 184 },
             label: fest
               ? `🎉 登上庆典舞台：${fest.title}！`
               : '⛲ 喷泉广场舞台（每逢第 3/6/9/12 周举办盛大 AI 节日）',
@@ -593,12 +633,15 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           },
           ...visitors.map((vid, i) => {
             const c = COMPANY_SCENES[vid];
+            const vx = Math.round(startX + i * gap);
+            const vy = 204 + (i % 2) * 4;
             return {
               id: `plaza_visitor_${vid}`,
-              x: Math.round(startX + i * gap),
-              y: 204 + (i % 2) * 4,
-              rx: 26,
-              ry: 30,
+              x: vx,
+              y: vy,
+              rx: 22,
+              ry: 22,
+              clickBox: { left: vx - 20, right: vx + 20, top: vy - 54, bottom: vy + 4 },
               label: `💬 与广场上的「${c.npcName}」打招呼`,
               accent: c.accentColor,
               action: () => onTalkToFounder(vid),
@@ -607,9 +650,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           {
             id: 'plaza_bulletin',
             x: 112,
-            y: 266,
-            rx: 46,
-            ry: 34,
+            y: 256,
+            rx: 34,
+            ry: 22,
+            clickBox: { left: 66, right: 158, top: 210, bottom: 258 },
             label:
               getPendingBulletinCount(gs) > 0
                 ? `📋 智算小镇公告栏 (${getPendingBulletinCount(gs)} 个本周悬赏待接！)`
@@ -620,29 +664,34 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           {
             id: 'plaza_arena',
             x: 526,
-            y: 266,
-            rx: 48,
-            ry: 34,
+            y: 256,
+            rx: 34,
+            ry: 22,
+            clickBox: { left: 480, right: 572, top: 210, bottom: 258 },
             label: `⚔️ 智算盲测擂台赛 (${(gs.solvedArenaIds ?? []).length}/${ARENA_BATTLE_CASES.length} 场 · 揪出 AI 漏洞赢奖金)`,
             accent: '#38bdf8',
             action: onOpenArenaBattle,
           },
           {
             id: 'exit_plaza_home',
-            x: 88,
-            y: 332,
-            rx: 56,
-            ry: 24,
+            x: 74,
+            y: 276,
+            rx: 36,
+            ry: 16,
+            clickBox: { left: 34, right: 114, top: 262, bottom: 290 },
+            maxAutoTriggerDist: 115,
             label: '🏠 返回温馨小窝基地',
             accent: '#38bdf8',
             action: () => onEnterScene('home'),
           },
           {
             id: 'exit_plaza_cafe',
-            x: 548,
-            y: 332,
-            rx: 68,
-            ry: 24,
+            x: 562,
+            y: 276,
+            rx: 42,
+            ry: 16,
+            clickBox: { left: 512, right: 612, top: 262, bottom: 290 },
+            maxAutoTriggerDist: 115,
             label: '☕ 走进 星光 AI 咖啡馆（大佬夜谈）',
             accent: '#f59e0b',
             action: () => onEnterScene('starlight_cafe'),
@@ -660,23 +709,27 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           : 'street_frontier';
 
       const exhibit = HQ_EXHIBITS[scene];
+      const exX = Math.min(206, exhibit.x);
       return [
         {
           id: 'exit_street',
           x: 96,
           y: 224,
-          rx: 46,
-          ry: 44,
+          rx: 34,
+          ry: 26,
+          clickBox: { left: 56, right: 136, top: 164, bottom: 228 },
+          maxAutoTriggerDist: 120,
           label: '← 推门回到大街',
           accent: '#94a3b8',
           action: () => onEnterScene(backStreet),
         },
         {
           id: 'inspect_exhibit',
-          x: exhibit.x,
+          x: exX,
           y: exhibit.y,
-          rx: exhibit.rx,
-          ry: exhibit.ry,
+          rx: 32,
+          ry: 24,
+          clickBox: { left: exX - 38, right: exX + 38, top: exhibit.y - 48, bottom: exhibit.y + 8 },
           label: exhibit.tagLabel,
           accent: '#fbbf24',
           action: () => onInspectExhibit(company.id),
@@ -685,8 +738,14 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           id: 'talk_founder',
           x: actorsRef.current.npcX,
           y: actorsRef.current.npcY,
-          rx: 58,
-          ry: 46,
+          rx: 38,
+          ry: 28,
+          clickBox: {
+            left: actorsRef.current.npcX - 28,
+            right: actorsRef.current.npcX + 28,
+            top: actorsRef.current.npcY - 82,
+            bottom: actorsRef.current.npcY + 6,
+          },
           label: `💬 与「${company.npcName}」交谈（故事 / 委托 / 福利）`,
           accent: company.accentColor,
           action: () => onTalkToFounder(company.id),
@@ -695,8 +754,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           id: 'lab_portal',
           x: 542,
           y: 224,
-          rx: 52,
-          ry: 44,
+          rx: 36,
+          ry: 26,
+          clickBox: { left: 498, right: 586, top: 162, bottom: 232 },
+          maxAutoTriggerDist: 120,
           label: `🔍 推开原理传送门 (${company.linkedLabId.toUpperCase()})`,
           accent: '#c084fc',
           action: () => onEnterLab(company.linkedLabId),
@@ -727,10 +788,13 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   const getHotspots = React.useCallback((gs:GameState)=>{
     const spots=getSceneSpots(gs);
     const phone=phoneStand(gs);
-    if(phone)spots.unshift({id:'local-phone',x:phone.x,y:phone.y,rx:17,ry:17,
+    if(phone)spots.unshift({id:'local-phone',x:phone.x,y:phone.y,rx:16,ry:16,
+      clickBox:{left:phone.x-16,right:phone.x+16,top:phone.y-(phone.public?56:24),bottom:phone.y+4},
       label:phone.public?'使用广场公用电话':'使用家用座机',accent:'#f6bb8b',action:()=>onUsePhone(phone.public?'public':'fixed')});
     const meeting=nearbyMeeting(gs);
-    if(meeting)spots.unshift({id:'friend-'+meeting.id,...meetPoint,rx:22,ry:16,label:'与'+contactName(gs.comms,meeting.person)+'见面',accent:'#fec58d',action:()=>onMeetFriend(meeting.id)});
+    if(meeting)spots.unshift({id:'friend-'+meeting.id,...meetPoint,rx:22,ry:16,
+      clickBox:{left:meetPoint.x-22,right:meetPoint.x+22,top:meetPoint.y-68,bottom:meetPoint.y+4},
+      label:'与'+contactName(gs.comms,meeting.person)+'见面',accent:'#fec58d',action:()=>onMeetFriend(meeting.id)});
     return spots;
   },[getSceneSpots,onUsePhone,onMeetFriend]);
 
@@ -830,6 +894,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         if (a.keys.down) dy += 1;
 
         if (dx !== 0 || dy !== 0) {
+          // Manual WASD input immediately cancels any prior click-to-walk / auto-enter target
+          a.targetX = null;
+          a.targetY = null;
+          a.pendingAction = null;
           const mag = Math.hypot(dx, dy);
           a.px = Math.max(minX, Math.min(maxX, a.px + (dx / mag) * 155 * dt));
           a.py = Math.max(minY, Math.min(maxY, a.py + (dy / mag) * 114 * dt));
@@ -941,8 +1009,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       }
 
       // 2. Scene-Specific Dynamic Props / Tickers / Trophy Shelf
+      const activeZoneId = a.hoveredSpotId ?? hitSpot?.id ?? null;
       if (gs.currentScene === 'home') {
-        drawHomeDynamicOverlays(ctx, gs, now, hitSpot?.id ?? null);
+        drawHomeDynamicOverlays(ctx, gs, now, activeZoneId);
         // Stardew pulsing unread letter alert cleanly above the bottom dock
         const unreadMail = getUnreadMailboxCount(gs);
         if (unreadMail > 0 && !blockedRef.current) {
@@ -956,7 +1025,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             : gs.currentScene === 'street_east'
             ? 'east'
             : 'frontier';
-        drawStreetDynamicOverlays(ctx, distKey, gs, now, a.camX, hitSpot?.id ?? null);
+        drawStreetDynamicOverlays(ctx, distKey, gs, now, a.camX, activeZoneId);
       } else {
         drawInteriorDynamicOverlays(
           ctx,
@@ -964,7 +1033,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           isCompanyScene(gs.currentScene) ? COMPANY_SCENES[gs.currentScene] : null,
           gs,
           now,
-          hitSpot?.id ?? null
+          activeZoneId
         );
       }
 
@@ -1296,21 +1365,59 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [getHotspots]);
 
+  const resolvePointerWorld = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const scale = Math.min(rect.width / RPG_W, rect.height / RPG_H);
+    const viewX = (e.clientX - rect.left - (rect.width - RPG_W * scale) / 2) / scale;
+    const viewY = (e.clientY - rect.top - (rect.height - RPG_H * scale) / 2) / scale;
+    if (viewX < 0 || viewY < 0 || viewX >= RPG_W || viewY >= RPG_H) return null;
+    const a = actorsRef.current;
+    return { viewX, viewY, worldX: viewX + a.camX, worldY: viewY };
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const a = actorsRef.current;
+    if (blockedRef.current) {
+      if (a.hoveredSpotId !== null) {
+        a.hoveredSpotId = null;
+        setHoverInteractive(false);
+      }
+      return;
+    }
+    const pt = resolvePointerWorld(e);
+    if (!pt) {
+      if (a.hoveredSpotId !== null) {
+        a.hoveredSpotId = null;
+        setHoverInteractive(false);
+      }
+      return;
+    }
+    const onStreet = isStreetScene(gameState.currentScene);
+    const onMinimap = onStreet && pt.viewX >= 204 && pt.viewX <= 436 && pt.viewY >= 26 && pt.viewY <= 52;
+    const onBot = Math.abs(pt.worldX - a.botX) <= 22 && Math.abs(pt.worldY - (a.botY - 26)) <= 28;
+    const hovered = findClickedHotspot(getHotspots(gameState), pt.worldX, pt.worldY);
+    const nextId = hovered?.id ?? null;
+    a.hoveredSpotId = nextId;
+    const isInteractive = Boolean(nextId || onMinimap || onBot);
+    setHoverInteractive((prev) => (prev === isInteractive ? prev : isInteractive));
+  };
+
+  const handleCanvasMouseLeave = () => {
+    actorsRef.current.hoveredSpotId = null;
+    setHoverInteractive(false);
+  };
+
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     ensureAudioUnlocked();
     if (blockedRef.current) return;
 
-    const rect = e.currentTarget.getBoundingClientRect();
-    const scale=Math.min(rect.width/RPG_W,rect.height/RPG_H);
-    const viewX=(e.clientX-rect.left-(rect.width-RPG_W*scale)/2)/scale;
-    const viewY=(e.clientY-rect.top-(rect.height-RPG_H*scale)/2)/scale;
-    if(viewX<0||viewY<0||viewX>=RPG_W||viewY>=RPG_H)return;
+    const pt = resolvePointerWorld(e);
+    if (!pt) return;
+    const { viewX, viewY, worldX, worldY } = pt;
     const a = actorsRef.current;
-    const worldX = viewX + a.camX;
-    const worldY = viewY;
 
     // Pet companion bot on direct click!
-    if (Math.abs(worldX - a.botX) <= 24 && Math.abs(worldY - (a.botY - 26)) <= 32) {
+    if (Math.abs(worldX - a.botX) <= 22 && Math.abs(worldY - (a.botY - 26)) <= 28) {
       onPetBot();
       a.floatingTags.push({
         id: performance.now() + 7,
@@ -1325,7 +1432,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
     const onStreet = isStreetScene(gameState.currentScene);
     // Clickable 960px Top-Center Street Minimap Fast-Walk!
-    if (onStreet && viewX >= 204 && viewX <= 436 && viewY >= 8 && viewY <= 34) {
+    if (onStreet && viewX >= 204 && viewX <= 436 && viewY >= 26 && viewY <= 52) {
       const ratio = Math.max(0, Math.min(1, (viewX - 214) / 212));
       const destX = Math.max(36, Math.min(STREET_WORLD_W - 36, Math.round(ratio * STREET_WORLD_W)));
       pixelSfx.door();
@@ -1338,22 +1445,22 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
     const worldW = onStreet ? STREET_WORLD_W : RPG_W;
     const spots = getHotspots(gameState);
-    const hit = spots.find(
-      (z) => Math.abs(z.x - worldX) <= z.rx && Math.abs(z.y - worldY) <= z.ry + 36
-    );
+    const hit = findClickedHotspot(spots, worldX, worldY);
     const minY = onStreet ? 236 : gameState.currentScene === 'festival_plaza' ? 204 : 210;
     const maxY = onStreet ? 324 : 334;
     const clampedX = Math.max(onStreet ? 26 : 52, Math.min(onStreet ? worldW - 26 : RPG_W - 52, worldX));
     const clampedY = Math.max(minY, Math.min(maxY, worldY));
 
     if (hit) {
-      if (Math.abs(a.px - hit.x) <= hit.rx + 14 && Math.abs(a.py - hit.y) <= hit.ry + 18) {
+      const mode = resolveHotspotClickMode(a.px, a.py, hit);
+      if (mode === 'trigger_now') {
         a.pendingAction = null;
         hit.action();
       } else {
         a.targetX = hit.x;
         a.targetY = Math.max(minY, Math.min(maxY, hit.y));
-        a.pendingAction = hit.action;
+        a.pendingAction = mode === 'walk_and_trigger' ? hit.action : null;
+        a.ripples.push({ x: hit.x, y: a.targetY, bornAt: performance.now() });
       }
     } else {
       a.pendingAction = null;
@@ -1371,7 +1478,11 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         width={RPG_W}
         height={RPG_H}
         onClick={handleCanvasClick}
-        className="pixelated mx-auto block h-full w-full cursor-pointer object-contain"
+        onMouseMove={handleCanvasMouseMove}
+        onMouseLeave={handleCanvasMouseLeave}
+        className={`pixelated mx-auto block h-full w-full object-contain ${
+          hoverInteractive ? 'cursor-pointer' : 'cursor-default'
+        }`}
       />
 
       {/* Smooth Fade Curtain */}
