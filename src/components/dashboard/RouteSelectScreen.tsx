@@ -40,7 +40,16 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({ onStart })
   const profile = ROUTE_PROFILES[selectedRoute];
 
   return (
-    <div className="bg-pixel-grid flex min-h-screen flex-col items-center justify-center px-4 py-6">
+    <div
+      className="relative flex min-h-screen flex-col items-center justify-center px-4 py-6"
+      style={{
+        backgroundImage:
+          'linear-gradient(180deg, rgba(10,14,28,0.82) 0%, rgba(12,16,32,0.92) 55%, rgba(8,11,22,0.96) 100%), url(/scenes/plaza_festival.png)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        imageRendering: 'pixelated',
+      }}
+    >
       <div className="w-full max-w-6xl">
         {/* Hero Title & Full 16-Cast Realistic Pixel Showcase */}
         <div className="pixel-panel mb-5 p-5 text-center">

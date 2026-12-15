@@ -2,7 +2,9 @@ import React from 'react';
 import {
   BookOpen,
   Briefcase,
+  Calendar,
   CheckCircle2,
+  Coffee,
   Coins,
   Compass,
   Globe,
@@ -14,6 +16,7 @@ import {
   Music,
   Rocket,
   RotateCcw,
+  Sparkles,
   Sun,
   Sunrise,
   Sunset,
@@ -26,6 +29,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
+import {
+  getActiveTownFestival,
+  getSceneDisplayTitle,
+  TOWN_FESTIVALS,
+  type CafeCrossoverScene,
+} from '@/engine/game/npcSchedule';
 import { CONTRACT_CATALOG, ROUTE_PROFILES } from '@/engine/game/scenarios';
 import {
   computePlayerValuation,
@@ -65,6 +74,9 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
   const state = useGameStore();
   const [drawer, setDrawer] = React.useState<OverlayDrawer>('none');
   const [talkingCompanyId, setTalkingCompanyId] = React.useState<CompanyId | null>(null);
+  const [activeCrossover, setActiveCrossover] = React.useState<CafeCrossoverScene | null>(null);
+  const [crossoverLineIdx, setCrossoverLineIdx] = React.useState(0);
+  const [festivalModalOpen, setFestivalModalOpen] = React.useState(false);
 
   const preview = previewWeeklyEconomics(state);
   const profile = ROUTE_PROFILES[state.route];
@@ -93,10 +105,14 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
   const period = getTimePeriod(state.timeOfDayMinutes);
   const clockStr = formatGameClock(state.timeOfDayMinutes);
   const insideCompany = isCompanyScene(state.currentScene);
+  const activeFestival = getActiveTownFestival(state.week);
+  const festivalClaimed = state.claimedFestivalWeeks.includes(state.week);
 
   // Close dialogue automatically if scene changes
   React.useEffect(() => {
     setTalkingCompanyId(null);
+    setActiveCrossover(null);
+    setFestivalModalOpen(false);
     if (drawer === 'mission') setDrawer('none');
   }, [state.currentScene]);
 
@@ -104,16 +120,9 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
     (c) => (c.routeFilter === 'both' || c.routeFilter === state.route) && c.minWeek <= state.week + 2
   );
 
-  const sceneLabel =
-    state.currentScene === 'home'
-      ? '温馨小窝基地'
-      : state.currentScene === 'street_west'
-      ? '西区 · 硅谷算力大道'
-      : state.currentScene === 'street_east'
-      ? '东区 · 东方智算大道'
-      : state.currentScene === 'street_frontier'
-      ? '先锋区 · 超算多模态港'
-      : COMPANY_SCENES[state.currentScene].name;
+  const sceneLabel = isCompanyScene(state.currentScene)
+    ? COMPANY_SCENES[state.currentScene].name
+    : getSceneDisplayTitle(state.currentScene);
 
   const PeriodIcon =
     period === 'morning'
@@ -126,6 +135,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
 
   const anyOverlayOpen =
     drawer !== 'none' ||
+    activeCrossover !== null ||
+    festivalModalOpen ||
     state.activeCutsceneId !== null ||
     state.pendingWeeklyReportWeek !== null ||
     state.gameOutcome !== 'playing';
@@ -135,14 +146,20 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
       {/* FULL-SCREEN 16:9 2D PIXEL OPEN-WORLD RPG */}
       <FullScreenRpgWorld
         gameState={state}
-        dialogueOpen={talkingCompanyId !== null}
+        dialogueOpen={talkingCompanyId !== null || activeCrossover !== null}
         overlayBlocked={anyOverlayOpen}
         onEnterScene={state.enterScene}
         onEnterLab={state.setActiveView}
         onOpenMarket={() => state.setActiveView('market')}
         onOpenWorkstation={() => setDrawer('workstation')}
         onOpenMementos={() => setDrawer('mementos')}
+        onOpenMap={() => setDrawer('map')}
         onTalkToFounder={(cid) => setTalkingCompanyId(cid)}
+        onOpenCafeCrossover={(co) => {
+          setActiveCrossover(co);
+          setCrossoverLineIdx(0);
+        }}
+        onOpenFestivalStage={() => setFestivalModalOpen(true)}
         onSleepInBed={state.sleepInBedToAdvanceWeek}
         onWaterPlant={state.waterStudioPlant}
         onPetBot={state.petCompanionBot}
@@ -215,6 +232,26 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
             </>
           )}
         </div>
+
+        {/* Live Stardew Town Festival Ribbon */}
+        {activeFestival && !festivalClaimed && (
+          <button
+            type="button"
+            onClick={() => {
+              if (state.currentScene === 'festival_plaza') {
+                setFestivalModalOpen(true);
+              } else {
+                state.enterScene('festival_plaza');
+              }
+            }}
+            className="pixel-panel-amber pointer-events-auto inline-flex w-fit items-center gap-1.5 bg-[#1b1408]/95 px-2.5 py-1 text-[11px] font-black text-amber-200 hover:text-white cursor-pointer animate-pulse"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+            <span>
+              本周喷泉广场盛典：{activeFestival.title}（点此前往领津贴！）
+            </span>
+          </button>
+        )}
       </div>
 
       {/* ================= DIEGETIC STARDEW-STYLE TOP-RIGHT HOTBAR ================= */}
@@ -328,19 +365,261 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
       )}
 
       {/* ================= CLASSIC RPG BOTTOM DIALOGUE BOX ================= */}
-      {talkingCompanyId && insideCompany && drawer === 'none' && (
+      {talkingCompanyId && drawer === 'none' && (
         <RpgDialogueBox
           companyId={talkingCompanyId}
           gameState={state}
           onClose={() => setTalkingCompanyId(null)}
           onChatHeart={state.chatWithFounder}
-          onOpenMissionModal={() => setDrawer('mission')}
+          onOpenMissionModal={() => {
+            if (!insideCompany) {
+              const target = talkingCompanyId;
+              state.enterScene(target);
+              window.setTimeout(() => setDrawer('mission'), 60);
+            } else {
+              setDrawer('mission');
+            }
+          }}
           onClaimPerk={state.claimCompanyPerk}
           onEnterLab={(lab) => {
             setTalkingCompanyId(null);
             state.setActiveView(lab);
           }}
         />
+      )}
+
+      {/* ================= STARLIGHT AI CAFE CROSSOVER DIALOGUE ================= */}
+      {activeCrossover && (() => {
+        const [leftId, rightId] = activeCrossover.participants;
+        const leftComp = COMPANY_SCENES[leftId];
+        const rightComp = COMPANY_SCENES[rightId];
+        const currentLine =
+          activeCrossover.dialogueLines[crossoverLineIdx] ??
+          activeCrossover.dialogueLines[activeCrossover.dialogueLines.length - 1];
+        const speakerComp = COMPANY_SCENES[currentLine.speakerId];
+        const isLastLine = crossoverLineIdx >= activeCrossover.dialogueLines.length - 1;
+        const alreadySeen = state.seenCafeCrossoverIds.includes(activeCrossover.id);
+
+        return (
+          <div className="fixed inset-x-0 bottom-3 z-40 mx-auto max-w-4xl px-3">
+            <div className="pixel-panel-amber bg-[#111528]/96 p-4 shadow-2xl backdrop-blur-xs">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                <div className="flex items-center gap-2">
+                  <Coffee className="h-4 w-4 text-amber-400" />
+                  <span className="text-xs font-black text-amber-300">
+                    星光咖啡馆夜谈 · {activeCrossover.title}
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-400">
+                    ({crossoverLineIdx + 1}/{activeCrossover.dialogueLines.length})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveCrossover(null)}
+                  className="pixel-btn p-1 text-slate-300 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="flex flex-col items-center gap-3 sm:flex-row">
+                <div className="flex shrink-0 items-center gap-2">
+                  <div
+                    className={`flex flex-col items-center p-1.5 transition-opacity ${
+                      currentLine.speakerId === leftId
+                        ? 'pixel-panel-amber opacity-100'
+                        : 'pixel-panel-dark opacity-60'
+                    }`}
+                  >
+                    <PixelSpritePortrait
+                      character={leftComp.npcSprite}
+                      size={56}
+                      animateWalk={currentLine.speakerId === leftId}
+                      facing="right"
+                    />
+                    <span className="mt-0.5 text-[10px] font-bold text-white">{leftComp.npcName}</span>
+                  </div>
+                  <div
+                    className={`flex flex-col items-center p-1.5 transition-opacity ${
+                      currentLine.speakerId === rightId
+                        ? 'pixel-panel-amber opacity-100'
+                        : 'pixel-panel-dark opacity-60'
+                    }`}
+                  >
+                    <PixelSpritePortrait
+                      character={rightComp.npcSprite}
+                      size={56}
+                      animateWalk={currentLine.speakerId === rightId}
+                      facing="left"
+                    />
+                    <span className="mt-0.5 text-[10px] font-bold text-white">{rightComp.npcName}</span>
+                  </div>
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-black text-white">{speakerComp.npcName}</span>
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                      style={{
+                        backgroundColor: `${speakerComp.accentColor}25`,
+                        color: speakerComp.accentColor,
+                      }}
+                    >
+                      {speakerComp.shortName}
+                    </span>
+                  </div>
+
+                  <p className="min-h-[3.2rem] text-sm leading-relaxed text-amber-50">
+                    “{currentLine.text}”
+                  </p>
+
+                  {isLastLine && (
+                    <div className="pixel-panel-emerald px-3 py-2 text-xs text-emerald-100">
+                      <span className="font-black text-emerald-300">💡 跨界 AI 洞见：</span>
+                      {activeCrossover.insightTakeaway}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    {!isLastLine ? (
+                      <button
+                        type="button"
+                        onClick={() => setCrossoverLineIdx((i) => i + 1)}
+                        className="pixel-btn-amber px-4 py-1.5 text-xs font-black cursor-pointer"
+                      >
+                        继续聆听 ▸
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          state.watchCafeCrossover(activeCrossover.id);
+                          setActiveCrossover(null);
+                        }}
+                        className="pixel-btn-emerald px-4 py-1.5 text-xs font-black cursor-pointer"
+                      >
+                        {alreadySeen
+                          ? '重温完毕 · 回到咖啡馆'
+                          : `干杯致敬！（+${activeCrossover.rewardCredits}⚡ & 双人好感 ♥+1）`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ================= CENTRAL FESTIVAL PLAZA STAGE MODAL ================= */}
+      {festivalModalOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
+          <div className="pixel-panel max-h-[88vh] w-full max-w-3xl overflow-y-auto p-5">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-amber-400" />
+                <h3 className="text-sm font-black text-white">
+                  ⛲ 中央智算喷泉广场 · 季度盛典主舞台
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFestivalModalOpen(false)}
+                className="pixel-btn p-1 text-slate-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {activeFestival ? (
+              <div className="pixel-panel-amber mb-4 p-4">
+                <div className="text-center">
+                  <span className="font-pixel inline-block bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                    WEEK {state.week} TOWN FESTIVAL
+                  </span>
+                  <h4 className="mt-2 text-lg font-black text-white">{activeFestival.title}</h4>
+                  <p className="mt-1 text-xs text-amber-200">{activeFestival.subtitle}</p>
+                </div>
+
+                <div className="my-4 flex flex-wrap items-center justify-center gap-3">
+                  {activeFestival.hostIds.map((hid) => {
+                    const comp = COMPANY_SCENES[hid];
+                    return (
+                      <div key={hid} className="pixel-panel-dark flex flex-col items-center px-2.5 py-2">
+                        <PixelSpritePortrait character={comp.npcSprite} size={52} animateWalk />
+                        <span className="mt-1 text-[11px] font-black text-white">{comp.npcName}</span>
+                        <span className="text-[9px]" style={{ color: comp.accentColor }}>
+                          {comp.shortName}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <blockquote className="pixel-panel-dark p-3 text-xs italic leading-relaxed text-amber-50">
+                  “{activeFestival.stageSpeech}”
+                </blockquote>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="font-mono text-xs text-emerald-300">
+                    盛典福利：+¥{activeFestival.rewardCashRmb.toLocaleString()} · +
+                    {activeFestival.rewardCredits}⚡ · 声望 +{activeFestival.rewardReputation} · 全体主讲人 ♥+1
+                  </div>
+                  <button
+                    type="button"
+                    disabled={festivalClaimed}
+                    onClick={() => {
+                      state.claimTownFestivalReward();
+                    }}
+                    className={`px-4 py-2 text-xs font-black cursor-pointer ${
+                      festivalClaimed
+                        ? 'pixel-btn text-emerald-300 opacity-75'
+                        : 'pixel-btn-emerald'
+                    }`}
+                  >
+                    {festivalClaimed ? '✓ 本周庆典津贴已领取' : '🎉 上台领奖并合影'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="pixel-panel-dark mb-4 p-4 text-center">
+                <p className="text-sm font-black text-white">
+                  今天（第 {state.week} 周）是悠闲的喷泉广场散步日
+                </p>
+                <p className="mt-1 text-xs text-slate-300">
+                  每逢第 3、6、9、12 周，全球 AI 掌门人会在喷泉广场举办大型开源黑客松与算力盛典，带来丰厚现金、积分与好感加成！
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-black text-cyan-300">
+                <Calendar className="h-3.5 w-3.5" />
+                <span>智算小镇年度四大庆典日历</span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {TOWN_FESTIVALS.map((f) => {
+                  const isNow = activeFestival?.id === f.id;
+                  return (
+                    <div
+                      key={f.id}
+                      className={`p-3 text-xs ${
+                        isNow ? 'pixel-panel-emerald' : 'pixel-panel-dark'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-black text-white">{f.title}</span>
+                        <span className="font-mono text-[10px] text-amber-300">第 {f.weekMod} 周</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-300">{f.subtitle}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ================= OVERLAY MODAL: COMPANY MISSION & LAO HUANG GPU SHOP ================= */}
@@ -407,6 +686,34 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
                 className="pixel-btn-cyan flex items-center gap-1.5 px-3 py-2 text-xs font-black cursor-pointer"
               >
                 <Home className="h-4 w-4" /> 温馨小窝基地
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawer('none');
+                  state.enterScene('starlight_cafe');
+                }}
+                className="pixel-btn flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-amber-200 cursor-pointer"
+              >
+                <Coffee className="h-4 w-4 text-amber-400" /> 星光 AI 咖啡馆（全员夜谈）
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawer('none');
+                  state.enterScene('festival_plaza');
+                }}
+                className={`flex items-center gap-1.5 px-3 py-2 text-xs font-black cursor-pointer ${
+                  activeFestival && !festivalClaimed
+                    ? 'pixel-btn-amber'
+                    : 'pixel-btn text-emerald-200'
+                }`}
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>
+                  中央智算喷泉广场
+                  {activeFestival && !festivalClaimed ? ' 🎉庆典中!' : ''}
+                </span>
               </button>
               <button
                 type="button"

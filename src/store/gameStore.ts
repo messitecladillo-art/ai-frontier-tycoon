@@ -3,6 +3,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
+import { CAFE_CROSSOVERS, getActiveTownFestival } from '@/engine/game/npcSchedule';
 import { OFFICE_MEMENTOS } from '@/engine/game/storyData';
 import {
   advanceWeekPure,
@@ -46,6 +47,8 @@ interface GameActions {
   triggerCutscene: (cutsceneId: string) => void;
   finishCutscene: () => void;
   sleepInBedToAdvanceWeek: () => void;
+  claimTownFestivalReward: () => { ok: boolean; message: string };
+  watchCafeCrossover: (crossoverId: string) => { ok: boolean; firstTime: boolean };
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
   dismissCrisisModal: () => void;
@@ -351,6 +354,59 @@ export const useGameStore = create<GameState & GameActions>()(
         get().advanceWeek();
       },
 
+      claimTownFestivalReward: () => {
+        const state = get();
+        const fest = getActiveTownFestival(state.week);
+        if (!fest) return { ok: false, message: '本周非庆典周' };
+        if (state.claimedFestivalWeeks.includes(state.week)) {
+          return { ok: false, message: '本周庆典津贴已领取' };
+        }
+        pixelSfx.levelUp();
+        const nextFriendship = { ...state.friendship };
+        for (const hid of fest.hostIds) {
+          nextFriendship[hid] = Math.min(5, (nextFriendship[hid] ?? 0) + 1);
+        }
+        set({
+          cashRmb: state.cashRmb + fest.rewardCashRmb,
+          computeCredits: state.computeCredits + fest.rewardCredits,
+          reputation: Math.min(100, state.reputation + fest.rewardReputation),
+          friendship: nextFriendship,
+          claimedFestivalWeeks: [...state.claimedFestivalWeeks, state.week],
+          latestToast: {
+            id: Date.now(),
+            text: `🎉 参加「${fest.title}」！现金 +¥${fest.rewardCashRmb.toLocaleString()} · 积分 +${fest.rewardCredits}⚡ · 嘉宾好感全体 ♥+1！`,
+            tone: 'amber',
+          },
+        });
+        return { ok: true, message: '领取成功' };
+      },
+
+      watchCafeCrossover: (crossoverId) => {
+        const state = get();
+        const scene = CAFE_CROSSOVERS.find((c) => c.id === crossoverId);
+        if (!scene) return { ok: false, firstTime: false };
+        const firstTime = !state.seenCafeCrossoverIds.includes(crossoverId);
+        if (!firstTime) return { ok: true, firstTime: false };
+        pixelSfx.heartUp();
+        const [p1, p2] = scene.participants;
+        set({
+          computeCredits: state.computeCredits + scene.rewardCredits,
+          friendship: {
+            ...state.friendship,
+            [p1]: Math.min(5, (state.friendship[p1] ?? 0) + 1),
+            [p2]: Math.min(5, (state.friendship[p2] ?? 0) + 1),
+          },
+          seenCafeCrossoverIds: [...state.seenCafeCrossoverIds, crossoverId],
+          timeOfDayMinutes: Math.min(1410, state.timeOfDayMinutes + 30),
+          latestToast: {
+            id: Date.now(),
+            text: `☕ 旁听咖啡馆夜谈获益匪浅！算力积分 +${scene.rewardCredits}⚡ · 两位掌门人好感 ♥+1！`,
+            tone: 'cyan',
+          },
+        });
+        return { ok: true, firstTime: true };
+      },
+
       setActiveView: (view) => {
         pixelSfx.door();
         set({ activeView: view });
@@ -429,6 +485,8 @@ export const useGameStore = create<GameState & GameActions>()(
         const baseRep = milestonePatch.reputation ?? state.reputation;
         const prevHearts = state.friendship[companyId] ?? 0;
         const memento = OFFICE_MEMENTOS[companyId];
+        const triggerAct1 =
+          state.completedAppTaskIds.length === 0 && !state.seenCutsceneIds.includes('act1_first_smile');
 
         set({
           ...milestonePatch,
@@ -438,6 +496,7 @@ export const useGameStore = create<GameState & GameActions>()(
           completedAppTaskIds: nextCompleted,
           unlockedMementos: mergeUnique(state.unlockedMementos, [companyId]),
           friendship: { ...state.friendship, [companyId]: Math.min(5, prevHearts + 1) },
+          activeCutsceneId: triggerAct1 ? 'act1_first_smile' : state.activeCutsceneId,
           timeOfDayMinutes: Math.min(1410, state.timeOfDayMinutes + 60),
           stamina: Math.max(0, state.stamina - 12),
           unlockedCodexIds: mergeUnique(state.unlockedCodexIds, task.unlockCodexIds),
@@ -1705,6 +1764,8 @@ export const useGameStore = create<GameState & GameActions>()(
           unlockedMementos: p.unlockedMementos ?? [],
           seenCutsceneIds: p.seenCutsceneIds ?? [],
           activeCutsceneId: null,
+          claimedFestivalWeeks: p.claimedFestivalWeeks ?? [],
+          seenCafeCrossoverIds: p.seenCafeCrossoverIds ?? [],
           market: mergedMarket,
         };
       },

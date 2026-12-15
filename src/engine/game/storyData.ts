@@ -1,12 +1,25 @@
-import type { CharacterSpriteId, CompanyId } from './types';
+import type { CharacterSpriteId, CompanyId, WorldSceneId } from './types';
+
+export interface CutsceneActorPose {
+  id: CharacterSpriteId;
+  x: number; // world coordinate in target scene
+  y: number;
+  facing: 'left' | 'right';
+  walking?: boolean;
+  emote?: '!' | '?' | '♥' | '💡' | '...' | '💧';
+}
 
 export interface CutsceneBeat {
   speakerName: string;
   speakerRole: string;
-  sprite?: CharacterSpriteId;
+  speakerSprite?: CharacterSpriteId;
   text: string;
-  emote?: '!' | '?' | '♥' | '💡' | '...';
-  mood: 'rainy_room' | 'garage_glow' | 'dawn_rooftop' | 'starry_arena';
+  scene: WorldSceneId;
+  timeOfDayMinutes: number; // controls exact golden-hour / rainy-night lighting!
+  rain?: boolean;
+  fireflies?: boolean;
+  cameraX?: number;
+  actors: CutsceneActorPose[];
   voicePitchHz?: number;
 }
 
@@ -24,7 +37,7 @@ export interface OfficeMemento {
   shortTag: string;
   glyph: string;
   color: string;
-  shelfSlot: number; // 0..13 physical placement inside Home Studio!
+  shelfSlot: number;
   memoryQuote: string;
   originNote: string;
 }
@@ -33,7 +46,7 @@ export interface FounderStoryProfile {
   companyId: CompanyId;
   voicePitchHz: number;
   dailyIdleQuotes: string[];
-  heartDialogues: [string, string, string]; // unlocked at Hearts 1, 2, 3+
+  heartDialogues: [string, string, string];
   favoriteTopic: string;
 }
 
@@ -42,133 +55,314 @@ export const STORY_CUTSCENES: Record<string, StoryCutscene> = {
     id: 'prologue',
     chapterTag: 'PROLOGUE · 雨夜的微光',
     title: '写给不想被时代抛下的每一个普通人',
-    subtitle: '致敬《去月球》与《星露谷物语》—— 一段拆开 AI 黑盒的温暖漫游',
+    subtitle: '2026 年初春雨夜 · 城中村出租屋',
     beats: [
       {
         speakerName: '旁白',
         speakerRole: '2026 年 · 初春雨夜',
-        text: '雨点敲打着城中村狭小的窗玻璃。你的手机屏幕亮起，是老家母亲发来的一条 12 秒语音。',
-        mood: 'rainy_room',
-        voicePitchHz: 320,
+        text: '细雨顺着老旧的木窗滑落。手机屏幕在昏暗的房间里亮起，是远方老家母亲发来的一条 12 秒语音。',
+        scene: 'home',
+        timeOfDayMinutes: 1320,
+        rain: true,
+        actors: [
+          { id: 'founder', x: 148, y: 248, facing: 'left', emote: '...' },
+          { id: 'agent_bot', x: 324, y: 244, facing: 'left' },
+        ],
+        voicePitchHz: 310,
       },
       {
-        speakerName: '母亲的微信语音',
+        speakerName: '母亲的语音',
         speakerRole: '来自千里之外的牵挂',
-        text: '“孩子，村里诊所和县里办事都说要上什么大模型 AI 了……电视里讲得玄乎其玄，妈怕自己老了学不会，也怕你在大城市太辛苦。”',
-        emote: '...',
-        mood: 'rainy_room',
-        voicePitchHz: 380,
+        text: '“孩子，县医院和村里办事都说要上什么 AI 大模型了……电视里讲得玄乎其玄，妈怕老了跟不上，也怕你在外面太辛苦。”',
+        scene: 'home',
+        timeOfDayMinutes: 1320,
+        rain: true,
+        actors: [
+          { id: 'founder', x: 162, y: 254, facing: 'left', emote: '💧' },
+          { id: 'agent_bot', x: 300, y: 248, facing: 'left' },
+        ],
+        voicePitchHz: 390,
       },
       {
         speakerName: '你（主角）',
-        speakerRole: '桌前微光',
-        sprite: 'founder',
-        text: '朋友圈里一半人在贩卖焦虑，另一半人在花 9999 元买割韭菜课。可 AI 本不该是少数精英的魔法黑盒——它只是数学、算力和人类智慧搭起来的积木。',
-        emote: '💡',
-        mood: 'rainy_room',
+        speakerRole: '走到电脑桌前',
+        speakerSprite: 'founder',
+        text: '朋友圈里一半人在贩卖焦虑，另一半人花 9999 元买割韭菜课。可 AI 本不该是少数精英的魔法黑盒——它只是数学、算力和人类智慧搭出来的积木。',
+        scene: 'home',
+        timeOfDayMinutes: 1335,
+        rain: true,
+        actors: [
+          { id: 'founder', x: 280, y: 256, facing: 'right', walking: true, emote: '💡' },
+          { id: 'agent_bot', x: 356, y: 252, facing: 'left', emote: '!' },
+        ],
         voicePitchHz: 460,
       },
       {
         speakerName: '小像素 Bot',
-        speakerRole: '老笔记本里亮起的伴侣精灵',
-        sprite: 'agent_bot',
-        text: '滴——检测到未完成的梦想！主人，外面三大街区住着全球 14 位最前沿的 AI 掌门人。我们一起走出去，从第一句提示词、第一张显卡开始，把真正的 AI 带给普通人吧！',
-        emote: '♥',
-        mood: 'rainy_room',
+        speakerRole: '从旧笔记本里跃出的 AI 伴侣',
+        speakerSprite: 'agent_bot',
+        text: '滴——检测到最棒的初心！主人，窗外三大街区住着全球 14 位最前沿的 AI 掌门人。我们一起推开门走出去，把真正的 AI 拆开带给每一个普通人吧！',
+        scene: 'home',
+        timeOfDayMinutes: 1345,
+        rain: true,
+        actors: [
+          { id: 'founder', x: 300, y: 268, facing: 'right', emote: '♥' },
+          { id: 'agent_bot', x: 352, y: 268, facing: 'left', walking: true, emote: '♥' },
+        ],
         voicePitchHz: 620,
       },
     ],
   },
+
+  act1_first_smile: {
+    id: 'act1_first_smile',
+    chapterTag: 'ACT I · 走出黑盒的第一步',
+    title: '原来 AI 不是魔法，而是手艺',
+    subtitle: '完成人生第一份大厂应用实战委托后',
+    beats: [
+      {
+        speakerName: '小像素 Bot',
+        speakerRole: 'AI 伴侣精灵',
+        speakerSprite: 'agent_bot',
+        text: '主人！刚刚那位客户拿着我们写好的方案笑得合不拢嘴，还把第一件纪念信物送给了你，我已经稳稳摆在家里陈列架上了！',
+        scene: 'festival_plaza',
+        timeOfDayMinutes: 1050,
+        fireflies: true,
+        actors: [
+          { id: 'founder', x: 270, y: 282, facing: 'right', emote: '♥' },
+          { id: 'agent_bot', x: 344, y: 282, facing: 'left', walking: true, emote: '!' },
+        ],
+        voicePitchHz: 620,
+      },
+      {
+        speakerName: '你（主角）',
+        speakerRole: '夕阳下的中央喷泉广场',
+        speakerSprite: 'founder',
+        text: '原来只要讲清楚角色、目标、底线和格式，AI 立刻就不胡说八道了。接下来继续拜访更多大厂、攒算力积分，我们要买下属于自己的第一张显卡！',
+        scene: 'festival_plaza',
+        timeOfDayMinutes: 1080,
+        fireflies: true,
+        actors: [
+          { id: 'founder', x: 304, y: 282, facing: 'right', emote: '💡' },
+          { id: 'agent_bot', x: 368, y: 282, facing: 'left' },
+        ],
+        voicePitchHz: 460,
+      },
+    ],
+  },
+
   first_gpu: {
     id: 'first_gpu',
-    chapterTag: 'CHAPTER II · 第一块发光的硅片',
+    chapterTag: 'ACT II · 午夜点亮的绿灯',
     title: '当风扇在深夜第一次呼啸起来',
-    subtitle: '纪念你靠双手攒下积分、从皮衣老黄手里抱回人生第一张显卡的夜晚',
+    subtitle: '从皮衣老黄手里抱回人生第一张显卡的夜晚',
     beats: [
       {
         speakerName: '皮衣老黄',
         speakerRole: '绿厂算力帝国掌门人',
-        sprite: 'npc_jensen',
-        text: '哈哈，看着那张亮起绿灯的显卡了吧？当年我们从一家快倒闭的小图形芯片厂起步时，没人相信并行计算能点亮今天的人工智能。',
-        emote: '💡',
-        mood: 'garage_glow',
+        speakerSprite: 'npc_jensen',
+        text: '哈哈，听听这散热风扇的呼啸声！当年我们从一家快倒闭的小图形芯片厂起步时，没人相信并行计算能点亮今天的人工智能。',
+        scene: 'home',
+        timeOfDayMinutes: 1290,
+        actors: [
+          { id: 'founder', x: 368, y: 256, facing: 'right', emote: '!' },
+          { id: 'npc_jensen', x: 438, y: 254, facing: 'left', emote: '💡' },
+          { id: 'agent_bot', x: 310, y: 266, facing: 'right' },
+        ],
         voicePitchHz: 290,
       },
       {
         speakerName: '你（主角）',
-        speakerRole: '极客算力车库',
-        sprite: 'founder',
-        text: '拔掉网线，开源权重就在我自己的 24GB 显存里一个字一个字地吐了出来……原来“大模型”并不遥远，它就真切地呼吸在我的桌边。',
-        emote: '♥',
-        mood: 'garage_glow',
+        speakerRole: '看着亮起翡翠绿灯的机柜',
+        speakerSprite: 'founder',
+        text: '拔掉网线，开源权重就在我自己的显存里一个字一个字地吐了出来……原来“大模型”并不高不可攀，它就真切地呼吸在我的桌边。',
+        scene: 'home',
+        timeOfDayMinutes: 1300,
+        actors: [
+          { id: 'founder', x: 392, y: 252, facing: 'right', walking: true, emote: '♥' },
+          { id: 'npc_jensen', x: 454, y: 256, facing: 'left' },
+          { id: 'agent_bot', x: 332, y: 264, facing: 'right', emote: '♥' },
+        ],
         voicePitchHz: 460,
       },
       {
-        speakerName: '小像素 Bot',
-        speakerRole: 'AI 伴侣精灵',
-        sprite: 'agent_bot',
-        text: '机柜散热正常！主人，我们已经跨过新手门槛，全球交易所的大佬谈判室正在向你敞开大门！',
-        emote: '!',
-        mood: 'garage_glow',
-        voicePitchHz: 620,
+        speakerName: '皮衣老黄',
+        speakerRole: '临别寄语',
+        speakerSprite: 'npc_jensen',
+        text: '记住，算力只是柴火，你心里那团想帮普通人的火才是光源。以后扩建机柜记得去「全球交易所 → 谈判室」找我拿老朋友折扣！',
+        scene: 'home',
+        timeOfDayMinutes: 1310,
+        actors: [
+          { id: 'founder', x: 382, y: 258, facing: 'right' },
+          { id: 'npc_jensen', x: 446, y: 278, facing: 'left', walking: true, emote: '♥' },
+          { id: 'agent_bot', x: 328, y: 266, facing: 'right' },
+        ],
+        voicePitchHz: 290,
       },
     ],
   },
-  first_model_trained: {
-    id: 'first_model_trained',
-    chapterTag: 'CHAPTER III · 破壳而出的第一个词元',
-    title: '它不再只是矩阵，它听懂了你',
-    subtitle: '纪念你在 CS336 Lab 1 亲手跑通反向传播、见证 Loss 断崖下降的瞬间',
-    beats: [
-      {
-        speakerName: '小像素 Bot',
-        speakerRole: 'AI 伴侣精灵',
-        sprite: 'agent_bot',
-        text: '从随机乱码 Loss 3.65，一步步降到清晰完整的句子……主人，刚刚那几百行 Float32Array 梯度更新，可是完全在你自己浏览器里真刀真枪算出来的！',
-        emote: '♥',
-        mood: 'dawn_rooftop',
-        voicePitchHz: 620,
-      },
-      {
-        speakerName: '你（主角）',
-        speakerRole: '天台晨光',
-        sprite: 'founder',
-        text: '原来没有玄学，没有魔法。只有词表、注意力、干净的数据和温柔的对齐。当你看穿了它的底层原理，就再也不会对这个时代感到恐惧。',
-        emote: '💡',
-        mood: 'dawn_rooftop',
-        voicePitchHz: 460,
-      },
-    ],
-  },
-  giant_15th_launched: {
-    id: 'giant_15th_launched',
-    chapterTag: 'FINALE · 第十五座星辰',
-    title: '从城中村雨夜，到世界之巅',
-    subtitle: '当你的自研模型登上全球 Chatbot Arena 榜单的那一刻',
+
+  act3_rainy_crisis: {
+    id: 'act3_rainy_crisis',
+    chapterTag: 'ACT III · 雨夜低谷：失控的幻觉',
+    title: '当“差点帮倒忙”发生在最亲近的人身上',
+    subtitle: '第 4 周的滂沱大雨 · 星光咖啡馆门外的转折点',
     beats: [
       {
         speakerName: '旁白',
-        speakerRole: '黄昏天台 · 俯瞰三大智算街区',
-        text: '夕阳把西区硅谷、东区江南与先锋海港染成一片琥珀色。大屏幕上，原本只有 14 个名字的全球模型天梯榜，亮起了第 15 个来自你的代号。',
-        mood: 'starry_arena',
-        voicePitchHz: 320,
+        speakerRole: '暴雨倾盆的深夜',
+        text: '第 4 周深夜。你给老家诊所试用的 AI 问诊助手，竟因为未清洗的网贴毒样本和偏高采样温度，编造了一条不存在的药物剂量建议——幸好被医生及时拦下。',
+        scene: 'starlight_cafe',
+        timeOfDayMinutes: 1340,
+        rain: true,
+        actors: [
+          { id: 'founder', x: 256, y: 274, facing: 'right', emote: '💧' },
+          { id: 'agent_bot', x: 204, y: 278, facing: 'right', emote: '...' },
+          { id: 'npc_dario', x: 388, y: 266, facing: 'left' },
+          { id: 'npc_deepseek', x: 444, y: 270, facing: 'left' },
+        ],
+        voicePitchHz: 310,
       },
       {
         speakerName: '你（主角）',
-        speakerRole: '全球第 15 家 AI 巨头掌舵人',
-        sprite: 'founder',
-        text: '我给老家发了条新链接——这次不需要懂 Prompt，不需要懂 Token，不需要花一分冤枉钱，妈妈点开就能像聊天一样用上最温柔可靠的 AI。',
-        emote: '♥',
-        mood: 'starry_arena',
+        speakerRole: '沉默地盯着冒热气的咖啡',
+        speakerSprite: 'founder',
+        text: '我本来是想帮普通人跨越信息差的……可如果 AI 一本正经地胡说八道，那它岂不是比不懂技术还要危险？',
+        scene: 'starlight_cafe',
+        timeOfDayMinutes: 1345,
+        rain: true,
+        actors: [
+          { id: 'founder', x: 270, y: 274, facing: 'right', emote: '💧' },
+          { id: 'agent_bot', x: 220, y: 276, facing: 'right', emote: '💧' },
+          { id: 'npc_dario', x: 374, y: 266, facing: 'left', walking: true, emote: '!' },
+          { id: 'npc_deepseek', x: 438, y: 270, facing: 'left' },
+        ],
+        voicePitchHz: 430,
+      },
+      {
+        speakerName: '达里奥',
+        speakerRole: '把一杯热可可推到你面前',
+        speakerSprite: 'npc_dario',
+        text: '别自责。正因为你亲眼见过失控的幻觉有多可怕，你才真正跨过了“盲目吹捧 AI”的阶段。去 Lab 2 亲手把语料排干净，去 Lab 4 亲手调好对齐护栏——安全不是事后补丁，是良心。',
+        scene: 'starlight_cafe',
+        timeOfDayMinutes: 1350,
+        rain: true,
+        actors: [
+          { id: 'founder', x: 282, y: 274, facing: 'right' },
+          { id: 'agent_bot', x: 226, y: 276, facing: 'right' },
+          { id: 'npc_dario', x: 356, y: 268, facing: 'left', emote: '♥' },
+          { id: 'npc_deepseek', x: 420, y: 270, facing: 'left', emote: '💡' },
+        ],
+        voicePitchHz: 350,
+      },
+      {
+        speakerName: '梁文锋',
+        speakerRole: '推了推眼镜轻声补了一句',
+        speakerSprite: 'npc_deepseek',
+        text: '别只停在调接口的表面——往底层再走一步，理解词元、梯度、语料和慢思考。当你彻底搞懂它为什么会错，你就能造出真正值得托付的系统。',
+        scene: 'starlight_cafe',
+        timeOfDayMinutes: 1355,
+        rain: true,
+        actors: [
+          { id: 'founder', x: 292, y: 274, facing: 'right', emote: '💡' },
+          { id: 'agent_bot', x: 238, y: 276, facing: 'right', emote: '♥' },
+          { id: 'npc_dario', x: 356, y: 268, facing: 'left' },
+          { id: 'npc_deepseek', x: 404, y: 270, facing: 'left', walking: true, emote: '💡' },
+        ],
+        voicePitchHz: 390,
+      },
+    ],
+  },
+
+  first_model_trained: {
+    id: 'first_model_trained',
+    chapterTag: 'ACT IV · 破壳而出的词元',
+    title: '天亮了，它不再只是冷冰冰的矩阵',
+    subtitle: '亲手跑通 CS336 反向传播与梯度下降的清晨',
+    beats: [
+      {
+        speakerName: '小像素 Bot',
+        speakerRole: '晨光洒进工作室',
+        speakerSprite: 'agent_bot',
+        text: 'Loss 从 3.65 断崖式跌破 1.8，注意力权重精准对准了因果上下文！主人，刚刚那些 Float32Array 矩阵，可是一个字一个字真在你面前学会说话的！',
+        scene: 'home',
+        timeOfDayMinutes: 540,
+        actors: [
+          { id: 'founder', x: 288, y: 254, facing: 'right', emote: '♥' },
+          { id: 'agent_bot', x: 356, y: 256, facing: 'left', walking: true, emote: '!' },
+        ],
+        voicePitchHz: 620,
+      },
+      {
+        speakerName: '你（主角）',
+        speakerRole: '推开窗呼吸初春空气',
+        speakerSprite: 'founder',
+        text: '没有玄学，没有黑箱恐惧。当你亲眼看着数学长出理解世界的能力，你就拥有了把 AI 变成温柔工具的力量。',
+        scene: 'home',
+        timeOfDayMinutes: 560,
+        actors: [
+          { id: 'founder', x: 184, y: 244, facing: 'left', walking: true, emote: '💡' },
+          { id: 'agent_bot', x: 248, y: 252, facing: 'left', emote: '♥' },
+        ],
         voicePitchHz: 460,
+      },
+    ],
+  },
+
+  giant_15th_launched: {
+    id: 'giant_15th_launched',
+    chapterTag: 'FINALE · 第十五座星辰',
+    title: '从城中村雨夜，到喷泉广场的群星闪耀',
+    subtitle: '当你的自研模型正式跻身全球 Chatbot Arena 榜单',
+    beats: [
+      {
+        speakerName: '旁白',
+        speakerRole: '黄昏 · 中央智算喷泉广场',
+        text: '夕阳把整个智算小镇染成琥珀色，萤火虫在喷泉花坛上方轻轻飞舞。原本属于 14 位巨头的全球盲测天梯榜，亮起了第 15 个来自你的名字。',
+        scene: 'festival_plaza',
+        timeOfDayMinutes: 1095,
+        fireflies: true,
+        actors: [
+          { id: 'founder', x: 320, y: 266, facing: 'right', emote: '♥' },
+          { id: 'agent_bot', x: 268, y: 270, facing: 'right', emote: '♥' },
+          { id: 'npc_jensen', x: 192, y: 286, facing: 'right' },
+          { id: 'npc_deepseek', x: 432, y: 286, facing: 'left' },
+          { id: 'npc_sam', x: 146, y: 294, facing: 'right' },
+          { id: 'npc_dario', x: 484, y: 294, facing: 'left' },
+        ],
+        voicePitchHz: 310,
+      },
+      {
+        speakerName: '母亲的新消息',
+        speakerRole: '来自千里之外的微笑',
+        text: '“孩子，你发的那个小程序太好用啦！我问它降压药怎么吃、怎么查医保报销，它讲得清清楚楚，遇到不确定的还提醒我先问医生。妈真为你骄傲！”',
+        scene: 'festival_plaza',
+        timeOfDayMinutes: 1110,
+        fireflies: true,
+        actors: [
+          { id: 'founder', x: 320, y: 268, facing: 'left', emote: '♥' },
+          { id: 'agent_bot', x: 274, y: 270, facing: 'right', walking: true, emote: '♥' },
+          { id: 'npc_jensen', x: 204, y: 286, facing: 'right', emote: '♥' },
+          { id: 'npc_deepseek', x: 422, y: 286, facing: 'left', emote: '♥' },
+          { id: 'npc_sam', x: 156, y: 294, facing: 'right' },
+          { id: 'npc_dario', x: 472, y: 294, facing: 'left' },
+        ],
+        voicePitchHz: 400,
       },
       {
         speakerName: '小像素 Bot',
         speakerRole: '永远陪你漫游的 AI 伴侣',
-        sprite: 'agent_bot',
-        text: '恭喜你，主人！无论接下来是冲刺 Arena #1、敲钟 IPO，还是在无尽沙盒里继续探索，我都一直在这里陪着你！',
-        emote: '♥',
-        mood: 'starry_arena',
+        speakerSprite: 'agent_bot',
+        text: '从雨夜出租屋走到今天，每一步都算数！接下来无论你要冲刺 Arena #1、敲钟 IPO，还是在咖啡馆听大佬们唠嗑，我都永远陪着你！',
+        scene: 'festival_plaza',
+        timeOfDayMinutes: 1130,
+        fireflies: true,
+        actors: [
+          { id: 'founder', x: 318, y: 270, facing: 'left', emote: '♥' },
+          { id: 'agent_bot', x: 282, y: 270, facing: 'right', emote: '♥' },
+          { id: 'npc_jensen', x: 210, y: 288, facing: 'right' },
+          { id: 'npc_deepseek', x: 416, y: 288, facing: 'left' },
+        ],
         voicePitchHz: 620,
       },
     ],

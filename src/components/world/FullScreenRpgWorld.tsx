@@ -1,5 +1,11 @@
 import React from 'react';
 import { ensureAudioUnlocked, pixelSfx } from '@/engine/audio/pixelSfx';
+import {
+  getActiveCafeCrossovers,
+  getActiveTownFestival,
+  getPlazaVisitors,
+  type CafeCrossoverScene,
+} from '@/engine/game/npcSchedule';
 import { FOUNDER_STORIES } from '@/engine/game/storyData';
 import {
   COMPANY_SCENES,
@@ -9,14 +15,22 @@ import {
 } from '@/engine/game/worldData';
 import type { CharacterSpriteId, CompanyId, GameState, LabId, WorldSceneId } from '@/engine/game/types';
 import {
-  drawCompanyInteriorRoom,
-  drawHomeStudioBase,
+  ALL_SCENE_ART_IDS,
+  drawHomeDynamicOverlays,
+  drawInteriorDynamicOverlays,
   drawPixelSprite,
   drawSpeechBubble,
-  drawTownStreet,
+  drawStreetDynamicOverlays,
+  drawStudioBackground,
   drawWeatherAndLightingOverlay,
+  getHomeStage,
+  getSceneArtId,
   RPG_H,
   RPG_W,
+  STREET_CAM_Y,
+  STREET_DOOR_X,
+  STREET_WORLD_W,
+  type SceneArtId,
 } from '@/engine/world/rpgSceneRenderer';
 
 const ALL_SPRITE_IDS: CharacterSpriteId[] = [
@@ -68,7 +82,10 @@ interface FullScreenRpgWorldProps {
   onOpenMarket: () => void;
   onOpenWorkstation: () => void;
   onOpenMementos: () => void;
+  onOpenMap: () => void;
   onTalkToFounder: (companyId: CompanyId) => void;
+  onOpenCafeCrossover: (crossover: CafeCrossoverScene) => void;
+  onOpenFestivalStage: () => void;
   onSleepInBed: () => void;
   onWaterPlant: () => void;
   onPetBot: () => void;
@@ -77,6 +94,10 @@ interface FullScreenRpgWorldProps {
 
 function isCompanyScene(scene: WorldSceneId): scene is CompanyId {
   return scene in COMPANY_SCENES;
+}
+
+function isStreetScene(scene: WorldSceneId): scene is 'street_west' | 'street_east' | 'street_frontier' {
+  return scene === 'street_west' || scene === 'street_east' || scene === 'street_frontier';
 }
 
 export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
@@ -88,7 +109,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   onOpenMarket,
   onOpenWorkstation,
   onOpenMementos,
+  onOpenMap,
   onTalkToFounder,
+  onOpenCafeCrossover,
+  onOpenFestivalStage,
   onSleepInBed,
   onWaterPlant,
   onPetBot,
@@ -106,8 +130,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   );
   const [fadeAlpha, setFadeAlpha] = React.useState(0);
 
-  // Preload all 17 realistic side2 sprite sheets
+  // Preload all 17 realistic character sprites + all 10 studio pixel scene PNGs
   const spritesRef = React.useRef<Partial<Record<CharacterSpriteId, HTMLImageElement>>>({});
+  const sceneArtRef = React.useRef<Partial<Record<SceneArtId, HTMLImageElement>>>({});
   React.useEffect(() => {
     ALL_SPRITE_IDS.forEach((id) => {
       const img = new Image();
@@ -116,11 +141,19 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         spritesRef.current[id] = img;
       };
     });
+    ALL_SCENE_ART_IDS.forEach((id) => {
+      const img = new Image();
+      img.src = `/scenes/${id}.png`;
+      img.onload = () => {
+        sceneArtRef.current[id] = img;
+      };
+    });
   }, []);
 
   const actorsRef = React.useRef({
-    px: 290,
+    px: 318,
     py: 274,
+    camX: 0,
     targetX: null as number | null,
     targetY: null as number | null,
     pendingAction: null as (() => void) | null,
@@ -129,13 +162,13 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     lastStepSfxAt: 0,
     keys: { left: false, right: false, up: false, down: false },
 
-    botX: 242,
+    botX: 272,
     botY: 276,
     botFacing: 0 as 0 | 1,
     botWalking: false,
 
-    npcX: 356,
-    npcY: 242,
+    npcX: 344,
+    npcY: 256,
     npcDir: -1 as 1 | -1,
     npcPauseUntil: 0,
 
@@ -145,32 +178,41 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     lastScene: gameState.currentScene,
   });
 
-  // Gentle Stardew real-time clock progression (pauses during menus/dialogues/cutscenes)
+  // Gentle Stardew real-time clock progression
   React.useEffect(() => {
     const id = window.setInterval(() => {
-      if (!blockedRef.current) {
-        onTickClock(4);
-      }
+      if (!blockedRef.current) onTickClock(4);
     }, 1500);
     return () => window.clearInterval(id);
   }, [onTickClock]);
 
-  // Smooth fade-in on scene transition + spawn positioning
+  // Smooth fade-in & accurate spawn position on scene change
   React.useEffect(() => {
     const a = actorsRef.current;
     if (a.lastScene !== gameState.currentScene) {
       setFadeAlpha(0.95);
-      const t = window.setTimeout(() => setFadeAlpha(0), 120);
+      const t = window.setTimeout(() => setFadeAlpha(0), 130);
 
       if (gameState.currentScene === 'home') {
-        a.px = 312;
-        a.py = 290;
-      } else if (gameState.currentScene.startsWith('street_')) {
-        a.px = 96;
-        a.py = 266;
-      } else {
+        a.px = 318;
+        a.py = 286;
+        a.camX = 0;
+      } else if (isStreetScene(gameState.currentScene)) {
         a.px = 136;
         a.py = 266;
+        a.camX = 0;
+      } else if (gameState.currentScene === 'starlight_cafe') {
+        a.px = 310;
+        a.py = 296;
+        a.camX = 0;
+      } else if (gameState.currentScene === 'festival_plaza') {
+        a.px = 320;
+        a.py = 310;
+        a.camX = 0;
+      } else {
+        a.px = 148;
+        a.py = 266;
+        a.camX = 0;
       }
       a.targetX = null;
       a.targetY = null;
@@ -178,14 +220,14 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       a.facing = 0;
       a.botX = Math.max(48, a.px - 44);
       a.botY = a.py + 2;
-      a.npcX = 350;
-      a.npcY = 236;
+      a.npcX = 342;
+      a.npcY = 252;
       a.lastScene = gameState.currentScene;
       return () => window.clearTimeout(t);
     }
   }, [gameState.currentScene]);
 
-  // Pop live gold/credit floating bursts on reward
+  // Pop floating reward tags
   React.useEffect(() => {
     const a = actorsRef.current;
     const now = performance.now();
@@ -194,7 +236,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     if (cashDiff > 0) {
       a.floatingTags.push({
         id: now + 1,
-        x: a.px,
+        x: a.px - a.camX,
         y: a.py - 56,
         text: `+¥${cashDiff.toLocaleString()}`,
         color: '#fbbf24',
@@ -204,7 +246,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     if (credDiff > 0) {
       a.floatingTags.push({
         id: now + 2,
-        x: a.px + 28,
+        x: a.px - a.camX + 28,
         y: a.py - 70,
         text: `+${credDiff}⚡`,
         color: '#22d3ee',
@@ -222,32 +264,34 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   }, [onSleepInBed]);
 
   const getHotspots = React.useCallback(
-    (scene: WorldSceneId): InteractiveHotspot[] => {
+    (gs: GameState): InteractiveHotspot[] => {
+      const scene = gs.currentScene;
       if (scene === 'home') {
+        const stage = getHomeStage(gs);
         return [
           {
             id: 'bed',
-            x: 86,
-            y: 226,
-            rx: 42,
-            ry: 38,
-            label: '🛏 躺下睡觉（结算本周并恢复精力）',
+            x: 92,
+            y: 238,
+            rx: 52,
+            ry: 40,
+            label: '🛏 躺下睡觉（结算本周并恢复 100 精力）',
             accent: '#38bdf8',
             action: handleSleepTransition,
           },
           {
             id: 'plant',
-            x: 166,
-            y: 214,
-            rx: 32,
+            x: stage === 1 ? 250 : 212,
+            y: 218,
+            rx: 34,
             ry: 32,
-            label: '🌿 给窗台龟背竹浇水 (+12精力)',
+            label: '🌿 给龟背竹浇晨露 (+12精力)',
             accent: '#34d399',
             action: () => {
               onWaterPlant();
               actorsRef.current.floatingTags.push({
                 id: performance.now() + 9,
-                x: 166,
+                x: stage === 1 ? 250 : 212,
                 y: 184,
                 text: '🌿 +12 精力',
                 color: '#34d399',
@@ -257,164 +301,200 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           },
           {
             id: 'desk',
-            x: 286,
-            y: 222,
+            x: 340,
+            y: 224,
             rx: 56,
-            ry: 32,
-            label: '💻 打开电脑工作台（商业订单与周财务）',
+            ry: 34,
+            label: '💻 电脑工作台（商业订单与本周账单）',
             accent: '#f472b6',
             action: onOpenWorkstation,
           },
           {
             id: 'mementos',
-            x: 320,
+            x: 340,
             y: 196,
-            rx: 68,
-            ry: 24,
-            label: '🏆 查看记忆信物陈列架与好友羁绊',
+            rx: 54,
+            ry: 20,
+            label: '🏆 查看记忆信物陈列架与 14 位好友羁绊',
             accent: '#fbbf24',
             action: onOpenMementos,
           },
           {
             id: 'rack',
-            x: 442,
-            y: 216,
-            rx: 40,
+            x: 456,
+            y: 222,
+            rx: 42,
             ry: 34,
-            label: '🖥 检修老黄显卡机柜 (Lab 3 显存实验台)',
+            label: '🖥 检修老黄显卡机柜 (Lab 3 显存与缩放)',
             accent: '#84cc16',
             action: () => onEnterLab('lab3'),
           },
           {
             id: 'exchange',
-            x: 545,
-            y: 218,
-            rx: 48,
+            x: 554,
+            y: 222,
+            rx: 46,
             ry: 36,
             label: '📈 打开全球智算虚拟交易所',
             accent: '#22d3ee',
             action: onOpenMarket,
           },
           {
-            id: 'exit_west',
-            x: 152,
-            y: 322,
-            rx: 52,
-            ry: 24,
-            label: '🌆 出门前往 西区·硅谷算力大道',
-            accent: '#38bdf8',
-            action: () => onEnterScene('street_west'),
-          },
-          {
-            id: 'exit_east',
+            id: 'exit_town',
             x: 320,
-            y: 322,
-            rx: 52,
+            y: 332,
+            rx: 68,
             ry: 24,
-            label: '🏮 出门前往 东区·国产智算大道',
-            accent: '#f59e0b',
-            action: () => onEnterScene('street_east'),
-          },
-          {
-            id: 'exit_frontier',
-            x: 488,
-            y: 322,
-            rx: 52,
-            ry: 24,
-            label: '🚀 出门前往 先锋区·超算多模态港',
-            accent: '#fb7185',
-            action: () => onEnterScene('street_frontier'),
+            label: '🚪 出门前往小镇（三区快轨 / 咖啡馆 / 喷泉广场）',
+            accent: '#fbbf24',
+            action: onOpenMap,
           },
         ];
       }
 
-      if (scene === 'street_west' || scene === 'street_east' || scene === 'street_frontier') {
+      if (isStreetScene(scene)) {
         const list =
           scene === 'street_west'
             ? WEST_COMPANIES
             : scene === 'street_east'
             ? EAST_COMPANIES
             : FRONTIER_COMPANIES;
-        const leftAction: InteractiveHotspot =
-          scene === 'street_west'
-            ? {
-                id: 'gate_left',
-                x: 28,
-                y: 266,
-                rx: 34,
-                ry: 46,
-                label: '🏠 返回温馨小窝基地',
-                accent: '#38bdf8',
-                action: () => onEnterScene('home'),
-              }
-            : scene === 'street_east'
-            ? {
-                id: 'gate_left',
-                x: 28,
-                y: 266,
-                rx: 34,
-                ry: 46,
-                label: '🌆 乘快轨回 西区·硅谷大道',
-                accent: '#38bdf8',
-                action: () => onEnterScene('street_west'),
-              }
-            : {
-                id: 'gate_left',
-                x: 28,
-                y: 266,
-                rx: 34,
-                ry: 46,
-                label: '🏮 乘快轨回 东区·国产大道',
-                accent: '#f59e0b',
-                action: () => onEnterScene('street_east'),
-              };
-        const rightAction: InteractiveHotspot =
-          scene === 'street_west'
-            ? {
-                id: 'gate_right',
-                x: 612,
-                y: 266,
-                rx: 34,
-                ry: 46,
-                label: '🏮 乘快轨去 东区·国产大道',
-                accent: '#f59e0b',
-                action: () => onEnterScene('street_east'),
-              }
-            : scene === 'street_east'
-            ? {
-                id: 'gate_right',
-                x: 612,
-                y: 266,
-                rx: 34,
-                ry: 46,
-                label: '🚀 乘快轨去 先锋区·超算港',
-                accent: '#fb7185',
-                action: () => onEnterScene('street_frontier'),
-              }
-            : {
-                id: 'gate_right',
-                x: 612,
-                y: 266,
-                rx: 34,
-                ry: 46,
-                label: '🏠 返回温馨小窝基地',
-                accent: '#34d399',
-                action: () => onEnterScene('home'),
-              };
 
         return [
-          leftAction,
+          {
+            id: 'gate_left',
+            x: 30,
+            y: 266,
+            rx: 38,
+            ry: 58,
+            label:
+              scene === 'street_west'
+                ? '🏠 返回温馨小窝基地'
+                : scene === 'street_east'
+                ? '🌆 乘快轨回 西区·硅谷大道'
+                : '🏮 乘快轨回 东区·江南智算长街',
+            accent: '#38bdf8',
+            action: () =>
+              onEnterScene(
+                scene === 'street_west'
+                  ? 'home'
+                  : scene === 'street_east'
+                  ? 'street_west'
+                  : 'street_east'
+              ),
+          },
           ...list.map((c) => ({
             id: `company_${c.id}`,
-            x: c.streetX,
-            y: 224,
-            rx: scene === 'street_frontier' ? 54 : 44,
-            ry: 42,
+            x: STREET_DOOR_X[c.id],
+            y: 242,
+            rx: scene === 'street_frontier' ? 76 : 62,
+            ry: 46,
             label: `推门进入 ${c.name}（拜访 ${c.npcName}）`,
             accent: c.accentColor,
             action: () => onEnterScene(c.id),
           })),
-          rightAction,
+          {
+            id: 'gate_right',
+            x: STREET_WORLD_W - 30,
+            y: 266,
+            rx: 38,
+            ry: 58,
+            label:
+              scene === 'street_west'
+                ? '🏮 乘快轨去 东区·江南智算长街'
+                : scene === 'street_east'
+                ? '🚀 乘快轨去 先锋区·塞纳星港大道'
+                : '⛲ 前往 中央智算喷泉广场',
+            accent: '#fbbf24',
+            action: () =>
+              onEnterScene(
+                scene === 'street_west'
+                  ? 'street_east'
+                  : scene === 'street_east'
+                  ? 'street_frontier'
+                  : 'festival_plaza'
+              ),
+          },
+        ];
+      }
+
+      if (scene === 'starlight_cafe') {
+        const crossovers = getActiveCafeCrossovers(gs.week, gs.timeOfDayMinutes);
+        return [
+          ...crossovers.map((co, idx) => ({
+            id: `cafe_table_${idx}`,
+            x: idx === 0 ? 156 : 496,
+            y: 290,
+            rx: 72,
+            ry: 46,
+            label: `☕ 旁听夜谈：${co.title}`,
+            accent: '#fbbf24',
+            action: () => onOpenCafeCrossover(co),
+          })),
+          {
+            id: 'exit_cafe',
+            x: 310,
+            y: 332,
+            rx: 64,
+            ry: 24,
+            label: '🚪 离开星光咖啡馆（打开小镇快轨）',
+            accent: '#fbbf24',
+            action: onOpenMap,
+          },
+        ];
+      }
+
+      if (scene === 'festival_plaza') {
+        const fest = getActiveTownFestival(gs.week);
+        const visitors = getPlazaVisitors(gs.week, gs.timeOfDayMinutes);
+        const gap = Math.min(68, Math.floor(340 / Math.max(1, visitors.length - 1)));
+        const startX = 320 - ((visitors.length - 1) * gap) / 2;
+        return [
+          {
+            id: 'plaza_stage',
+            x: 320,
+            y: 184,
+            rx: 94,
+            ry: 32,
+            label: fest
+              ? `🎉 登上庆典舞台：${fest.title}！`
+              : '⛲ 喷泉广场舞台（每逢第 3/6/9/12 周举办盛大 AI 节日）',
+            accent: fest ? fest.bannerColor : '#38bdf8',
+            action: onOpenFestivalStage,
+          },
+          ...visitors.map((vid, i) => {
+            const c = COMPANY_SCENES[vid];
+            return {
+              id: `plaza_visitor_${vid}`,
+              x: Math.round(startX + i * gap),
+              y: 204 + (i % 2) * 4,
+              rx: 26,
+              ry: 30,
+              label: `💬 与广场上的「${c.npcName}」打招呼`,
+              accent: c.accentColor,
+              action: () => onTalkToFounder(vid),
+            };
+          }),
+          {
+            id: 'exit_plaza_home',
+            x: 88,
+            y: 332,
+            rx: 56,
+            ry: 24,
+            label: '🏠 返回温馨小窝基地',
+            accent: '#38bdf8',
+            action: () => onEnterScene('home'),
+          },
+          {
+            id: 'exit_plaza_cafe',
+            x: 548,
+            y: 332,
+            rx: 68,
+            ry: 24,
+            label: '☕ 走进 星光 AI 咖啡馆（大佬夜谈）',
+            accent: '#f59e0b',
+            action: () => onEnterScene('starlight_cafe'),
+          },
         ];
       }
 
@@ -430,9 +510,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       return [
         {
           id: 'exit_street',
-          x: 72,
-          y: 256,
-          rx: 42,
+          x: 96,
+          y: 224,
+          rx: 46,
           ry: 44,
           label: '← 推门回到大街',
           accent: '#94a3b8',
@@ -444,18 +524,18 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           y: actorsRef.current.npcY,
           rx: 58,
           ry: 46,
-          label: `💬 与「${company.npcName}」对话（故事 / 委托 / 福利）`,
+          label: `💬 与「${company.npcName}」交谈（故事 / 委托 / 福利）`,
           accent: company.accentColor,
           action: () => onTalkToFounder(company.id),
         },
         {
           id: 'lab_portal',
-          x: 560,
-          y: 228,
-          rx: 50,
-          ry: 42,
-          label: `🔍 推开后门：深潜原理实验台 (${company.linkedLabId.toUpperCase()})`,
-          accent: '#a78bfa',
+          x: 542,
+          y: 224,
+          rx: 52,
+          ry: 44,
+          label: `🔍 推开原理传送门 (${company.linkedLabId.toUpperCase()})`,
+          accent: '#c084fc',
           action: () => onEnterLab(company.linkedLabId),
         },
       ];
@@ -464,6 +544,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       handleSleepTransition,
       onEnterLab,
       onEnterScene,
+      onOpenCafeCrossover,
+      onOpenFestivalStage,
+      onOpenMap,
       onOpenMarket,
       onOpenMementos,
       onOpenWorkstation,
@@ -472,7 +555,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     ]
   );
 
-  // Full 4-direction WASD + Arrows + Space/E keyboard controller
+  // Full 4-direction WASD + Arrows + Space/E controller
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       ensureAudioUnlocked();
@@ -506,7 +589,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         actorsRef.current.pendingAction = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        const spots = getHotspots(stateRef.current.currentScene);
+        const spots = getHotspots(stateRef.current);
         const hit = spots.find(
           (z) =>
             Math.abs(z.x - actorsRef.current.px) <= z.rx &&
@@ -530,7 +613,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     };
   }, [getHotspots]);
 
-  // 60 FPS Full-Screen 2D Y-Sorted RPG Render Loop
+  // 60 FPS Smooth Camera-Scrolling Studio RPG Loop
   React.useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
@@ -551,11 +634,13 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
       const gs = stateRef.current;
       const a = actorsRef.current;
-      const isOutdoors = gs.currentScene.startsWith('street_');
-      const minX = isOutdoors ? 24 : 52;
-      const maxX = isOutdoors ? RPG_W - 24 : RPG_W - 52;
-      const minY = isOutdoors ? 216 : 210;
-      const maxY = isOutdoors ? 306 : 326;
+      const onStreet = isStreetScene(gs.currentScene);
+      const isOutdoors = onStreet || gs.currentScene === 'festival_plaza';
+      const worldW = onStreet ? STREET_WORLD_W : RPG_W;
+      const minX = onStreet ? 26 : 52;
+      const maxX = onStreet ? worldW - 26 : RPG_W - 52;
+      const minY = onStreet ? 236 : gs.currentScene === 'festival_plaza' ? 204 : 210;
+      const maxY = onStreet ? 324 : 334;
 
       if (!blockedRef.current) {
         let dx = 0;
@@ -567,8 +652,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
         if (dx !== 0 || dy !== 0) {
           const mag = Math.hypot(dx, dy);
-          a.px = Math.max(minX, Math.min(maxX, a.px + (dx / mag) * 138 * dt));
-          a.py = Math.max(minY, Math.min(maxY, a.py + (dy / mag) * 110 * dt));
+          a.px = Math.max(minX, Math.min(maxX, a.px + (dx / mag) * 155 * dt));
+          a.py = Math.max(minY, Math.min(maxY, a.py + (dy / mag) * 114 * dt));
           if (dx !== 0) a.facing = dx > 0 ? 0 : 1;
           a.walking = true;
         } else if (a.targetX !== null && a.targetY !== null) {
@@ -587,7 +672,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
               act();
             }
           } else {
-            const speed = 152 * dt;
+            const speed = 168 * dt;
             a.px = Math.max(minX, Math.min(maxX, a.px + (tdx / dist) * speed));
             a.py = Math.max(minY, Math.min(maxY, a.py + (tdy / dist) * speed));
             if (Math.abs(tdx) > 1) a.facing = tdx > 0 ? 0 : 1;
@@ -600,19 +685,25 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         a.walking = false;
       }
 
-      if (a.walking && now - a.lastStepSfxAt > 340) {
+      if (a.walking && now - a.lastStepSfxAt > 320) {
         pixelSfx.step();
         a.lastStepSfxAt = now;
       }
 
-      // Cozy 2D follow AI companion (agent_bot)
+      // Smooth Stardew Camera Follow across 960px wide street!
+      const desiredCamX = onStreet
+        ? Math.max(0, Math.min(STREET_WORLD_W - RPG_W, a.px - RPG_W / 2))
+        : 0;
+      a.camX += (desiredCamX - a.camX) * Math.min(1, 8 * dt);
+
+      // Cozy 2D AI Companion Bot Follow
       const desiredBotX = a.px + (a.facing === 0 ? -42 : 42);
       const desiredBotY = a.py + 2;
       const bdx = desiredBotX - a.botX;
       const bdy = desiredBotY - a.botY;
       const bDist = Math.hypot(bdx, bdy);
       if (bDist > 8) {
-        const bStep = Math.min(bDist, 118 * dt);
+        const bStep = Math.min(bDist, 128 * dt);
         a.botX += (bdx / bDist) * bStep;
         a.botY += (bdy / bDist) * bStep;
         if (Math.abs(bdx) > 1) a.botFacing = bdx > 0 ? 0 : 1;
@@ -621,23 +712,20 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         a.botWalking = false;
       }
 
-      // Interior founder gentle pacing
       if (isCompanyScene(gs.currentScene) && !blockedRef.current && now > a.npcPauseUntil) {
-        a.npcX += a.npcDir * 20 * dt;
+        a.npcX += a.npcDir * 18 * dt;
         if (a.npcX < 284) {
           a.npcDir = 1;
           a.npcPauseUntil = now + 2600;
-        } else if (a.npcX > 410) {
+        } else if (a.npcX > 406) {
           a.npcDir = -1;
           a.npcPauseUntil = now + 2600;
         }
       }
 
-      const spots = getHotspots(gs.currentScene);
+      const spots = getHotspots(gs);
       const hitSpot =
-        spots.find(
-          (z) => Math.abs(z.x - a.px) <= z.rx && Math.abs(z.y - a.py) <= z.ry
-        ) ?? null;
+        spots.find((z) => Math.abs(z.x - a.px) <= z.rx && Math.abs(z.y - a.py) <= z.ry) ?? null;
 
       const nextLabel = hitSpot?.label ?? '';
       if (nextLabel !== lastHintLabel) {
@@ -645,25 +733,37 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         setPromptHint(hitSpot ? { label: hitSpot.label, action: hitSpot.action } : null);
       }
 
-      // 1. Draw Background Scene
+      // 1. Draw Bespoke Studio Pixel-Art Background!
+      const artId = getSceneArtId(gs.currentScene, gs);
+      drawStudioBackground(ctx, sceneArtRef.current, artId, a.camX, onStreet ? STREET_CAM_Y : 0);
+
+      // 2. Scene-Specific Dynamic Props / Tickers / Trophy Shelf
       if (gs.currentScene === 'home') {
-        drawHomeStudioBase(ctx, gs, now, hitSpot?.id ?? null);
-      } else if (gs.currentScene === 'street_west') {
-        drawTownStreet(ctx, 'west', gs, now, hitSpot?.id ?? null);
-      } else if (gs.currentScene === 'street_east') {
-        drawTownStreet(ctx, 'east', gs, now, hitSpot?.id ?? null);
-      } else if (gs.currentScene === 'street_frontier') {
-        drawTownStreet(ctx, 'frontier', gs, now, hitSpot?.id ?? null);
-      } else if (isCompanyScene(gs.currentScene)) {
-        drawCompanyInteriorRoom(ctx, COMPANY_SCENES[gs.currentScene], gs, now, hitSpot?.id ?? null);
+        drawHomeDynamicOverlays(ctx, gs, now, hitSpot?.id ?? null);
+      } else if (onStreet) {
+        const distKey =
+          gs.currentScene === 'street_west'
+            ? 'west'
+            : gs.currentScene === 'street_east'
+            ? 'east'
+            : 'frontier';
+        drawStreetDynamicOverlays(ctx, distKey, gs, now, a.camX, hitSpot?.id ?? null);
+      } else {
+        drawInteriorDynamicOverlays(
+          ctx,
+          gs.currentScene,
+          isCompanyScene(gs.currentScene) ? COMPANY_SCENES[gs.currentScene] : null,
+          gs,
+          now,
+          hitSpot?.id ?? null
+        );
       }
 
-      // 2. Collect All Actors & Sort by Y Depth (True 2D RPG Overlap!)
+      // 3. Y-Sorted Living Actors (Real-Life Founders + AI Companion + Player)
       const walkFrame = Math.floor(now / 180) % 4;
       const drawList: Array<{ y: number; render: () => void }> = [];
 
-      // Street founders greeting passersby!
-      if (isOutdoors) {
+      if (onStreet) {
         const list =
           gs.currentScene === 'street_west'
             ? WEST_COMPANIES
@@ -671,10 +771,12 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             ? EAST_COMPANIES
             : FRONTIER_COMPANIES;
         list.forEach((c) => {
-          const sx = c.streetX + 20;
-          const sy = 216;
-          const isNear = Math.abs(a.px - c.streetX) < 52;
-          const facing: 0 | 1 = a.px >= sx ? 0 : 1;
+          const wx = STREET_DOOR_X[c.id] + 24;
+          const sx = wx - a.camX;
+          if (sx < -48 || sx > RPG_W + 48) return;
+          const sy = 242;
+          const isNear = Math.abs(a.px - STREET_DOOR_X[c.id]) < 62;
+          const facing: 0 | 1 = a.px >= wx ? 0 : 1;
           drawList.push({
             y: sy,
             render: () => {
@@ -691,15 +793,66 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
               if (isNear && !blockedRef.current) {
                 const quotes = FOUNDER_STORIES[c.id].dailyIdleQuotes;
                 const q = quotes[Math.floor(now / 4500) % quotes.length];
-                drawSpeechBubble(ctx, sx, sy - 74, `${c.npcName}：${q}`, c.accentColor);
+                drawSpeechBubble(ctx, sx, sy - 76, `${c.npcName}：${q}`, c.accentColor);
               }
             },
           });
         });
-      }
-
-      // Interior founder inside HQ
-      if (isCompanyScene(gs.currentScene)) {
+      } else if (gs.currentScene === 'starlight_cafe') {
+        // Living Stardew Evening Cafe Crossover Duos seated right at the two candlelit tables!
+        const crossovers = getActiveCafeCrossovers(gs.week, gs.timeOfDayMinutes);
+        crossovers.forEach((co, idx) => {
+          const tableX = idx === 0 ? 156 : 496;
+          const [p1, p2] = co.participants;
+          const c1 = COMPANY_SCENES[p1];
+          const c2 = COMPANY_SCENES[p2];
+          drawList.push({
+            y: 290,
+            render: () => {
+              drawPixelSprite(ctx, spritesRef.current, c1.npcSprite, tableX - 42, 290, 0, 0, c1.accentColor);
+              drawPixelSprite(ctx, spritesRef.current, c2.npcSprite, tableX + 42, 290, 1, 0, c2.accentColor);
+              if (!blockedRef.current) {
+                drawSpeechBubble(
+                  ctx,
+                  tableX,
+                  212,
+                  `☕ ${c1.npcName} × ${c2.npcName}（点击旁听）`,
+                  '#fbbf24'
+                );
+              }
+            },
+          });
+        });
+      } else if (gs.currentScene === 'festival_plaza') {
+        const visitors = getPlazaVisitors(gs.week, gs.timeOfDayMinutes);
+        const fest = getActiveTownFestival(gs.week);
+        const gap = Math.min(68, Math.floor(340 / Math.max(1, visitors.length - 1)));
+        const startX = 320 - ((visitors.length - 1) * gap) / 2;
+        visitors.forEach((vid, i) => {
+          const c = COMPANY_SCENES[vid];
+          const vx = Math.round(startX + i * gap);
+          const vy = 204 + (i % 2) * 4;
+          drawList.push({
+            y: vy,
+            render: () => {
+              drawPixelSprite(
+                ctx,
+                spritesRef.current,
+                c.npcSprite,
+                vx,
+                vy,
+                a.px >= vx ? 0 : 1,
+                fest ? walkFrame : 0,
+                c.accentColor,
+                hitSpot?.id === `plaza_visitor_${vid}`
+              );
+            },
+          });
+        });
+        if (fest && !blockedRef.current) {
+          drawSpeechBubble(ctx, 320, 124, `🎉 ${fest.title} 进行中！（靠近舞台领津贴）`, fest.bannerColor);
+        }
+      } else if (isCompanyScene(gs.currentScene)) {
         const company = COMPANY_SCENES[gs.currentScene];
         const facing: 0 | 1 = blockedRef.current
           ? a.px >= a.npcX
@@ -727,7 +880,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
               drawSpeechBubble(
                 ctx,
                 a.npcX,
-                a.npcY - 74,
+                a.npcY - 76,
                 `${company.npcName}（按 Space / 点击交谈）`,
                 company.accentColor
               );
@@ -736,7 +889,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         });
       }
 
-      // AI Companion Bot
+      // AI Companion & Player (translated by -camX!)
       drawList.push({
         y: a.botY,
         render: () =>
@@ -744,15 +897,13 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             ctx,
             spritesRef.current,
             'agent_bot',
-            a.botX,
+            a.botX - a.camX,
             a.botY,
             a.botFacing,
             a.botWalking ? walkFrame : 0,
             '#22d3ee'
           ),
       });
-
-      // Player Character
       drawList.push({
         y: a.py,
         render: () =>
@@ -760,7 +911,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             ctx,
             spritesRef.current,
             'founder',
-            a.px,
+            a.px - a.camX,
             a.py,
             a.facing,
             a.walking ? walkFrame : 0,
@@ -771,21 +922,24 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       drawList.sort((u, v) => u.y - v.y);
       drawList.forEach((item) => item.render());
 
-      // 3. Weather & Atmospheric Sunset/Night Color Grading
-      drawWeatherAndLightingOverlay(ctx, gs, now, isOutdoors);
+      // 4. Weather & Dynamic Sunrise / Sunset / Starry Night Color Grading
+      drawWeatherAndLightingOverlay(ctx, gs.timeOfDayMinutes, now, {
+        isOutdoors,
+        forceRain: isOutdoors && gs.week % 3 === 1,
+      });
 
-      // 4. Contextual Action Bubble Above Player
+      // 5. Contextual Bubble Above Player
       if (hitSpot && !blockedRef.current && hitSpot.id !== 'talk_founder') {
-        drawSpeechBubble(ctx, a.px, a.py - 76, `[Space/E] ${hitSpot.label}`, hitSpot.accent);
+        drawSpeechBubble(ctx, a.px - a.camX, a.py - 78, `[Space] ${hitSpot.label}`, hitSpot.accent);
       }
 
-      // 5. Floating Pixel Reward / Heart Bursts
+      // 6. Floating Reward / Heart Bursts
       a.floatingTags = a.floatingTags.filter((tag) => now - tag.bornAt < 2200);
       a.floatingTags.forEach((tag) => {
         const age = Math.max(0, now - tag.bornAt) / 2200;
         const y = tag.y - age * 34;
         ctx.globalAlpha = Math.max(0, 1 - age * 0.9);
-        ctx.font = 'bold 12px "JetBrains Mono", "Noto Sans SC", monospace';
+        ctx.font = 'bold 12px "FusionPixelZH", "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#000000';
         ctx.fillText(tag.text, tag.x + 1, y + 1);
@@ -806,16 +960,18 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     if (blockedRef.current) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const cx = ((e.clientX - rect.left) / rect.width) * RPG_W;
-    const cy = ((e.clientY - rect.top) / rect.height) * RPG_H;
+    const viewX = ((e.clientX - rect.left) / rect.width) * RPG_W;
+    const viewY = ((e.clientY - rect.top) / rect.height) * RPG_H;
     const a = actorsRef.current;
+    const worldX = viewX + a.camX;
+    const worldY = viewY;
 
-    // Check if user clicked directly on AI Companion Bot to pet them!
-    if (Math.abs(cx - a.botX) <= 22 && Math.abs(cy - (a.botY - 26)) <= 30) {
+    // Pet companion bot on direct click!
+    if (Math.abs(worldX - a.botX) <= 24 && Math.abs(worldY - (a.botY - 26)) <= 32) {
       onPetBot();
       a.floatingTags.push({
         id: performance.now() + 7,
-        x: a.botX,
+        x: a.botX - a.camX,
         y: a.botY - 58,
         text: '♥ 开心!',
         color: '#fb7185',
@@ -824,13 +980,16 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       return;
     }
 
-    const spots = getHotspots(gameState.currentScene);
+    const onStreet = isStreetScene(gameState.currentScene);
+    const worldW = onStreet ? STREET_WORLD_W : RPG_W;
+    const spots = getHotspots(gameState);
     const hit = spots.find(
-      (z) => Math.abs(z.x - cx) <= z.rx && Math.abs(z.y - cy) <= z.ry + 28
+      (z) => Math.abs(z.x - worldX) <= z.rx && Math.abs(z.y - worldY) <= z.ry + 36
     );
-    const isOutdoors = gameState.currentScene.startsWith('street_');
-    const clampedY = Math.max(isOutdoors ? 216 : 210, Math.min(isOutdoors ? 306 : 326, cy));
-    const clampedX = Math.max(isOutdoors ? 24 : 52, Math.min(isOutdoors ? RPG_W - 24 : RPG_W - 52, cx));
+    const minY = onStreet ? 236 : gameState.currentScene === 'festival_plaza' ? 204 : 210;
+    const maxY = onStreet ? 324 : 334;
+    const clampedX = Math.max(onStreet ? 26 : 52, Math.min(onStreet ? worldW - 26 : RPG_W - 52, worldX));
+    const clampedY = Math.max(minY, Math.min(maxY, worldY));
 
     if (hit) {
       if (Math.abs(a.px - hit.x) <= hit.rx + 14 && Math.abs(a.py - hit.y) <= hit.ry + 18) {
@@ -838,7 +997,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         hit.action();
       } else {
         a.targetX = hit.x;
-        a.targetY = Math.max(isOutdoors ? 216 : 210, Math.min(isOutdoors ? 306 : 326, hit.y));
+        a.targetY = Math.max(minY, Math.min(maxY, hit.y));
         a.pendingAction = hit.action;
       }
     } else {
@@ -849,7 +1008,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#070a14]">
+    <div className="relative h-full w-full overflow-hidden bg-[#060913]">
       <canvas
         ref={canvasRef}
         width={RPG_W}
@@ -858,13 +1017,13 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         className="pixelated mx-auto block h-full w-full cursor-pointer object-contain"
       />
 
-      {/* Smooth Scene Transition / Bed Sleep Fade Curtain */}
+      {/* Smooth Fade Curtain */}
       <div
         className="pointer-events-none absolute inset-0 bg-black transition-opacity duration-300"
         style={{ opacity: fadeAlpha }}
       />
 
-      {/* Bottom Floating Interaction Prompt Pill */}
+      {/* Floating Bottom Interaction Pill */}
       {promptHint && !dialogueOpen && !overlayBlocked && (
         <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
           <button

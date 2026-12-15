@@ -56,7 +56,7 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
               <Film className="h-4 w-4" />
               <span>已解锁故事章节（随时重温《去月球》式剧情过场）</span>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {Object.values(STORY_CUTSCENES).map((cs) => {
                 const seen = gameState.seenCutsceneIds.includes(cs.id) || cs.id === 'prologue';
                 return (

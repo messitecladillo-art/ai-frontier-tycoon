@@ -99,6 +99,8 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     unlockedMementos: [],
     seenCutsceneIds: [],
     activeCutsceneId: null,
+    claimedFestivalWeeks: [],
+    seenCafeCrossoverIds: [],
 
     stack: createInitialStack(),
     market: createInitialVirtualMarket(),
@@ -524,9 +526,15 @@ export function advanceWeekPure(state: GameState): GameState {
     events: [...report.events, ...stepped.marketWireAlerts],
   };
 
+  const nextWeekClamped = state.endlessMode ? nextWeek : Math.min(state.maxWeeks, nextWeek);
+  const triggerRainyCrisis =
+    nextWeekClamped >= 4 &&
+    !state.seenCutsceneIds.includes('act3_rainy_crisis') &&
+    gameOutcome === 'playing';
+
   return {
     ...state,
-    week: state.endlessMode ? nextWeek : Math.min(state.maxWeeks, nextWeek),
+    week: nextWeekClamped,
     cashRmb: finalCash,
     computeCredits: nextCredits,
     reputation: nextReputation,
@@ -538,6 +546,7 @@ export function advanceWeekPure(state: GameState): GameState {
     market: updatedMarket,
     financialHistory: [...state.financialHistory, enrichedReport],
     activeCrisisModalId: gameOutcome === 'playing' && nextCrisis ? nextCrisis.id : null,
+    activeCutsceneId: triggerRainyCrisis ? 'act3_rainy_crisis' : state.activeCutsceneId,
     pendingWeeklyReportWeek: enrichedReport.week,
     gameOutcome,
   };

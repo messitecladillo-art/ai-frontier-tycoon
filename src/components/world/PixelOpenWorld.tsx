@@ -320,7 +320,10 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
           },
         ];
       }
-      const company = COMPANY_SCENES[scene];
+      if (!(scene in COMPANY_SCENES)) {
+        return [];
+      }
+      const company = COMPANY_SCENES[scene as CompanyId];
       const backStreet: WorldSceneId =
         company.district === 'west'
           ? 'street_west'
@@ -1070,7 +1073,9 @@ export const PixelOpenWorld: React.FC<PixelOpenWorldProps> = ({
           ? '东区 · 东方智算大道'
           : gs.currentScene === 'street_frontier'
           ? '先锋区 · 超算与多模态大道'
-          : COMPANY_SCENES[gs.currentScene].name;
+          : gs.currentScene in COMPANY_SCENES
+          ? COMPANY_SCENES[gs.currentScene as CompanyId].name
+          : gs.currentScene;
       ctx.fillText(
         `位置: ${sceneTitle}  |  [A/D] 散步  |  [点击门面/E] 进门  |  已探索巨头: ${
           gs.visitedSceneIds.filter((s) => s in COMPANY_SCENES).length

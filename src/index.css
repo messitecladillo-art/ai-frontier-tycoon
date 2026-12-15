@@ -1,10 +1,18 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'FusionPixelZH';
+  src: url('/fonts/fusion-pixel-12px-zh.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   :root {
-    --font-sans: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-    --font-pixel: 'Silkscreen', 'JetBrains Mono', monospace;
+    --font-sans: 'FusionPixelZH', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', 'FusionPixelZH', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-pixel: 'Silkscreen', 'FusionPixelZH', 'JetBrains Mono', monospace;
   }
 
   body {

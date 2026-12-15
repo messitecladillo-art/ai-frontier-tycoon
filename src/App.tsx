@@ -73,7 +73,10 @@ export const App: React.FC = () => {
       setBgmTrack('piano');
     } else if (activeView !== 'world') {
       setBgmTrack('lab');
-    } else if (currentScene === 'home' && getTimePeriod(timeOfDayMinutes) === 'night') {
+    } else if (
+      currentScene === 'starlight_cafe' ||
+      (currentScene === 'home' && getTimePeriod(timeOfDayMinutes) === 'night')
+    ) {
       setBgmTrack('piano');
     } else {
       setBgmTrack('town');
@@ -120,7 +123,11 @@ export const App: React.FC = () => {
         </Suspense>
       )}
 
-      <StoryCutscenePlayer cutsceneId={activeCutsceneId} onFinish={finishCutscene} />
+      <StoryCutscenePlayer
+        cutsceneId={activeCutsceneId}
+        gameState={state}
+        onFinish={finishCutscene}
+      />
 
       <CodexDrawer
         open={codexOpen}

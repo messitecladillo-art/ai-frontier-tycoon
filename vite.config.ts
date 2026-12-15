@@ -17,9 +17,26 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'zustand'],
-          'ui-icons': ['lucide-react'],
+        manualChunks(id) {
+          if (
+            id.includes('node_modules/react/') ||
+            id.includes('node_modules/react-dom/') ||
+            id.includes('node_modules/scheduler/') ||
+            id.includes('node_modules/zustand/')
+          ) {
+            return 'react-vendor';
+          }
+          if (id.includes('node_modules/lucide-react/')) {
+            return 'ui-icons';
+          }
+          if (
+            id.includes('/src/engine/game/worldData') ||
+            id.includes('/src/engine/game/storyData') ||
+            id.includes('/src/engine/game/codexData') ||
+            id.includes('/src/engine/game/npcSchedule')
+          ) {
+            return 'game-lore-data';
+          }
         },
       },
     },

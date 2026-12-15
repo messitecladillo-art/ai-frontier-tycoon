@@ -22,7 +22,14 @@ export type CompanyId =
   | 'minimax'
   | 'stepfun';
 
-export type WorldSceneId = 'home' | 'street_west' | 'street_east' | 'street_frontier' | CompanyId;
+export type WorldSceneId =
+  | 'home'
+  | 'street_west'
+  | 'street_east'
+  | 'street_frontier'
+  | 'starlight_cafe'
+  | 'festival_plaza'
+  | CompanyId;
 
 export type CharacterSpriteId =
   | 'founder'
@@ -178,6 +185,8 @@ export interface GameState {
   unlockedMementos: CompanyId[];
   seenCutsceneIds: string[];
   activeCutsceneId: string | null;
+  claimedFestivalWeeks: number[];
+  seenCafeCrossoverIds: string[];
 
   stack: AIStackState;
   market: VirtualMarketState;
