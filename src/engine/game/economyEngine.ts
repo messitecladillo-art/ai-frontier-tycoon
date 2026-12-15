@@ -6,6 +6,7 @@ import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from './scenarios';
 import type { AIStackState, CareerRoute, CompanyId, GameState, WeeklyFinancialReport } from './types';
 import {
   computePlayerValuation,
+  computeWeeklyPortfolioDividend,
   createInitialVirtualMarket,
   evaluateOwnModelPerformance,
   getActiveApiProviderSpec,
@@ -290,6 +291,16 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     events.push(
       `🏡 基地装潢 / Bot 副业与 5♥ 掌门人羁绊祝福：每周额外创收 +¥${lifeBonus.weeklyCashBonusRmb.toLocaleString()}`
     );
+  }
+
+  if (state.market) {
+    const div = computeWeeklyPortfolioDividend(state.market);
+    if (div.dividendRmb > 0) {
+      eventBonusRmb += div.dividendRmb;
+      events.push(
+        `💰 智算股票 / ETF 长期持股现金分红（${div.payingCount} 家巨头派息）：+¥${div.dividendRmb.toLocaleString()}`
+      );
+    }
   }
 
   if (evt && evt.localGpuBonusRmb > 0 && state.stack.deployMode === 'local_gpu' && !state.stack.isOom) {

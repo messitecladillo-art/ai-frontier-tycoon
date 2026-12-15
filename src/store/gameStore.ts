@@ -39,8 +39,10 @@ import {
   getMidLateUnlockStatus,
   GPU_FUTURE_MARGIN_RATE,
   MARKET_TX_FEE_RATE,
+  planEtfBasketPurchase,
   REGION_MIGRATION_FEE_RMB,
   REGIONAL_PROFILES,
+  type AiEtfId,
   type ApiProviderId,
   type FundingRoundId,
   type OwnModelStrategy,
@@ -101,6 +103,7 @@ interface GameActions {
   toggleLeaseIdleGpu: () => void;
   sellOwnedGpu: (gpuId: string) => { ok: boolean; message: string };
   buyCompanyShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
+  buyAiEtfBasket: (etfId: AiEtfId, budgetRmb: number) => { ok: boolean; message: string };
   sellCompanyShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
   shortCompanyShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
   coverShortShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
@@ -1359,6 +1362,47 @@ export const useGameStore = create<GameState & GameActions>()(
           },
         });
         return { ok: true, message: '卖出成功' };
+      },
+
+      buyAiEtfBasket: (etfId, budgetRmb) => {
+        const state = get();
+        const plan = planEtfBasketPurchase(state.market, etfId, budgetRmb);
+        if (!plan.ok || !plan.etf) {
+          pixelSfx.error();
+          set({ latestToast: { id: Date.now(), text: plan.message, tone: 'rose' } });
+          return { ok: false, message: plan.message };
+        }
+        if (state.cashRmb < plan.totalCostRmb) {
+          pixelSfx.error();
+          const msg = `现金不足：申购 ${plan.etf.name} 需 ¥${plan.totalCostRmb.toLocaleString()}`;
+          set({ latestToast: { id: Date.now(), text: msg, tone: 'rose' } });
+          return { ok: false, message: msg };
+        }
+        const nextPortfolio = { ...state.market.portfolio };
+        for (const ord of plan.orders) {
+          const prev = nextPortfolio[ord.companyId];
+          const prevShares = prev?.shares ?? 0;
+          const nextShares = prevShares + ord.shares;
+          const totalCost = prevShares * (prev?.avgCostRmb ?? 0) + ord.grossRmb;
+          nextPortfolio[ord.companyId] = {
+            shares: nextShares,
+            avgCostRmb: Number((totalCost / nextShares).toFixed(2)),
+          };
+        }
+        pixelSfx.levelUp();
+        set({
+          cashRmb: state.cashRmb - plan.totalCostRmb,
+          market: {
+            ...state.market,
+            portfolio: nextPortfolio,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `🧺 一键申购「${plan.etf.name}」(${plan.etf.ticker}) 成功！配置 ${plan.orders.length} 家成分股共 ${plan.totalShares} 股，实付 ¥${plan.totalCostRmb.toLocaleString()}`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: plan.message };
       },
 
       shortCompanyShares: (companyId, shares) => {

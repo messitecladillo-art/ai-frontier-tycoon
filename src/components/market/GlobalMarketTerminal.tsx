@@ -22,7 +22,9 @@ import {
 } from 'lucide-react';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import {
+  AI_SECTOR_ETFS,
   computePlayerValuation,
+  computeWeeklyPortfolioDividend,
   FUNDING_ROUNDS,
   generateAiMarketSignals,
   getActivePolicyShock,
@@ -494,6 +496,72 @@ export const GlobalMarketTerminal: React.FC = () => {
                     );
                   })}
                 </svg>
+              </div>
+            );
+          })()}
+
+          {/* One-Click AI Sector ETF Baskets + Weekly Dividend Yield Banner */}
+          {(() => {
+            const estDiv = computeWeeklyPortfolioDividend(market);
+            return (
+              <div className="pixel-panel-dark space-y-2.5 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-black text-emerald-300">
+                    🧺 懒人分散定投 · 全球 AI 主题 ETF 指数篮子（一键等权买入成分股）
+                  </span>
+                  <span className="font-mono text-[11px] text-amber-300">
+                    💰 当前持股预计每周股息分红：+¥{estDiv.dividendRmb.toLocaleString()} ({estDiv.payingCount} 家派息)
+                  </span>
+                </div>
+                <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
+                  {AI_SECTOR_ETFS.map((etf) => {
+                    const avgChg =
+                      etf.constituents.reduce(
+                        (s, cid) => s + (market.companies[cid]?.weeklyChangePct ?? 0),
+                        0
+                      ) / etf.constituents.length;
+                    return (
+                      <div
+                        key={etf.id}
+                        className="flex flex-col justify-between border border-slate-700/80 bg-[#0b1021] p-2.5"
+                        style={{ borderTopColor: etf.accent, borderTopWidth: 2 }}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-pixel text-[10px] font-black" style={{ color: etf.accent }}>
+                              {etf.ticker} · {etf.name}
+                            </span>
+                            <span
+                              className={`font-mono text-[10px] font-bold ${
+                                avgChg >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                              }`}
+                            >
+                              {avgChg >= 0 ? '+' : ''}
+                              {avgChg.toFixed(1)}%
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[10px] leading-snug text-slate-400">{etf.tagline}</p>
+                        </div>
+                        <div className="mt-2 flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => state.buyAiEtfBasket(etf.id, 5000)}
+                            className="pixel-btn-emerald flex-1 py-1 text-[10px] font-black cursor-pointer"
+                          >
+                            定投 ¥5,000
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => state.buyAiEtfBasket(etf.id, 20000)}
+                            className="pixel-btn-amber flex-1 py-1 text-[10px] font-black cursor-pointer"
+                          >
+                            重仓 ¥20,000
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })()}

@@ -1820,3 +1820,165 @@ export function stepVirtualMarketWeek(
     marketWireAlerts: wireAlerts,
   };
 }
+
+export type AiEtfId = 'etf_compute' | 'etf_open' | 'etf_closed' | 'etf_global14';
+
+export interface AiSectorEtfDef {
+  id: AiEtfId;
+  ticker: string;
+  name: string;
+  tagline: string;
+  accent: string;
+  constituents: CompanyId[];
+}
+
+export const AI_SECTOR_ETFS: AiSectorEtfDef[] = [
+  {
+    id: 'etf_compute',
+    ticker: 'GPUX',
+    name: '算力卖水人 ETF',
+    tagline: '重仓 GPU 芯片与十万卡超算底座，吃满全行业 CapEx 资本开支',
+    accent: '#84cc16',
+    constituents: ['nvidia', 'xai'],
+  },
+  {
+    id: 'etf_open',
+    ticker: 'OPEN',
+    name: '开源平权联盟 ETF',
+    tagline: '一键打包 DeepSeek / 通义千问 / Meta / Mistral，捕捉开源渗透率爆发',
+    accent: '#38bdf8',
+    constituents: ['deepseek', 'qwen', 'meta_hf', 'mistral'],
+  },
+  {
+    id: 'etf_closed',
+    ticker: 'APEX',
+    name: '闭源前沿巨头 ETF',
+    tagline: '聚焦 OpenAI / Anthropic / DeepMind，押注最强智能与企业级订阅壁垒',
+    accent: '#f59e0b',
+    constituents: ['openai', 'anthropic', 'deepmind'],
+  },
+  {
+    id: 'etf_global14',
+    ticker: 'AI14',
+    name: '全球智算 14 强全市场 ETF',
+    tagline: '极度分散！横跨东西方与先锋区 14 大巨头，闭眼分享 AI 时代总红利',
+    accent: '#a78bfa',
+    constituents: [
+      'nvidia',
+      'openai',
+      'anthropic',
+      'deepmind',
+      'meta_hf',
+      'deepseek',
+      'qwen',
+      'kimi',
+      'zhipu',
+      'doubao',
+      'xai',
+      'mistral',
+      'minimax',
+      'stepfun',
+    ],
+  },
+];
+
+export interface EtfBasketOrder {
+  companyId: CompanyId;
+  shares: number;
+  unitPriceRmb: number;
+  grossRmb: number;
+}
+
+export function planEtfBasketPurchase(
+  market: VirtualMarketState,
+  etfId: AiEtfId,
+  budgetRmb: number
+): {
+  ok: boolean;
+  etf: AiSectorEtfDef | null;
+  orders: EtfBasketOrder[];
+  totalGrossRmb: number;
+  totalFeeRmb: number;
+  totalCostRmb: number;
+  totalShares: number;
+  message: string;
+} {
+  const etf = AI_SECTOR_ETFS.find((e) => e.id === etfId) ?? null;
+  if (!etf || budgetRmb <= 0) {
+    return {
+      ok: false,
+      etf,
+      orders: [],
+      totalGrossRmb: 0,
+      totalFeeRmb: 0,
+      totalCostRmb: 0,
+      totalShares: 0,
+      message: '无效的 ETF 或申购预算',
+    };
+  }
+
+  const netBudget = Math.floor(budgetRmb / (1 + MARKET_TX_FEE_RATE));
+  const sliceBudget = netBudget / etf.constituents.length;
+  const orders: EtfBasketOrder[] = [];
+  let totalGrossRmb = 0;
+  let totalShares = 0;
+
+  for (const cid of etf.constituents) {
+    const asset = market.companies[cid];
+    if (!asset || asset.sharePriceRmb <= 0) continue;
+    const shares = Math.floor(sliceBudget / asset.sharePriceRmb);
+    if (shares <= 0) continue;
+    const grossRmb = Math.round(shares * asset.sharePriceRmb);
+    orders.push({ companyId: cid, shares, unitPriceRmb: asset.sharePriceRmb, grossRmb });
+    totalGrossRmb += grossRmb;
+    totalShares += shares;
+  }
+
+  if (orders.length === 0) {
+    return {
+      ok: false,
+      etf,
+      orders: [],
+      totalGrossRmb: 0,
+      totalFeeRmb: 0,
+      totalCostRmb: 0,
+      totalShares: 0,
+      message: `当前申购额度 ¥${budgetRmb.toLocaleString()} 不足以买入该 ETF 成分股，请提高额度`,
+    };
+  }
+
+  const totalFeeRmb = Math.max(1, Math.round(totalGrossRmb * MARKET_TX_FEE_RATE));
+  const totalCostRmb = totalGrossRmb + totalFeeRmb;
+  return {
+    ok: true,
+    etf,
+    orders,
+    totalGrossRmb,
+    totalFeeRmb,
+    totalCostRmb,
+    totalShares,
+    message: `已配置 ${etf.name}（${orders.length} 只成分股共 ${totalShares} 股）`,
+  };
+}
+
+export function computeWeeklyPortfolioDividend(market: VirtualMarketState): {
+  dividendRmb: number;
+  payingCount: number;
+} {
+  let dividendRmb = 0;
+  let payingCount = 0;
+  for (const [cid, holding] of Object.entries(market.portfolio)) {
+    if (!holding || holding.shares <= 0) continue;
+    const asset = market.companies[cid as CompanyId];
+    if (!asset) continue;
+    // Healthy AI giants distribute a 0.8% weekly cash dividend to long-term holders
+    const value = holding.shares * asset.sharePriceRmb;
+    const yieldRate = asset.weeklyChangePct >= 0 ? 0.0085 : 0.004;
+    const payout = Math.round(value * yieldRate);
+    if (payout > 0) {
+      dividendRmb += payout;
+      payingCount += 1;
+    }
+  }
+  return { dividendRmb, payingCount };
+}
