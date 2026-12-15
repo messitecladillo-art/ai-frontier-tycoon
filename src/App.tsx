@@ -3,11 +3,16 @@ import { setBgmMuted, setBgmTrack, setRainAmbience, setSfxMuted } from '@/engine
 import { getActiveTownFestival } from '@/engine/game/npcSchedule';
 import { getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
-import { CodexDrawer } from '@/components/dashboard/CodexDrawer';
 import { MainConsole } from '@/components/dashboard/MainConsole';
-import { PassportModal } from '@/components/dashboard/PassportModal';
 import { RouteSelectScreen } from '@/components/dashboard/RouteSelectScreen';
 import { StoryCutscenePlayer } from '@/components/world/StoryCutscenePlayer';
+
+const CodexDrawer = React.lazy(() =>
+  import('@/components/dashboard/CodexDrawer').then((m) => ({ default: m.CodexDrawer }))
+);
+const PassportModal = React.lazy(() =>
+  import('@/components/dashboard/PassportModal').then((m) => ({ default: m.PassportModal }))
+);
 
 const Lab0Inference = React.lazy(() =>
   import('@/components/labs/Lab0Inference').then((m) => ({ default: m.Lab0Inference }))
@@ -163,22 +168,27 @@ export const App: React.FC = () => {
         onFinish={finishCutscene}
       />
 
-      <CodexDrawer
-        open={codexOpen}
-        unlockedIds={unlockedCodexIds}
-        gameState={state}
-        onAnswerQuiz={state.recordQuizAnswer}
-        onJumpScene={state.enterScene}
-        onClose={() => setCodexOpen(false)}
-      />
-
-      <PassportModal
-        open={passportOpen}
-        gameState={state}
-        onClose={() => setPassportOpen(false)}
-        onJumpScene={state.enterScene}
-        onJumpLab={state.setActiveView}
-      />
+      <Suspense fallback={null}>
+        {codexOpen && (
+          <CodexDrawer
+            open={codexOpen}
+            unlockedIds={unlockedCodexIds}
+            gameState={state}
+            onAnswerQuiz={state.recordQuizAnswer}
+            onJumpScene={state.enterScene}
+            onClose={() => setCodexOpen(false)}
+          />
+        )}
+        {passportOpen && (
+          <PassportModal
+            open={passportOpen}
+            gameState={state}
+            onClose={() => setPassportOpen(false)}
+            onJumpScene={state.enterScene}
+            onJumpLab={state.setActiveView}
+          />
+        )}
+      </Suspense>
 
       {latestToast && visibleToastId === latestToast.id && (
         <div className="pointer-events-none fixed right-4 bottom-4 z-50 max-w-md">

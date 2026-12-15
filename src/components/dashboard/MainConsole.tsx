@@ -68,16 +68,29 @@ import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
-import { ArenaBattleModal } from './ArenaBattleModal';
-import { BulletinBoardModal } from './BulletinBoardModal';
-import { CompanionTutorDrawer } from './CompanionTutorDrawer';
 import { DilemmaModal } from './DilemmaModal';
-import { MemoryAlbumModal } from './MemoryAlbumModal';
-import { SettingsSaveModal } from './SettingsSaveModal';
 import { StackCrossSection } from './StackCrossSection';
 import { CafeBaristaShopModal, MailboxModal } from './StardewLifeModals';
-import { StudioDecorModal } from './StudioDecorModal';
 import { WeeklyReportModal } from './WeeklyReportModal';
+
+const ArenaBattleModal = React.lazy(() =>
+  import('./ArenaBattleModal').then((m) => ({ default: m.ArenaBattleModal }))
+);
+const BulletinBoardModal = React.lazy(() =>
+  import('./BulletinBoardModal').then((m) => ({ default: m.BulletinBoardModal }))
+);
+const CompanionTutorDrawer = React.lazy(() =>
+  import('./CompanionTutorDrawer').then((m) => ({ default: m.CompanionTutorDrawer }))
+);
+const MemoryAlbumModal = React.lazy(() =>
+  import('./MemoryAlbumModal').then((m) => ({ default: m.MemoryAlbumModal }))
+);
+const SettingsSaveModal = React.lazy(() =>
+  import('./SettingsSaveModal').then((m) => ({ default: m.SettingsSaveModal }))
+);
+const StudioDecorModal = React.lazy(() =>
+  import('./StudioDecorModal').then((m) => ({ default: m.StudioDecorModal }))
+);
 
 interface MainConsoleProps {
   onOpenCodex: () => void;
@@ -1241,20 +1254,73 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         </div>
       )}
 
-      {/* ================= MEMORY ALBUM & FRIENDSHIP BOOK ================= */}
-      <MemoryAlbumModal
-        open={drawer === 'mementos'}
-        gameState={state}
-        onClose={() => setDrawer('none')}
-        onJumpScene={(s) => {
-          setDrawer('none');
-          state.enterScene(s);
-        }}
-        onReplayCutscene={(cid) => {
-          setDrawer('none');
-          state.triggerCutscene(cid);
-        }}
-      />
+      {/* ================= LAZY-LOADED FEATURE MODALS ================= */}
+      <React.Suspense fallback={null}>
+        {drawer === 'mementos' && (
+          <MemoryAlbumModal
+            open
+            gameState={state}
+            onClose={() => setDrawer('none')}
+            onJumpScene={(s) => {
+              setDrawer('none');
+              state.enterScene(s);
+            }}
+            onReplayCutscene={(cid) => {
+              setDrawer('none');
+              state.triggerCutscene(cid);
+            }}
+          />
+        )}
+
+        {arenaOpen && (
+          <ArenaBattleModal
+            open
+            gameState={state}
+            onClose={() => setArenaOpen(false)}
+            onSolveBattle={state.solveArenaBattle}
+          />
+        )}
+
+        {bulletinOpen && (
+          <BulletinBoardModal
+            open
+            gameState={state}
+            onClose={() => setBulletinOpen(false)}
+            onCompleteCommission={state.completeBulletinCommission}
+          />
+        )}
+
+        {decorOpen && (
+          <StudioDecorModal
+            open
+            gameState={state}
+            onClose={() => setDecorOpen(false)}
+            onBuyDecor={state.buyStudioDecor}
+            onEvolveBot={state.evolveCompanionBot}
+            onRenameBot={state.renameCompanionBot}
+          />
+        )}
+
+        {tutorOpen && (
+          <CompanionTutorDrawer
+            open
+            gameState={state}
+            onClose={() => setTutorOpen(false)}
+            onJumpScene={state.enterScene}
+            onJumpView={state.setActiveView}
+            onJumpLab={state.setActiveView}
+          />
+        )}
+
+        {settingsOpen && (
+          <SettingsSaveModal
+            open
+            gameState={state}
+            onClose={() => setSettingsOpen(false)}
+            onImportSave={state.importSaveState}
+          />
+        )}
+      </React.Suspense>
 
       {/* ================= STARDEW MAILBOX & CAFE BARISTA SHOP ================= */}
       <MailboxModal
@@ -1270,45 +1336,6 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         onClose={() => setCafeShopOpen(false)}
         onBuyGift={state.buyGiftAtCafe}
         onDrinkEspresso={state.drinkCafeEspresso}
-      />
-
-      <ArenaBattleModal
-        open={arenaOpen}
-        gameState={state}
-        onClose={() => setArenaOpen(false)}
-        onSolveBattle={state.solveArenaBattle}
-      />
-
-      <BulletinBoardModal
-        open={bulletinOpen}
-        gameState={state}
-        onClose={() => setBulletinOpen(false)}
-        onCompleteCommission={state.completeBulletinCommission}
-      />
-
-      <StudioDecorModal
-        open={decorOpen}
-        gameState={state}
-        onClose={() => setDecorOpen(false)}
-        onBuyDecor={state.buyStudioDecor}
-        onEvolveBot={state.evolveCompanionBot}
-        onRenameBot={state.renameCompanionBot}
-      />
-
-      <CompanionTutorDrawer
-        open={tutorOpen}
-        gameState={state}
-        onClose={() => setTutorOpen(false)}
-        onJumpScene={state.enterScene}
-        onJumpView={state.setActiveView}
-        onJumpLab={state.setActiveView}
-      />
-
-      <SettingsSaveModal
-        open={settingsOpen}
-        gameState={state}
-        onClose={() => setSettingsOpen(false)}
-        onImportSave={state.importSaveState}
       />
 
       {/* ================= BRANCHING AI ETHICS & BUSINESS MORAL DILEMMA ================= */}
