@@ -1,8 +1,10 @@
-# 算力纪元：AI 全球智算漫游记 (v25.0 Stardew × To the Moon Complete Flagship)
+# 算力纪元：AI 全球智算漫游记 (v26.0 Stardew × To the Moon Complete Flagship)
 
 一款面向大众的 **《星露谷物语》×《去月球》级 2D 写实像素开放世界 RPG + 全真虚拟智算市场 + Stanford CS336 原理实验台 + AI 认知反诈普及平台** Web 游戏。严格区分 **应用层（零公式起步）**、**虚拟市场层（金融与算力博弈）** 与 **原理层（6 大浏览器真算实验台 + 30 秒大白话导读）**，按三阶段成长曲线渐进解锁。
 
-## v25.0 旗舰亮点总览
+## v26.0 旗舰亮点总览
+- **🎬 补齐现代 AI 第 10 大技术支柱：「AI 视频生成 (DiT 时空切片) & 假视频鉴伪实验室」(`VideoWorldLabPanel`)**：纯浏览器 Canvas 8 帧循环演示 Sora / 可灵 / 通义万相 / Seedance 的 **3D VAE + DiT Spacetime Patch** 原理，拖动时间注意力滑杆直观体验“倒水反重力断裂 / 手指变 6 根 / 霓虹招牌汉字融化”，内置 3 道 5 秒识破 AI 假新闻/名人带货鉴伪实战题！
+- **🌠 夜晚街区「《去月球》风像素流星雨」+ 周报衣橱形象同步 & 12 条 AI 时代破谣洞察卡**：夜间户外漫步时星空划过淡金流星光尾；周报同步主角换装穿搭，每周附带一条 1 分钟实战防坑洞察！
 - **📒 虚拟智算交易所「交割流水账本 (CSV 导出) & 止盈抄底目标价雷达」(`TradeLedgerAlertsPanel`)**：自动记录你在交易所大厅与 14 大厂门前快车道的所有做多/做空/平仓/ETF 成交交割，实时计算平仓胜率与落袋盈亏、支持一键导出 Excel 兼容 `.csv` 对账单，并可给 14 家巨头设定跌破抄底/涨破止盈预警提醒！
 - **🛡️ 跨代旧存档抗毁清洗引擎 (`saveSanitizer`) + 📱 超窄屏手机 HUD 零遮挡自适应**：全面拦截 `NaN / Infinity / 越界精力 / 未知场景 / 残缺旧版行情` 等极端畸形旧档，确保玩家漫长存档永不崩溃，同步优化窄屏手机顶部状态与 6 轨 BGM 提示！
 - **🎙️ 多模态 AI 语音实验室 & 3 秒声音克隆反诈实战台 (`AudioVoiceLabPanel`)**：打通现代 AI **9 大底层技术支柱**！纯 Canvas 实时绘制**时域声波 + 梅尔频谱（Mel-Spectrogram）热力图**，对比真实原声 / 3 秒零样本克隆 / 全双工 Audio Token 语音大模型 / 电诈杂音伪装 4 类声音，支持 Web Audio 声学试听 + 4 关「家人防 AI 语音/换脸诈骗」实战核验！
@@ -88,7 +90,7 @@
 ```bash
 npm install
 npm run dev       # 启动本地开发服务 (默认 http://localhost:5173)
-npm run test      # 运行 Vitest 全量自动化测试 (33 suites / 93 tests，含完整 12 周 E2E 战役压测、旧档抗毁压测与全生态总检)
+npm run test      # 运行 Vitest 全量自动化测试 (34 suites / 95 tests，含完整 12 周 E2E 战役压测、旧档抗毁压测与全生态总检)
 npm run typecheck # TypeScript 严格类型校验
 npm run build     # 生产级代码分割打包 (0 警告)
 ```

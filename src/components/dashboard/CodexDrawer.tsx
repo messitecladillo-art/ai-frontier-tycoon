@@ -6,6 +6,7 @@ import {
   Brain,
   Calculator,
   CheckCircle2,
+  Clapperboard,
   Compass,
   Copy,
   Cpu,
@@ -67,6 +68,9 @@ const AudioVoiceLabPanel = React.lazy(() =>
 const PromptClinicPanel = React.lazy(() =>
   import('./PromptClinicPanel').then((m) => ({ default: m.PromptClinicPanel }))
 );
+const VideoWorldLabPanel = React.lazy(() =>
+  import('./VideoWorldLabPanel').then((m) => ({ default: m.VideoWorldLabPanel }))
+);
 
 interface CodexDrawerProps {
   open: boolean;
@@ -87,6 +91,7 @@ type HubTab =
   | 'diffusion'
   | 'embedding'
   | 'voice'
+  | 'video'
   | 'diploma';
 
 const DEMO_BPE_MERGES = runBpeSteps(createBpeTrainer(DEFAULT_BPE_CORPUS), 24).merges;
@@ -459,6 +464,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
             >
               <AudioWaveform className="h-3.5 w-3.5" />
               <span>语音与防诈骗 (Audio)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('video')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'video' ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <Clapperboard className="h-3.5 w-3.5" />
+              <span>视频世界模型 (DiT)</span>
             </button>
             <button
               type="button"
@@ -1339,6 +1354,17 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
               fallback={<div className="p-8 text-center text-xs text-cyan-300">正在加载多模态 AI 语音实验室...</div>}
             >
               <AudioVoiceLabPanel />
+            </React.Suspense>
+          </div>
+        )}
+
+        {/* ================= TAB 8C: DIT VIDEO & WORLD MODEL LAB ================= */}
+        {hubTab === 'video' && (
+          <div className="flex-1 overflow-y-auto p-4">
+            <React.Suspense
+              fallback={<div className="p-8 text-center text-xs text-violet-300">正在加载 AI 视频时空切片实验室...</div>}
+            >
+              <VideoWorldLabPanel />
             </React.Suspense>
           </div>
         )}

@@ -702,6 +702,26 @@ export function drawWeatherAndLightingOverlay(
       ctx.fillStyle = `rgba(253, 224, 71, ${(0.28 + alpha * 0.65).toFixed(2)})`;
       ctx.fillRect(fx, fy, 3, 3);
     }
+
+    // Wave 24: Subtle To-the-Moon pixel shooting star streaking across night outdoor sky every ~6.5s
+    if (options.isOutdoors && period === 'night') {
+      const cycle = (now % 6500) / 6500;
+      if (cycle < 0.16) {
+        const p = cycle / 0.16;
+        const startX = 110 + (Math.floor(now / 6500) * 137) % 340;
+        const sx = startX + p * 115;
+        const sy = 5 + p * 16;
+        const fade = Math.sin(p * Math.PI);
+        ctx.strokeStyle = `rgba(254, 249, 195, ${(fade * 0.85).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - 22, sy - 4);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 255, 255, ${fade.toFixed(2)})`;
+        ctx.fillRect(Math.round(sx - 1), Math.round(sy - 1), 3, 3);
+      }
+    }
     ctx.restore();
   }
 }

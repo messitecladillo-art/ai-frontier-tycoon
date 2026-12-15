@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, Globe, Newspaper, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
+import { getActiveOutfitId, getOutfitDef } from '@/engine/game/playerWardrobe';
 import {
   getActivePolicyShock,
   getMidLateUnlockStatus,
@@ -13,6 +14,21 @@ interface WeeklyReportModalProps {
   onClose: () => void;
   onOpenMarket: () => void;
 }
+
+const WEEKLY_AI_INSIGHT_CARDS: string[] = [
+  '大模型不是搜索引擎，而是“预测下一个 Token”的概率引擎——需要准确事实时，一定要开联网检索或用 RAG 喂给它真实原文！',
+  '3 秒钟清晰语音就能克隆出熟人音色；给爸妈提前约定 1 条「家庭防骗暗语」，胜过一百次事后懊悔。',
+  '写提示词最有效的 4 步手术：角色视角 + 真实背景素材 + 明确格式字数 + 禁止编造红线，立刻告别假大空废话。',
+  '买显卡跑本地模型，真正卡脖子的往往不是算力而是显存容量（VRAM）与显存带宽；INT4 量化能让显存占用立省约 75%！',
+  '开源大模型（DeepSeek / Qwen / Llama）把顶级智商打到“白菜价”，中小团队和普通人也能在自家电脑零泄密跑 AI。',
+  '看一眼背景招牌文字是否扭曲、手指是否变成 6 根，往往 5 秒就能识破 AI 生成的假新闻与伪造名人带货视频！',
+  'Temperature（温度）越高，AI 越有创意但也越容易一本正经胡说八道；写代码、审合同时把温度降到 0~0.3 最稳妥。',
+  '慢思考推理模型（如 R1 / o1）不是参数变大了，而是把算力花在「推理时先打草稿自查（Test-Time Compute）」。',
+  '千万不要把公司未脱敏的合同、客户手机号或身份证照片直接发给开启了“对话用于训练”的公共网页聊天框！',
+  'AI Agent 与普通聊天机器人的分水岭在于「工具调用（Function Calling / MCP）」——它不仅会说，还能查表、跑代码、办实事。',
+  'AI 画图（Diffusion）并不是网上偷素材拼接，而是学会了如何把一团纯高斯噪点一步步雕刻还原成清晰像素。',
+  'AI 时代最值钱的不是死记硬背，而是「提出好问题的能力、拆解任务的审美，以及永远保持验证事实的清醒头脑」。',
+];
 
 export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
   gameState,
@@ -38,6 +54,9 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
   if (!report || gameState.gameOutcome !== 'playing') return null;
 
   const isProfit = report.netProfitRmb >= 0;
+  const playerSpriteId = getOutfitDef(getActiveOutfitId()).spriteId;
+  const weeklyInsight =
+    WEEKLY_AI_INSIGHT_CARDS[(Math.max(1, report.week) - 1) % WEEKLY_AI_INSIGHT_CARDS.length];
   const epoch = WORLD_EPOCHS[gameState.market.epochIndex] ?? WORLD_EPOCHS[0];
   const latestChronicle = gameState.market.chronicle[0];
   const activePolicy = getActivePolicyShock(gameState.market);
@@ -78,7 +97,7 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="pixel-panel-dark flex h-16 w-16 shrink-0 items-center justify-center">
-              <PixelSpritePortrait character="founder" size={60} animateWalk />
+              <PixelSpritePortrait character={playerSpriteId} size={60} animateWalk />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -228,6 +247,12 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
             ))}
           </div>
         )}
+
+        {/* Weekly 1-Minute Real-World AI Myth-Busting Insight */}
+        <div className="mt-3 border border-violet-500/40 bg-violet-950/25 px-3 py-2 text-[11px] leading-relaxed text-violet-100">
+          <span className="font-black text-violet-300">💡 本周 AI 时代一分钟洞察：</span>
+          {weeklyInsight}
+        </div>
 
         {/* Actions */}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
