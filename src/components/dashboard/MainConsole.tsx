@@ -195,14 +195,24 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === 'm') {
+      if (k === 'm' || k === '1') {
         setDrawer((prev) => (prev === 'map' ? 'none' : 'map'));
-      } else if (k === 'j') {
-        setMailboxOpen((prev) => !prev);
-      } else if (k === 'c') {
-        onOpenCodex();
-      } else if (k === 'k') {
+      } else if (k === '2') {
+        setDrawer((prev) => (prev === 'workstation' ? 'none' : 'workstation'));
+      } else if (k === 'k' || k === '3') {
         state.setActiveView('market');
+      } else if (k === '4') {
+        setDrawer((prev) => (prev === 'labs' ? 'none' : 'labs'));
+      } else if (k === '5') {
+        setBulletinOpen((prev) => !prev);
+      } else if (k === 'j' || k === '6') {
+        setMailboxOpen((prev) => !prev);
+      } else if (k === '7') {
+        setDecorOpen((prev) => !prev);
+      } else if (k === '8') {
+        setDrawer((prev) => (prev === 'mementos' ? 'none' : 'mementos'));
+      } else if (k === 'c' || k === '9') {
+        onOpenCodex();
       } else if (k === 'h' && !anyOverlayOpen && !talkingCompanyId) {
         state.enterScene('home');
       }
@@ -363,105 +373,16 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         </div>
       </div>
 
-      {/* ================= DIEGETIC STARDEW-STYLE TOP-RIGHT HOTBAR ================= */}
-      <div className="pointer-events-auto absolute top-3 right-3 z-20 flex flex-wrap items-center justify-end gap-1.5">
-        <button
-          type="button"
-          onClick={() => setDrawer('map')}
-          className="pixel-btn-cyan flex items-center gap-1 px-2.5 py-1.5 text-xs font-black cursor-pointer"
-        >
-          <Compass className="h-3.5 w-3.5" />
-          <span>快轨地图</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDrawer('workstation')}
-          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
-        >
-          <Briefcase className="h-3.5 w-3.5 text-amber-400" />
-          <span>
-            订单({state.activeContractIds.length}) ·{' '}
-            <span className={preview.netProfitRmb >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
-              {preview.netProfitRmb >= 0 ? '+' : ''}¥{preview.netProfitRmb.toLocaleString()}
-            </span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => state.setActiveView('market')}
-          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-cyan-200 cursor-pointer"
-        >
-          <Globe className="h-3.5 w-3.5 text-cyan-400" />
-          <span>交易所</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDrawer('labs')}
-          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-violet-200 cursor-pointer"
-        >
-          <Microscope className="h-3.5 w-3.5 text-violet-400" />
-          <span>实验台({completedLabsCount}/6)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDecorOpen(true)}
-          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
-        >
-          <Home className="h-3.5 w-3.5 text-amber-400" />
-          <span>装潢/Bot</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDrawer('mementos')}
-          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-rose-200 cursor-pointer"
-        >
-          <Heart className="h-3.5 w-3.5 text-rose-400" />
-          <span>信物({state.unlockedMementos.length}/14)</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setBulletinOpen(true)}
-          className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
-            pendingBulletinCount > 0 ? 'pixel-btn-emerald' : 'pixel-btn text-slate-200'
-          }`}
-        >
-          <ClipboardList className="h-3.5 w-3.5" />
-          <span>悬赏{pendingBulletinCount > 0 ? `(${pendingBulletinCount})` : ''}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setMailboxOpen(true)}
-          className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-black cursor-pointer ${
-            unreadMailCount > 0 ? 'pixel-btn-amber' : 'pixel-btn text-slate-200'
-          }`}
-        >
-          <Mail className="h-3.5 w-3.5" />
-          <span>信箱{unreadMailCount > 0 ? `(${unreadMailCount})` : ''}</span>
-        </button>
-
+      {/* ================= ULTRA-CLEAN TOP-RIGHT UTILITY STRIP (UNOBSTRUCTED SKY!) ================= */}
+      <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5">
         <button
           type="button"
           onClick={onOpenPassport}
-          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
+          title="14 大厂打卡护照 & 20 项成就墙"
+          className="pixel-btn flex items-center gap-1 bg-[#0e1326]/90 px-2.5 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
         >
           <Award className="h-3.5 w-3.5 text-amber-400" />
-          <span>护照</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenCodex}
-          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-200 cursor-pointer"
-        >
-          <BookOpen className="h-3.5 w-3.5 text-amber-300" />
-          <span>图鉴</span>
+          <span className="hidden sm:inline">护照/成就</span>
         </button>
 
         <button
@@ -471,14 +392,14 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
           className="pixel-btn-amber flex items-center gap-1 px-3 py-1.5 text-xs font-black disabled:opacity-50 cursor-pointer"
         >
           <Moon className="h-3.5 w-3.5" />
-          <span>睡觉/结算周</span>
+          <span>睡觉/下周</span>
         </button>
 
         <button
           type="button"
           onClick={state.toggleBgmMute}
-          title={state.bgmMuted ? '开启钢琴/小镇 BGM' : '静音背景音乐'}
-          className="pixel-btn p-1.5 text-slate-300 hover:text-white cursor-pointer"
+          title={state.bgmMuted ? '开启 5 轨混响 BGM' : '静音背景音乐'}
+          className="pixel-btn bg-[#0e1326]/90 p-1.5 text-slate-300 hover:text-white cursor-pointer"
         >
           <Music className={`h-4 w-4 ${state.bgmMuted ? 'text-slate-600' : 'text-amber-300'}`} />
         </button>
@@ -487,7 +408,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
           type="button"
           onClick={state.toggleSfxMute}
           title={state.sfxMuted ? '开启音效' : '静音音效'}
-          className="pixel-btn p-1.5 text-slate-300 hover:text-white cursor-pointer"
+          className="pixel-btn bg-[#0e1326]/90 p-1.5 text-slate-300 hover:text-white cursor-pointer"
         >
           {state.sfxMuted ? (
             <VolumeX className="h-4 w-4 text-rose-400" />
@@ -500,7 +421,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
           type="button"
           onClick={() => setSettingsOpen(true)}
           title="系统设置、音量调节、便携存档与快捷键"
-          className="pixel-btn p-1.5 text-slate-300 hover:text-white cursor-pointer"
+          className="pixel-btn bg-[#0e1326]/90 p-1.5 text-slate-300 hover:text-white cursor-pointer"
         >
           <Settings className="h-4 w-4 text-cyan-300" />
         </button>
@@ -509,16 +430,128 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
           type="button"
           onClick={state.resetGame}
           title="返回标题页重新开始"
-          className="pixel-btn p-1.5 text-slate-400 hover:text-white cursor-pointer"
+          className="pixel-btn bg-[#0e1326]/90 p-1.5 text-slate-400 hover:text-white cursor-pointer"
         >
           <RotateCcw className="h-4 w-4" />
         </button>
       </div>
 
+      {/* ================= CLASSIC STARDEW BOTTOM-CENTER 9-SLOT PIXEL HOTBAR DOCK ================= */}
+      {!talkingCompanyId && !anyOverlayOpen && (
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex max-w-[96vw] -translate-x-1/2 items-center gap-1 overflow-x-auto border-2 border-amber-500/60 bg-[#12101c]/94 px-2 py-1.5 shadow-2xl backdrop-blur-xs">
+          {[
+            {
+              keyNum: '1',
+              label: '地图',
+              sub: '三区快轨',
+              icon: <Compass className="h-4 w-4 text-cyan-400" />,
+              badge: activeFestival && !festivalClaimed ? '🎉' : undefined,
+              highlight: false,
+              onClick: () => setDrawer('map'),
+            },
+            {
+              keyNum: '2',
+              label: '订单',
+              sub: `${preview.netProfitRmb >= 0 ? '+' : ''}¥${Math.round(preview.netProfitRmb / 100) / 10}k`,
+              icon: <Briefcase className="h-4 w-4 text-amber-400" />,
+              badge: undefined,
+              highlight: false,
+              onClick: () => setDrawer('workstation'),
+            },
+            {
+              keyNum: '3',
+              label: '交易所',
+              sub: '多空/IPO',
+              icon: <Globe className="h-4 w-4 text-sky-400" />,
+              badge: undefined,
+              highlight: false,
+              onClick: () => state.setActiveView('market'),
+            },
+            {
+              keyNum: '4',
+              label: '实验台',
+              sub: `${completedLabsCount}/6`,
+              icon: <Microscope className="h-4 w-4 text-violet-400" />,
+              badge: undefined,
+              highlight: false,
+              onClick: () => setDrawer('labs'),
+            },
+            {
+              keyNum: '5',
+              label: '悬赏',
+              sub: '提示词台',
+              icon: <ClipboardList className="h-4 w-4 text-emerald-400" />,
+              badge: pendingBulletinCount > 0 ? String(pendingBulletinCount) : undefined,
+              highlight: pendingBulletinCount > 0,
+              onClick: () => setBulletinOpen(true),
+            },
+            {
+              keyNum: '6',
+              label: '信箱',
+              sub: '小镇来信',
+              icon: <Mail className="h-4 w-4 text-amber-300" />,
+              badge: unreadMailCount > 0 ? String(unreadMailCount) : undefined,
+              highlight: unreadMailCount > 0,
+              onClick: () => setMailboxOpen(true),
+            },
+            {
+              keyNum: '7',
+              label: '装潢',
+              sub: `Bot V${state.botEvolutionTier ?? 1}`,
+              icon: <Home className="h-4 w-4 text-orange-300" />,
+              badge: undefined,
+              highlight: false,
+              onClick: () => setDecorOpen(true),
+            },
+            {
+              keyNum: '8',
+              label: '信物',
+              sub: `${state.unlockedMementos.length}/14`,
+              icon: <Heart className="h-4 w-4 text-rose-400" />,
+              badge: undefined,
+              highlight: false,
+              onClick: () => setDrawer('mementos'),
+            },
+            {
+              keyNum: '9',
+              label: 'AI中心',
+              sub: '测验/选型',
+              icon: <BookOpen className="h-4 w-4 text-amber-300" />,
+              badge: undefined,
+              highlight: false,
+              onClick: onOpenCodex,
+            },
+          ].map((slot) => (
+            <button
+              key={slot.keyNum}
+              type="button"
+              onClick={slot.onClick}
+              className={`relative flex min-w-[58px] flex-col items-center justify-center border px-1.5 py-1 transition-all cursor-pointer ${
+                slot.highlight
+                  ? 'border-amber-400 bg-amber-950/55 hover:bg-amber-900/60'
+                  : 'border-slate-700/80 bg-[#0b1022]/90 hover:border-cyan-400 hover:bg-slate-800/80'
+              }`}
+            >
+              <span className="font-mono absolute top-0.5 left-1 text-[8px] text-slate-500">
+                {slot.keyNum}
+              </span>
+              {slot.badge && (
+                <span className="font-pixel absolute -top-1.5 -right-1 bg-amber-400 px-1 py-0.2 text-[8px] font-black text-slate-950">
+                  {slot.badge}
+                </span>
+              )}
+              {slot.icon}
+              <span className="mt-0.5 text-[10px] font-black text-white">{slot.label}</span>
+              <span className="font-mono text-[8px] text-slate-400">{slot.sub}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Subtle Bottom-Left Controls Hint */}
       {!talkingCompanyId && !anyOverlayOpen && (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded bg-black/55 px-2.5 py-1 font-mono text-[10px] text-slate-300 sm:block">
-          [WASD/点击] 走动 · [Space/E] 互动 · [M] 地图 · [J] 信箱 · [C] 图鉴 · [K] 交易所 · {unlock.currentPhaseLabel}
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded bg-black/55 px-2 py-1 font-mono text-[9px] text-slate-400 xl:block">
+          [WASD/点击] 走动 · [Space/E] 互动 · [1~9] 快捷栏 · {unlock.currentPhaseLabel}
         </div>
       )}
 

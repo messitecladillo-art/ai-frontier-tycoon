@@ -1161,9 +1161,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         style={{ opacity: fadeAlpha }}
       />
 
-      {/* Floating Bottom Interaction Pill */}
+      {/* Floating Interaction Pill Positioned Cleanly Above Bottom Stardew Hotbar */}
       {promptHint && !dialogueOpen && !overlayBlocked && (
-        <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
+        <div className="pointer-events-auto absolute bottom-20 left-1/2 z-20 -translate-x-1/2">
           <button
             type="button"
             onClick={promptHint.action}
