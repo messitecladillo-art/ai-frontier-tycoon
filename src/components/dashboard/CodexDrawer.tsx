@@ -56,6 +56,9 @@ import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 const DiffusionLabPanel = React.lazy(() =>
   import('./DiffusionLabPanel').then((m) => ({ default: m.DiffusionLabPanel }))
 );
+const EmbeddingSpacePanel = React.lazy(() =>
+  import('./EmbeddingSpacePanel').then((m) => ({ default: m.EmbeddingSpacePanel }))
+);
 
 interface CodexDrawerProps {
   open: boolean;
@@ -66,7 +69,16 @@ interface CodexDrawerProps {
   onClose: () => void;
 }
 
-type HubTab = 'codex' | 'quiz' | 'selector' | 'tokencalc' | 'prompts' | 'museum' | 'diffusion' | 'diploma';
+type HubTab =
+  | 'codex'
+  | 'quiz'
+  | 'selector'
+  | 'tokencalc'
+  | 'prompts'
+  | 'museum'
+  | 'diffusion'
+  | 'embedding'
+  | 'diploma';
 
 const DEMO_BPE_MERGES = runBpeSteps(createBpeTrainer(DEFAULT_BPE_CORPUS), 24).merges;
 
@@ -402,6 +414,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
             >
               <Palette className="h-3.5 w-3.5" />
               <span>AI 画图原理 (Diffusion)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('embedding')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'embedding' ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>词向量空间 (Embedding)</span>
             </button>
             <button
               type="button"
@@ -1147,7 +1169,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
           </React.Suspense>
         )}
 
-        {/* ================= TAB 8: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
+        {/* ================= TAB 8: LIVE EMBEDDING VECTOR SPACE EXPLORER ================= */}
+        {hubTab === 'embedding' && (
+          <React.Suspense
+            fallback={<div className="p-8 text-center text-xs text-cyan-300">正在加载词向量空间实验室...</div>}
+          >
+            <EmbeddingSpacePanel />
+          </React.Suspense>
+        )}
+
+        {/* ================= TAB 9: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
         {hubTab === 'diploma' && (
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             <div className="pixel-panel-dark p-3.5 text-xs">

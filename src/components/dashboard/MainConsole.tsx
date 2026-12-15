@@ -65,7 +65,10 @@ import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
-import { StackCrossSection } from './StackCrossSection';
+
+const LabsCatalogModal = React.lazy(() =>
+  import('./LabsCatalogModal').then((m) => ({ default: m.LabsCatalogModal }))
+);
 
 const MailboxModal = React.lazy(() =>
   import('./StardewLifeModals').then((m) => ({ default: m.MailboxModal }))
@@ -1128,74 +1131,17 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         </div>
       )}
 
-      {/* ================= OVERLAY MODAL: AI STACK & 6 CS336 LABS ================= */}
+      {/* ================= OVERLAY MODAL: AI STACK & 6 CS336 LABS (LAZY) ================= */}
       {drawer === 'labs' && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-          <div className="pixel-panel max-h-[88vh] w-full max-w-5xl overflow-y-auto p-4">
-            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
-              <div className="flex items-center gap-2">
-                <Microscope className="h-4 w-4 text-violet-400" />
-                <h3 className="text-sm font-black text-white">
-                  AI 全栈架构透视 &amp; Stanford CS336 六大原理实验台 ({completedLabsCount}/6)
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDrawer('none')}
-                className="pixel-btn p-1 text-slate-300 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <StackCrossSection
-                  gameState={state}
-                  onEnterLab={(lab) => {
-                    setDrawer('none');
-                    state.setActiveView(lab);
-                  }}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2.5 lg:col-span-7">
-                {[
-                  { id: 'lab0' as const, title: 'Lab 0 · 推理黑盒', sub: 'Softmax 采样轮盘 / 记忆窗口' },
-                  { id: 'lab1' as const, title: 'Lab 1 · CS336 A1', sub: 'BPE 分词与微 Transformer 反向传播' },
-                  { id: 'lab2' as const, title: 'Lab 2 · CS336 A4', sub: '语料清洗、去重排毒与重训' },
-                  { id: 'lab3' as const, title: 'Lab 3 · CS336 A2/3', sub: '显存 INT4 量化与 Chinchilla 缩放律' },
-                  { id: 'lab4' as const, title: 'Lab 4 · CS336 A5', sub: 'RLHF 防拍马屁 & GRPO 慢思考' },
-                  { id: 'lab5' as const, title: 'Lab 5 · Agent 沙盒', sub: 'ReAct + MCP 工具 + 防注入红队' },
-                ].map((item) => {
-                  const done = state.completedLabs[item.id];
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setDrawer('none');
-                        state.setActiveView(item.id);
-                      }}
-                      className={`p-3 text-left cursor-pointer ${
-                        done ? 'pixel-panel-emerald' : 'pixel-panel-dark hover:border-violet-400'
-                      }`}
-                    >
-                      <div className="font-pixel text-[10px] text-violet-300">{item.title}</div>
-                      <div className="mt-1 text-xs font-bold text-white">{item.sub}</div>
-                      <div
-                        className={`mt-1.5 text-[10px] font-bold ${
-                          done ? 'text-emerald-300' : 'text-slate-400'
-                        }`}
-                      >
-                        {done ? '★ 已通关（永久加成 + Arena Elo）' : '点击推门进入实验台 →'}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
+        <React.Suspense fallback={null}>
+          <LabsCatalogModal
+            open
+            gameState={state}
+            completedLabsCount={completedLabsCount}
+            onClose={() => setDrawer('none')}
+            onEnterLab={state.setActiveView}
+          />
+        </React.Suspense>
       )}
 
       {/* ================= LAZY-LOADED FEATURE MODALS ================= */}
