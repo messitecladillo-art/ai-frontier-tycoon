@@ -1,6 +1,11 @@
 import React from 'react';
-import { Award, CheckCircle2, MapPin, Sparkles, Trophy, X } from 'lucide-react';
+import { Award, CheckCircle2, Download, MapPin, Newspaper, Sparkles, Trophy, X } from 'lucide-react';
+import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { ACHIEVEMENT_CATALOG } from '@/engine/game/achievements';
+import {
+  buildJourneyPosterData,
+  renderJourneyPosterToCanvas,
+} from '@/engine/game/journeyPoster';
 import {
   ALL_COMPANIES,
   EAST_COMPANIES,
@@ -25,7 +30,27 @@ export const PassportModal: React.FC<PassportModalProps> = ({
   onJumpScene,
   onJumpLab,
 }) => {
+  const [showPoster, setShowPoster] = React.useState(false);
+  const posterCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const posterData = React.useMemo(() => buildJourneyPosterData(gameState), [gameState]);
+
+  React.useEffect(() => {
+    if (!open || !showPoster || !posterCanvasRef.current) return;
+    renderJourneyPosterToCanvas(posterCanvasRef.current, posterData);
+  }, [open, showPoster, posterData]);
+
   if (!open) return null;
+
+  const handleDownloadPoster = () => {
+    const canvas = posterCanvasRef.current;
+    if (!canvas) return;
+    pixelSfx.cameraShutter();
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ai-frontier-weekly-issue-${gameState.week}.png`;
+    a.click();
+  };
 
   const visitedCount = ALL_COMPANIES.filter((c) => gameState.visitedSceneIds.includes(c.id)).length;
   const doneAppCount = ALL_COMPANIES.filter((c) =>
@@ -63,16 +88,54 @@ export const PassportModal: React.FC<PassportModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="pixel-btn p-1.5 text-slate-300 cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPoster((v) => !v)}
+              className="pixel-btn-amber flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer"
+            >
+              <Newspaper className="h-3.5 w-3.5" />
+              <span>{showPoster ? '返回打卡与成就墙' : '🗞️ 《智算时代周刊》封面海报'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="pixel-btn p-1.5 text-slate-300 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4">
+          {showPoster && (
+            <div className="pixel-panel-amber space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-amber-200">
+                    🗞️ 你的个人专属《智算时代周刊》封面纪念报 (960×540 PNG)
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    实时汇集你的估值、14 巨头挚友、CS336 实验台徽章、自研第 15 巨头与小像素伴侣记忆！
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownloadPoster}
+                  className="pixel-btn-emerald flex items-center gap-1.5 px-4 py-2 text-xs font-black cursor-pointer"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>📸 一键保存高清纪念封面 PNG</span>
+                </button>
+              </div>
+              <canvas
+                ref={posterCanvasRef}
+                width={960}
+                height={540}
+                className="pixelated block w-full border-2 border-amber-500/40"
+              />
+            </div>
+          )}
           {/* 14 Global & China AI Giants Stamp Grid */}
           {groups.map((grp) => (
             <div key={grp.title}>
