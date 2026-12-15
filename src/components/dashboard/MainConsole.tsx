@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Award,
   BookOpen,
+  Bot,
   Briefcase,
   Calendar,
   CheckCircle2,
@@ -67,6 +68,7 @@ import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
 import { BulletinBoardModal } from './BulletinBoardModal';
+import { CompanionTutorDrawer } from './CompanionTutorDrawer';
 import { DilemmaModal } from './DilemmaModal';
 import { MemoryAlbumModal } from './MemoryAlbumModal';
 import { SettingsSaveModal } from './SettingsSaveModal';
@@ -97,6 +99,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const [cafeShopOpen, setCafeShopOpen] = React.useState(false);
   const [bulletinOpen, setBulletinOpen] = React.useState(false);
   const [decorOpen, setDecorOpen] = React.useState(false);
+  const [tutorOpen, setTutorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [questExpanded, setQuestExpanded] = React.useState(true);
 
@@ -174,6 +177,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
     cafeShopOpen ||
     bulletinOpen ||
     decorOpen ||
+    tutorOpen ||
     settingsOpen ||
     activeDilemma !== null ||
     state.activeCutsceneId !== null ||
@@ -200,6 +204,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         setCafeShopOpen(false);
         setBulletinOpen(false);
         setDecorOpen(false);
+        setTutorOpen(false);
         setSettingsOpen(false);
         return;
       }
@@ -223,6 +228,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         setDrawer((prev) => (prev === 'mementos' ? 'none' : 'mementos'));
       } else if (k === 'c' || k === '9') {
         onOpenCodex();
+      } else if (k === 't') {
+        setTutorOpen((prev) => !prev);
       } else if (k === 'h' && !anyOverlayOpen && !talkingCompanyId) {
         state.enterScene('home');
       }
@@ -391,6 +398,16 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
 
       {/* ================= ULTRA-CLEAN TOP-RIGHT UTILITY STRIP (UNOBSTRUCTED SKY!) ================= */}
       <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setTutorOpen(true)}
+          title="向随身 AI 伴侣自由提问（快捷键 T）"
+          className="pixel-btn-cyan flex items-center gap-1 px-2.5 py-1.5 text-xs font-black cursor-pointer"
+        >
+          <Bot className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">问小像素</span>
+        </button>
+
         <button
           type="button"
           onClick={onOpenPassport}
@@ -1253,6 +1270,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         onBuyDecor={state.buyStudioDecor}
         onEvolveBot={state.evolveCompanionBot}
         onRenameBot={state.renameCompanionBot}
+      />
+
+      <CompanionTutorDrawer
+        open={tutorOpen}
+        gameState={state}
+        onClose={() => setTutorOpen(false)}
+        onJumpScene={state.enterScene}
+        onJumpView={state.setActiveView}
+        onJumpLab={state.setActiveView}
       />
 
       <SettingsSaveModal
