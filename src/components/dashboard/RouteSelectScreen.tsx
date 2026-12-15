@@ -109,7 +109,7 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
         <div className="pixel-panel mb-5 p-5 text-center">
           <div className="mb-2.5 inline-flex items-center gap-2 border border-cyan-500/40 bg-cyan-950/50 px-3 py-1 text-xs font-bold text-cyan-300">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>14 大全球 AI 巨头 × 写实像素全明星 × 全球虚拟智算交易所 × Stanford CS336 原理深潜</span>
+            <span>14 大全球 AI 巨头 × 写实像素全明星 × 全真虚拟交易所 × 10 大 AI 底层实验台 · 30 词条百科</span>
           </div>
 
           <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">

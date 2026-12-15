@@ -128,7 +128,7 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
       lab5: false,
     },
     resolvedQuestIds: [],
-    unlockedCodexIds: ['token', 'open_vs_closed', 'unit_economics'],
+    unlockedCodexIds: ['token', 'open_vs_closed', 'unit_economics', 'hallucination', 'prompt_engineering'],
     financialHistory: [],
     activeView: 'world',
     activeCrisisModalId: null,

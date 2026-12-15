@@ -17,8 +17,10 @@ export interface TutorReply {
 export const TUTOR_QUICK_PROMPTS: string[] = [
   '🔍 诊断我当前公司账单与下一步最赚策略',
   '💡 大白话解释：什么是 Token、幻觉和 RAG？',
+  '🎙️ 3秒 AI 克隆声音诈骗与假视频怎么防？',
+  '🩺 为什么我问 AI 总换来废话？怎么写好提示词？',
   '🧥 老黄、梁文锋和马斯克各自最爱什么礼物？',
-  '💰 现实和游戏里：买 4090 本地部署 vs 调云 API 怎么选？',
+  '💰 现实和游戏里：买 4090 / 本地跑 Ollama vs 云 API 怎么选？',
   '🚀 怎么解锁成为全球第 15 家 AI 模型厂商？',
   '🔒 普通人和小公司怎么安全用 AI 不泄露隐私？',
 ];
@@ -108,12 +110,60 @@ export function answerTutorQuestionOffline(rawQuery: string, gs: GameState): Tut
     };
   }
 
-  // 4. Local GPU (4090) vs Cloud API Economics
-  if (q.includes('4090') || q.includes('买卡') || q.includes('显卡') || q.includes('api') || q.includes('划算')) {
+  // 4. Local GPU (4090) / Ollama vs Cloud API Economics
+  if (
+    q.includes('4090') ||
+    q.includes('买卡') ||
+    q.includes('显卡') ||
+    q.includes('api') ||
+    q.includes('划算') ||
+    q.includes('ollama') ||
+    q.includes('本地')
+  ) {
     return {
-      text: `💰 买显卡本地部署 vs 调云端 API 怎么选？记住这条黄金分水岭：\n• **起步低并发阶段**：直接用云 API（如 DeepSeek / 豆包 / 通义）按量付费最省钱，零折旧压力。\n• **高频调用或强隐私场景**：找皮衣老黄买 RTX 4090/A100（可用⚡积分抵现高达 50%！），再去 Lab 3 开启 **INT4 量化**，把每百万 Token 边际成本压到极低，闲时还能并网出租回血！`,
-      actionLabel: '🔬 去 Lab 3 算显存回本账',
+      text: `💰 买显卡本地部署 (Ollama) vs 调云端 API 怎么选？记住这条黄金分水岭：\n• **起步低并发阶段**：直接用云 API（如 DeepSeek / 豆包 / 通义）按量付费最省钱，零折旧压力。\n• **高频调用或强隐私场景**：现实中用 16GB Mac 或 RTX 4060/4090 + **Ollama** 就能离线跑 Qwen/DeepSeek 7B~32B（INT4 量化）；游戏里找老黄买卡并在 Lab 3 开 INT4 量化，边际成本暴降还能并网出租！`,
+      actionLabel: '🔬 去 Lab 3 算显存与 Ollama 速查',
       targetLab: 'lab3',
+      source: 'offline_engine',
+    };
+  }
+
+  // 4b. Voice Cloning Anti-Scam & Fake Video Detection
+  if (
+    q.includes('声音') ||
+    q.includes('语音') ||
+    q.includes('克隆') ||
+    q.includes('换脸') ||
+    q.includes('假视频') ||
+    q.includes('sora') ||
+    q.includes('可灵') ||
+    q.includes('诈骗')
+  ) {
+    return {
+      text: `🛡️ 2025–2026 防 AI 克隆语音 & 假视频保命四铁律：\n1) **3 秒就能克隆熟人声纹**：陌生号码哭着借钱，立刻挂断用原通讯录回拨并核对**家庭私密暗语**！\n2) **AI 换脸视频核验**：让对方侧头并用手指在脸前快速挥动，观察五官边缘是否撕裂卡顿；\n3) **5 秒识破 AI 假新闻/名人带货**：死盯背景招牌汉字是否扭曲乱码、手指是否变 6 根！\n👉 打开底部「AI 普及中心」可亲手体验【语音反诈实验室】与【视频世界模型显微镜】！`,
+      source: 'offline_engine',
+    };
+  }
+
+  // 4c. Prompt X-Ray Clinic ("Why does AI give fluff?")
+  if (q.includes('提示词') || q.includes('prompt') || q.includes('废话') || q.includes('提问')) {
+    return {
+      text: `🩺 告别“AI 假大空废话”的四步手术法：\n1) **给角色**：告诉它扮演谁、写给谁看；\n2) **喂素材**：贴出你的真实数据/经历，别让它空手胡编；\n3) **定格式**：明确分点结构与字数上限；\n4) **划红线**：明令禁止“赋能/抓手/绝绝子”并要求缺数据标出【待填空】！\n👉 打开「AI 普及中心 → 提示词急诊室 & 12 模板」，亲自拨动 4 枚手术开关看评分从 20 飙到 96！`,
+      source: 'offline_engine',
+    };
+  }
+
+  // 4d. Diffusion Image Gen & Embedding Vector Space
+  if (q.includes('画图') || q.includes('画画') || q.includes('diffusion') || q.includes('扩散')) {
+    return {
+      text: `🎨 AI 画图不是偷素材拼贴！它用的是 **扩散模型 (Diffusion / DDPM)**：从一团纯雪花噪点出发，根据你的文字提示词反复“减去噪点”，50 步后雕刻出清晰画面；CFG 引导太高反而会过饱和烧焦！去「AI 普及中心 → AI 画图原理」可亲手拉动去噪步数看显影！`,
+      source: 'offline_engine',
+    };
+  }
+
+  if (q.includes('向量') || q.includes('embedding') || q.includes('余弦')) {
+    return {
+      text: `🌌 **词向量 (Embedding)** 就是 AI 给每个词分配的高维星空坐标：意思越近的词夹角余弦 cos(u,v) 越接近 1，甚至能做真数学加减法（如 国王 - 男人 + 女人 ≈ 女王），这也是 RAG 语义检索的数学引擎！去「AI 普及中心 → 词向量空间」可亲自连线体验！`,
       source: 'offline_engine',
     };
   }
@@ -154,7 +204,9 @@ export function answerTutorQuestionOffline(rawQuery: string, gs: GameState): Tut
       (q.includes('token') && entry.id === 'token') ||
       (q.includes('rag') && entry.id === 'rag') ||
       (q.includes('量化') && entry.id === 'quantization') ||
-      (q.includes('kv') && entry.id === 'kv_cache')
+      (q.includes('kv') && entry.id === 'vram_kvcache') ||
+      (q.includes('moe') && entry.id === 'deepseek_moe') ||
+      (q.includes('mcp') && entry.id === 'mcp_protocol')
     );
   });
 
