@@ -18,6 +18,7 @@ import {
   Navigation,
   Rocket,
   RotateCcw,
+  Settings,
   Sparkles,
   Sun,
   Sunrise,
@@ -62,6 +63,7 @@ import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
 import { MemoryAlbumModal } from './MemoryAlbumModal';
+import { SettingsSaveModal } from './SettingsSaveModal';
 import { StackCrossSection } from './StackCrossSection';
 import { CafeBaristaShopModal, MailboxModal } from './StardewLifeModals';
 import { WeeklyReportModal } from './WeeklyReportModal';
@@ -86,6 +88,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
   const [festivalModalOpen, setFestivalModalOpen] = React.useState(false);
   const [mailboxOpen, setMailboxOpen] = React.useState(false);
   const [cafeShopOpen, setCafeShopOpen] = React.useState(false);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [questExpanded, setQuestExpanded] = React.useState(true);
 
   const preview = previewWeeklyEconomics(state);
@@ -152,9 +155,49 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
     festivalModalOpen ||
     mailboxOpen ||
     cafeShopOpen ||
+    settingsOpen ||
     state.activeCutsceneId !== null ||
     state.pendingWeeklyReportWeek !== null ||
     state.gameOutcome !== 'playing';
+
+  // Global RPG keyboard shortcuts (M=Map, J=Mailbox, C=Codex, K=Exchange, H=Home, ESC=Close)
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        document.activeElement instanceof HTMLInputElement ||
+        document.activeElement instanceof HTMLTextAreaElement ||
+        state.activeCutsceneId !== null ||
+        state.pendingWeeklyReportWeek !== null
+      ) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        setDrawer('none');
+        setTalkingCompanyId(null);
+        setActiveCrossover(null);
+        setFestivalModalOpen(false);
+        setMailboxOpen(false);
+        setCafeShopOpen(false);
+        setSettingsOpen(false);
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === 'm') {
+        setDrawer((prev) => (prev === 'map' ? 'none' : 'map'));
+      } else if (k === 'j') {
+        setMailboxOpen((prev) => !prev);
+      } else if (k === 'c') {
+        onOpenCodex();
+      } else if (k === 'k') {
+        state.setActiveView('market');
+      } else if (k === 'h' && !anyOverlayOpen && !talkingCompanyId) {
+        state.enterScene('home');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [anyOverlayOpen, onOpenCodex, state, talkingCompanyId]);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#060913] select-none">
@@ -412,6 +455,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
 
         <button
           type="button"
+          onClick={() => setSettingsOpen(true)}
+          title="系统设置、音量调节、便携存档与快捷键"
+          className="pixel-btn p-1.5 text-slate-300 hover:text-white cursor-pointer"
+        >
+          <Settings className="h-4 w-4 text-cyan-300" />
+        </button>
+
+        <button
+          type="button"
           onClick={state.resetGame}
           title="返回标题页重新开始"
           className="pixel-btn p-1.5 text-slate-400 hover:text-white cursor-pointer"
@@ -423,7 +475,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
       {/* Subtle Bottom-Left Controls Hint */}
       {!talkingCompanyId && !anyOverlayOpen && (
         <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded bg-black/55 px-2.5 py-1 font-mono text-[10px] text-slate-300 sm:block">
-          [WASD / 方向键 / 鼠标点击] 自由走动 · [Space/E] 互动 · 点击小像素 Bot 可抚摸 ♥ · {unlock.currentPhaseLabel}
+          [WASD/点击] 走动 · [Space/E] 互动 · [M] 地图 · [J] 信箱 · [C] 图鉴 · [K] 交易所 · {unlock.currentPhaseLabel}
         </div>
       )}
 
@@ -1093,6 +1145,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         onClose={() => setCafeShopOpen(false)}
         onBuyGift={state.buyGiftAtCafe}
         onDrinkEspresso={state.drinkCafeEspresso}
+      />
+
+      <SettingsSaveModal
+        open={settingsOpen}
+        gameState={state}
+        onClose={() => setSettingsOpen(false)}
+        onImportSave={state.importSaveState}
       />
 
       {/* ================= STARDEW WEEKLY SETTLEMENT REPORT ================= */}

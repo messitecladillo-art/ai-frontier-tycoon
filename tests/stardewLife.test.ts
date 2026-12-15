@@ -130,4 +130,31 @@ describe('Phase A: Stardew Mailbox, Cafe Gift Shop, 14-Founder Loved Gifts & Gui
       pixelSfx.cameraShutter();
     }).not.toThrow();
   });
+
+  it('safely validates and restores portable JSON save snapshots', () => {
+    const store = useGameStore;
+    store.getState().resetGame();
+
+    // Invalid payload rejected safely
+    const bad = store.getState().importSaveState({} as Record<string, unknown>);
+    expect(bad.ok).toBe(false);
+
+    // Valid snapshot restored cleanly
+    const good = store.getState().importSaveState({
+      route: 'enterprise',
+      companyName: '云端漫游实验室',
+      week: 7,
+      cashRmb: 88888,
+      computeCredits: 666,
+      claimedMailIds: ['mail-mom-w1'],
+      giftInventory: { jiangnan_tea: 2 },
+      answeredQuizIds: ['q-prompt-clear', 'q-scam-9999'],
+    });
+    expect(good.ok).toBe(true);
+    expect(store.getState().week).toBe(7);
+    expect(store.getState().cashRmb).toBe(88888);
+    expect(store.getState().companyName).toBe('云端漫游实验室');
+    expect(store.getState().giftInventory.jiangnan_tea).toBe(2);
+    expect(store.getState().answeredQuizIds.length).toBe(2);
+  });
 });
