@@ -504,9 +504,16 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
           type="button"
           onClick={state.toggleBgmMute}
           title={state.bgmMuted ? '开启 5 轨混响 BGM' : '静音背景音乐'}
-          className="pixel-btn bg-[#0e1326]/90 p-1.5 text-slate-300 hover:text-white cursor-pointer"
+          className="pixel-btn flex items-center gap-1 bg-[#0e1326]/90 p-1.5 text-slate-300 hover:text-white cursor-pointer"
         >
           <Music className={`h-4 w-4 ${state.bgmMuted ? 'text-slate-600' : 'text-amber-300'}`} />
+          {!state.bgmMuted && (
+            <span className="flex h-3.5 items-end gap-0.5" aria-hidden="true">
+              <span className="h-2 w-0.5 animate-pulse bg-amber-400" />
+              <span className="h-3.5 w-0.5 animate-pulse bg-cyan-300" style={{ animationDelay: '150ms' }} />
+              <span className="h-2.5 w-0.5 animate-pulse bg-emerald-300" style={{ animationDelay: '300ms' }} />
+            </span>
+          )}
         </button>
 
         <button

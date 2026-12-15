@@ -12,6 +12,7 @@ import {
   History,
   Lock,
   Palette,
+  Search,
   Sparkles,
   TrendingUp,
   X,
@@ -129,6 +130,7 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
 }) => {
   const [hubTab, setHubTab] = React.useState<HubTab>('codex');
   const [filterTier, setFilterTier] = React.useState<'ALL' | '应用层必懂' | '原理层深潜'>('ALL');
+  const [codexQuery, setCodexQuery] = React.useState('');
   const [quizCat, setQuizCat] = React.useState<'ALL' | QuizCategory>('ALL');
   const [useCaseId, setUseCaseId] = React.useState<RealWorldUseCaseId>('everyday_family');
   const [vsA, setVsA] = React.useState<CompanyId>('deepseek');
@@ -273,7 +275,18 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
 
   if (!open) return null;
 
-  const entries = CODEX_ENTRIES.filter((e) => filterTier === 'ALL' || e.tier === filterTier);
+  const entries = CODEX_ENTRIES.filter((e) => {
+    if (filterTier !== 'ALL' && e.tier !== filterTier) return false;
+    const q = codexQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      e.term.toLowerCase().includes(q) ||
+      e.enTerm.toLowerCase().includes(q) ||
+      e.plainSummary.toLowerCase().includes(q) ||
+      e.deepPrinciple.toLowerCase().includes(q) ||
+      e.cs336Tag.toLowerCase().includes(q)
+    );
+  });
   const quizList = AI_LITERACY_QUIZ.filter((q) => quizCat === 'ALL' || q.category === quizCat);
 
   const buildMarkdownNotes = () => {
@@ -446,7 +459,7 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
         {hubTab === 'codex' && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#12172b] px-4 py-2.5">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {(['ALL', '应用层必懂', '原理层深潜'] as const).map((tier) => (
                   <button
                     key={tier}
@@ -463,6 +476,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
                     {tier === 'ALL' ? '全部词条' : tier}
                   </button>
                 ))}
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={codexQuery}
+                    onChange={(e) => setCodexQuery(e.target.value)}
+                    placeholder="搜 Token / RAG / 幻觉..."
+                    className="pixel-panel-dark w-36 py-1 pr-2 pl-6 text-[11px] text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none sm:w-44"
+                  />
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-1.5">
