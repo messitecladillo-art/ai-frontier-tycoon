@@ -3,29 +3,48 @@ import {
   Activity,
   ArrowLeft,
   ArrowUpRight,
+  Bot,
+  Building2,
   Cpu,
+  Flame,
   Globe,
+  Landmark,
   Layers,
-  Newspaper,
+  MapPin,
   Radio,
+  Scale,
   ShieldCheck,
+  Sparkles,
   TrendingDown,
   TrendingUp,
   Zap,
 } from 'lucide-react';
+import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import {
+  computePlayerValuation,
+  FUNDING_ROUNDS,
+  generateAiMarketSignals,
+  getActivePolicyShock,
+  getEffectiveRegionPowerMultiplier,
   getGlobalAiMarketCapTrillionUsd,
+  getNextWeekForecast,
   getPortfolioSummary,
+  GPU_FUTURE_MARGIN_RATE,
+  REGION_MIGRATION_FEE_RMB,
+  REGIONAL_POLICY_SHOCKS,
+  REGIONAL_PROFILES,
+  SHORT_WEEKLY_BORROW_RATE,
   WORLD_EPOCHS,
   type ApiProviderId,
   type MarketCamp,
+  type RegionId,
 } from '@/engine/game/virtualMarket';
 import { ALL_COMPANIES, COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
 import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
-type MarketTab = 'equities' | 'tokens' | 'gpus' | 'chronicle';
+type MarketTab = 'equities' | 'futures' | 'capital' | 'regions' | 'tokens' | 'advisor';
 
 const MiniSparkline: React.FC<{ values: number[]; positive: boolean }> = ({ values, positive }) => {
   const pts = values.length >= 2 ? values : [values[0] ?? 100, values[0] ?? 100];
@@ -58,7 +77,7 @@ const MiniSparkline: React.FC<{ values: number[]; positive: boolean }> = ({ valu
 
 export const GlobalMarketTerminal: React.FC = () => {
   const state = useGameStore();
-  const { market, stack, cashRmb, week, completedAppTaskIds } = state;
+  const { market, stack, cashRmb, week, completedAppTaskIds, completedLabs, reputation } = state;
 
   const [activeTab, setActiveTab] = React.useState<MarketTab>('equities');
   const [campFilter, setCampFilter] = React.useState<'all' | MarketCamp>('all');
@@ -66,7 +85,40 @@ export const GlobalMarketTerminal: React.FC = () => {
   const epoch = WORLD_EPOCHS[market.epochIndex] ?? WORLD_EPOCHS[0];
   const globalCapT = getGlobalAiMarketCapTrillionUsd(market);
   const portfolio = getPortfolioSummary(market);
-  const totalNetWorthRmb = cashRmb + portfolio.totalMarketValueRmb;
+  const preview = previewWeeklyEconomics(state);
+  const completedLabsCount = Object.values(completedLabs).filter(Boolean).length;
+  const valuation = computePlayerValuation({
+    weeklyRevenueRmb: preview.revenueRmb,
+    cashRmb,
+    ownedGpuIds: stack.ownedGpuIds,
+    completedTasksCount: completedAppTaskIds.length,
+    completedLabsCount,
+    reputation,
+    market,
+  });
+  const activePolicy = getActivePolicyShock(market);
+  const forecast = getNextWeekForecast(week);
+  const aiSignals = generateAiMarketSignals({
+    week,
+    cashRmb,
+    ownedGpuIds: stack.ownedGpuIds,
+    deployMode: stack.deployMode,
+    completedTasksCount: completedAppTaskIds.length,
+    completedLabsCount,
+    valuationRmb: valuation.totalValuationRmb,
+    market,
+  });
+
+  const totalUnrealizedPnl =
+    portfolio.unrealizedPnlRmb +
+    portfolio.shortUnrealizedPnlRmb +
+    portfolio.futuresUnrealizedPnlRmb;
+  const totalCapitalAllocated =
+    portfolio.totalMarketValueRmb +
+    portfolio.shortCollateralRmb +
+    portfolio.shortUnrealizedPnlRmb +
+    portfolio.futuresMarginRmb +
+    portfolio.futuresUnrealizedPnlRmb;
 
   const companyList = Object.values(market.companies).filter(
     (c) => campFilter === 'all' || c.camp === campFilter
@@ -92,37 +144,66 @@ export const GlobalMarketTerminal: React.FC = () => {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-pixel bg-cyan-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
-                GLOBAL AI EXCHANGE
+                GLOBAL AI EXCHANGE · V6
               </span>
-              <h1 className="text-lg font-black text-white">全球智算文明 · 虚拟 AI 市场交易所</h1>
+              <h1 className="text-lg font-black text-white">全球智算文明 · 全真金融与算力交易所</h1>
+              {market.capital.ipoCompleted && (
+                <span className="font-pixel bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                  🦄 IPO 上市独角兽
+                </span>
+              )}
             </div>
             <p className="mt-0.5 text-xs text-cyan-200/80">
-              实时联动上游 GPU 算力、中游 Token 现货路由、14 大 AI 巨头估值与下游行业需求景气度
+              多空股权交易 · 4 周 GPU 算力期货 · 一级 VC 融资与算力贷 · 三大区能源/主权套利 · AI 量化首席顾问
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-right font-mono">
-          <div className="pixel-panel-dark px-3 py-1.5">
+          <div className="pixel-panel-dark px-2.5 py-1.5">
             <div className="text-[10px] text-slate-400">可用现金</div>
             <div className="text-sm font-black text-amber-400">¥{cashRmb.toLocaleString()}</div>
           </div>
-          <div className="pixel-panel-dark px-3 py-1.5">
-            <div className="text-[10px] text-slate-400">股权持仓市值</div>
+          <div className="pixel-panel-dark px-2.5 py-1.5">
+            <div className="text-[10px] text-slate-400">多空/期货资产</div>
             <div className="text-sm font-black text-cyan-300">
-              ¥{portfolio.totalMarketValueRmb.toLocaleString()}
+              ¥{Math.max(0, totalCapitalAllocated).toLocaleString()}
             </div>
           </div>
-          <div className="pixel-panel-dark px-3 py-1.5">
-            <div className="text-[10px] text-slate-400">综合净资产</div>
-            <div className="text-sm font-black text-emerald-300">
-              ¥{totalNetWorthRmb.toLocaleString()}
+          <div className="pixel-panel-dark px-2.5 py-1.5">
+            <div className="text-[10px] text-slate-400">本公司实时估值</div>
+            <div className="text-sm font-black text-violet-300">
+              ¥{(valuation.totalValuationRmb / 10000).toFixed(1)}万
+            </div>
+          </div>
+          <div className="pixel-panel-dark px-2.5 py-1.5">
+            <div className="text-[10px] text-slate-400">算力贷负债</div>
+            <div
+              className={`text-sm font-black ${
+                market.capital.gpuLoanPrincipalRmb > 0 ? 'text-rose-400' : 'text-emerald-400'
+              }`}
+            >
+              ¥{market.capital.gpuLoanPrincipalRmb.toLocaleString()}
             </div>
           </div>
         </div>
       </header>
 
-      {/* Macro Worldview Epoch Banner */}
+      {/* Active Geopolitics / Policy Shock Banner */}
+      {activePolicy && (
+        <div className="pixel-panel-amber flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
+          <div className="flex items-center gap-2">
+            <Flame className="h-4 w-4 shrink-0 text-amber-300" />
+            <span className="bg-amber-950 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+              地缘与能源冲击 · {activePolicy.tag}
+            </span>
+            <strong className="text-white">{activePolicy.headline}</strong>
+          </div>
+          <span className="text-amber-200/90">{activePolicy.detail}</span>
+        </div>
+      )}
+
+      {/* Macro Worldview Epoch Banner + 5 Gauges */}
       <section className="pixel-panel p-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -132,13 +213,14 @@ export const GlobalMarketTerminal: React.FC = () => {
                 {epoch.code} · {epoch.timeframe}
               </span>
               <h2 className="text-base font-black text-white">{epoch.title}</h2>
-              <span className="font-mono text-xs text-slate-400">当前第 {week} 周</span>
+              <span className="font-mono text-xs text-slate-400">
+                第 {week} 周 · 机房：{REGIONAL_PROFILES[market.datacenterRegion].hubLabel}
+              </span>
             </div>
             <p className="text-xs font-bold text-cyan-100">{epoch.headline}</p>
-            <p className="text-xs leading-relaxed text-slate-300">{epoch.lore}</p>
-            <div className="border-l-2 border-amber-400 bg-amber-950/25 px-3 py-1.5 text-xs text-amber-200">
-              <strong className="text-amber-300">💡 产业链经济学：</strong>
-              {epoch.supplyChainLesson}
+            <div className="border-l-2 border-cyan-400 bg-cyan-950/25 px-3 py-1.5 text-xs text-cyan-100">
+              <strong className="text-cyan-300">📡 下周华尔街供应链前瞻（置信度 {forecast.confidencePct}%）：</strong>
+              {forecast.headline} → <span className="text-amber-300">{forecast.suggestedPlay}</span>
             </div>
           </div>
 
@@ -150,7 +232,7 @@ export const GlobalMarketTerminal: React.FC = () => {
               return (
                 <div
                   key={ep.code}
-                  className={`border px-2.5 py-2 text-[11px] ${
+                  className={`border px-2.5 py-1.5 text-[11px] ${
                     active
                       ? 'border-amber-400 bg-amber-950/40 text-amber-200'
                       : passed
@@ -159,7 +241,7 @@ export const GlobalMarketTerminal: React.FC = () => {
                   }`}
                 >
                   <div className="font-pixel text-[9px]">{ep.code}</div>
-                  <div className="mt-0.5 font-bold truncate">{ep.title}</div>
+                  <div className="mt-0.5 truncate font-bold">{ep.title}</div>
                 </div>
               );
             })}
@@ -167,66 +249,77 @@ export const GlobalMarketTerminal: React.FC = () => {
         </div>
 
         {/* 5 Macro Gauges */}
-        <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="pixel-panel-dark p-3">
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="pixel-panel-dark p-2.5">
             <div className="text-[10px] text-slate-400">14 巨头虚拟总市值</div>
-            <div className="font-mono mt-1 text-base font-black text-white">${globalCapT}T</div>
-            <div className="text-[10px] text-cyan-300">全球智算文明核心资产</div>
+            <div className="font-mono mt-0.5 text-base font-black text-white">${globalCapT}T</div>
+            <div className="text-[10px] text-cyan-300">开源渗透率 {market.openSourceSharePct}%</div>
           </div>
-          <div className="pixel-panel-dark p-3">
+          <div className="pixel-panel-dark p-2.5">
             <div className="text-[10px] text-slate-400">全球算力紧缺指数</div>
-            <div className="font-mono mt-1 flex items-baseline gap-2 text-base font-black text-lime-300">
+            <div className="font-mono mt-0.5 flex items-baseline gap-2 text-base font-black text-lime-300">
               <span>{market.globalComputeIndex}</span>
               <span className="text-[11px] text-slate-400">显卡×{market.gpuSpotMultiplier}</span>
             </div>
-            <div className="text-[10px] text-slate-400">基准 100 · &gt;110 抢卡溢价</div>
+            <div className="text-[10px] text-slate-400">
+              当前大区电费 ×{getEffectiveRegionPowerMultiplier(market)}
+            </div>
           </div>
-          <div className="pixel-panel-dark p-3">
-            <div className="text-[10px] text-slate-400">全网 Token 现货均价</div>
-            <div className="font-mono mt-1 flex items-baseline gap-2 text-base font-black text-cyan-300">
+          <div className="pixel-panel-dark p-2.5">
+            <div className="text-[10px] text-slate-400">Token 均价 & 杰文斯需求</div>
+            <div className="font-mono mt-0.5 flex items-baseline gap-2 text-base font-black text-cyan-300">
               <span>¥{market.tokenPriceIndexRmb}</span>
-              <span className="text-[10px] text-emerald-300">需求 {market.jevonsDemandMultiplier}×</span>
+              <span className="text-[10px] text-emerald-300">{market.jevonsDemandMultiplier}×</span>
             </div>
-            <div className="text-[10px] text-slate-400">杰文斯悖论：越便宜调用越猛</div>
+            <div className="text-[10px] text-slate-400">监管审查指数 {market.regulationPressure}/100</div>
           </div>
-          <div className="pixel-panel-dark p-3">
-            <div className="text-[10px] text-slate-400">开源权重全球份额</div>
-            <div className="font-mono mt-1 text-base font-black text-violet-300">
-              {market.openSourceSharePct}%
-            </div>
-            <div className="mt-1 h-1.5 w-full bg-slate-800">
-              <div
-                className="h-full bg-violet-400"
-                style={{ width: `${market.openSourceSharePct}%` }}
-              />
-            </div>
-          </div>
-          <div className="pixel-panel-dark p-3">
-            <div className="text-[10px] text-slate-400">投资浮盈 / 已实现收益</div>
+          <div className="pixel-panel-dark p-2.5">
+            <div className="text-[10px] text-slate-400">二级市场多空/期货总盈亏</div>
             <div
-              className={`font-mono mt-1 text-base font-black ${
-                portfolio.unrealizedPnlRmb + market.realizedTradingProfitRmb >= 0
-                  ? 'text-emerald-400'
-                  : 'text-rose-400'
+              className={`font-mono mt-0.5 text-base font-black ${
+                totalUnrealizedPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {portfolio.unrealizedPnlRmb >= 0 ? '+' : ''}¥{portfolio.unrealizedPnlRmb.toLocaleString()}
+              {totalUnrealizedPnl >= 0 ? '+' : ''}¥{totalUnrealizedPnl.toLocaleString()}
             </div>
             <div className="font-mono text-[10px] text-slate-400">
               已落袋 {market.realizedTradingProfitRmb >= 0 ? '+' : ''}¥
               {market.realizedTradingProfitRmb.toLocaleString()}
             </div>
           </div>
+          <div className="pixel-panel-dark p-2.5">
+            <div className="text-[10px] text-slate-400">我的公司估值 / 持股</div>
+            <div className="font-mono mt-0.5 text-base font-black text-violet-300">
+              ¥{(valuation.totalValuationRmb / 10000).toFixed(1)}万
+            </div>
+            <div className="font-mono text-[10px] text-amber-300">
+              ARR {valuation.arrMultiple}× · 占股 {market.capital.founderEquityPct}%
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* Navigation Tabs */}
+      {/* 6 Navigation Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'equities' as const, label: '📈 14大巨头估值与股权交易', icon: TrendingUp },
-          { id: 'tokens' as const, label: '🔌 全网 Token 现货与 API 路由台', icon: Radio },
-          { id: 'gpus' as const, label: '⚡ 显卡现货、二手回血与算力出租', icon: Cpu },
-          { id: 'chronicle' as const, label: '📰 行业景气雷达与全球编年史', icon: Newspaper },
+          { id: 'equities' as const, label: '📈 多空股权交易 (14巨头)', icon: TrendingUp },
+          {
+            id: 'futures' as const,
+            label: `📜 算力期货与显卡出租${market.gpuFutures.length > 0 ? ` (${market.gpuFutures.length})` : ''}`,
+            icon: Cpu,
+          },
+          {
+            id: 'capital' as const,
+            label: `🦄 一级融资、估值与算力贷 (${market.capital.completedRounds.length}/4)`,
+            icon: Landmark,
+          },
+          { id: 'regions' as const, label: '🌍 跨区地缘能源套利', icon: MapPin },
+          { id: 'tokens' as const, label: '🔌 Token 现货与多模型路由', icon: Radio },
+          {
+            id: 'advisor' as const,
+            label: `🤖 AI 量化首席顾问 (${aiSignals.length})`,
+            icon: Bot,
+          },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -235,7 +328,7 @@ export const GlobalMarketTerminal: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-black cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-black cursor-pointer ${
                 active ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
               }`}
             >
@@ -246,7 +339,7 @@ export const GlobalMarketTerminal: React.FC = () => {
         })}
       </div>
 
-      {/* TAB 1: 14 AI GIANTS EQUITY EXCHANGE */}
+      {/* ================= TAB 1: LONG & SHORT 14 AI GIANTS ================= */}
       {activeTab === 'equities' && (
         <section className="space-y-3">
           <div className="pixel-panel flex flex-wrap items-center justify-between gap-2 p-3">
@@ -272,8 +365,9 @@ export const GlobalMarketTerminal: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="text-[11px] text-slate-400">
-              提示：读懂每周行业头条与产业链传导（如抢卡潮利好 NVDA、开源突破利好 DSK/QWEN），可低买高卖赚取投资收益（手续费 0.2%）
+            <div className="text-[11px] text-slate-300">
+              支持双向交易：<strong className="text-emerald-300">做多（看涨）</strong> &{' '}
+              <strong className="text-rose-300">融券做空（看跌，100%保证金，融券息 {(SHORT_WEEKLY_BORROW_RATE * 100).toFixed(1)}%/周，暴涨75%自动止损）</strong>
             </div>
           </div>
 
@@ -281,16 +375,28 @@ export const GlobalMarketTerminal: React.FC = () => {
             {companyList.map((asset) => {
               const scene = COMPANY_SCENES[asset.companyId];
               const holding = market.portfolio[asset.companyId];
-              const shares = holding?.shares ?? 0;
-              const unrealized =
-                shares > 0 ? Math.round((asset.sharePriceRmb - holding!.avgCostRmb) * shares) : 0;
+              const shortPos = market.shortPositions[asset.companyId];
+              const longShares = holding?.shares ?? 0;
+              const shortShares = shortPos?.shares ?? 0;
+              const longPnl =
+                longShares > 0
+                  ? Math.round((asset.sharePriceRmb - holding!.avgCostRmb) * longShares)
+                  : 0;
+              const shortPnl =
+                shortShares > 0
+                  ? Math.round((shortPos!.entryPriceRmb - asset.sharePriceRmb) * shortShares)
+                  : 0;
               const isUp = asset.weeklyChangePct >= 0;
 
               return (
                 <div
                   key={asset.companyId}
                   className={`flex flex-col justify-between gap-3 p-3.5 ${
-                    shares > 0 ? 'pixel-panel-emerald' : 'pixel-panel'
+                    longShares > 0
+                      ? 'pixel-panel-emerald'
+                      : shortShares > 0
+                      ? 'pixel-panel-crimson'
+                      : 'pixel-panel'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -348,54 +454,78 @@ export const GlobalMarketTerminal: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2.5">
+                  {/* Position Summary & Sparkline */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
                     <div className="flex items-center gap-3">
                       <MiniSparkline values={asset.priceHistory} positive={isUp} />
-                      {shares > 0 ? (
-                        <div className="font-mono text-[11px]">
+                      <div className="space-y-0.5 font-mono text-[11px]">
+                        {longShares > 0 && (
                           <div className="text-emerald-200">
-                            持仓 <strong>{shares}</strong> 股 (均价 ¥{holding!.avgCostRmb})
+                            多单 <strong>{longShares}</strong> 股 (均¥{holding!.avgCostRmb}){' '}
+                            <span className={longPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                              {longPnl >= 0 ? '+' : ''}¥{longPnl.toLocaleString()}
+                            </span>
                           </div>
-                          <div className={unrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
-                            浮盈 {unrealized >= 0 ? '+' : ''}¥{unrealized.toLocaleString()}
+                        )}
+                        {shortShares > 0 && (
+                          <div className="text-rose-200">
+                            空单 <strong>{shortShares}</strong> 股 (均¥{shortPos!.entryPriceRmb}){' '}
+                            <span className={shortPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                              {shortPnl >= 0 ? '+' : ''}¥{shortPnl.toLocaleString()}
+                            </span>
                           </div>
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-slate-500">尚未建仓</span>
-                      )}
+                        )}
+                        {longShares === 0 && shortShares === 0 && (
+                          <span className="text-slate-500">空仓观望中</span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1">
                       <button
                         type="button"
                         onClick={() => state.buyCompanyShares(asset.companyId, 1)}
-                        className="pixel-btn-emerald px-2.5 py-1 text-[11px] font-black cursor-pointer"
+                        className="pixel-btn-emerald px-2 py-1 text-[11px] font-black cursor-pointer"
                       >
-                        买 1 股
+                        多×1
                       </button>
                       <button
                         type="button"
                         onClick={() => state.buyCompanyShares(asset.companyId, 5)}
-                        className="pixel-btn-cyan px-2.5 py-1 text-[11px] font-black cursor-pointer"
+                        className="pixel-btn-cyan px-2 py-1 text-[11px] font-black cursor-pointer"
                       >
-                        买 5 股
+                        多×5
                       </button>
-                      {shares > 0 && (
+                      {longShares > 0 && (
                         <button
                           type="button"
-                          onClick={() => state.sellCompanyShares(asset.companyId, shares)}
-                          className="pixel-btn-amber px-2.5 py-1 text-[11px] font-black cursor-pointer"
+                          onClick={() => state.sellCompanyShares(asset.companyId, longShares)}
+                          className="pixel-btn-amber px-2 py-1 text-[11px] font-black cursor-pointer"
                         >
-                          清仓 ({shares})
+                          平多
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => state.shortCompanyShares(asset.companyId, 2)}
+                        className="pixel-btn border-rose-500/70 px-2 py-1 text-[11px] font-black text-rose-300 cursor-pointer"
+                      >
+                        空×2
+                      </button>
+                      {shortShares > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => state.coverShortShares(asset.companyId, shortShares)}
+                          className="pixel-btn-amber px-2 py-1 text-[11px] font-black cursor-pointer"
+                        >
+                          平空
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => jumpToCompany(asset.companyId)}
-                        title="前往该大厂实地探索"
-                        className="pixel-btn flex items-center gap-0.5 px-2 py-1 text-[11px] font-bold text-slate-300 cursor-pointer"
+                        className="pixel-btn flex items-center gap-0.5 px-1.5 py-1 text-[11px] font-bold text-slate-300 cursor-pointer"
                       >
-                        <span>拜访</span>
                         <ArrowUpRight className="h-3 w-3" />
                       </button>
                     </div>
@@ -407,12 +537,535 @@ export const GlobalMarketTerminal: React.FC = () => {
         </section>
       )}
 
-      {/* TAB 2: TOKEN SPOT & MULTI-VENDOR API ROUTING DESK */}
+      {/* ================= TAB 2: GPU COMPUTE FUTURES, SPOT & LEASING ================= */}
+      {activeTab === 'futures' && (
+        <section className="space-y-4">
+          <div className="pixel-panel-amber flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4 text-amber-300" />
+                <h3 className="text-sm font-black text-white">
+                  算力期货对冲 & 闲置 GPU 并网出租（Compute Futures & Leasing）
+                </h3>
+              </div>
+              <p className="text-xs text-slate-200">
+                只需缴纳 <strong>{GPU_FUTURE_MARGIN_RATE * 100}% 保证金</strong> 即可锁定未来 4 周的 GPU 现货交割价！芯片涨价时既可<strong>现金平仓赚取 4 倍杠杆价差</strong>，也可<strong>按锁定低价实物提卡</strong>避开缺货溢价！
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={state.toggleLeaseIdleGpu}
+                className={`px-3.5 py-2 text-xs font-black cursor-pointer ${
+                  market.leaseIdleGpu ? 'pixel-btn-emerald' : 'pixel-btn-amber'
+                }`}
+              >
+                {market.leaseIdleGpu ? '⚡ 闲置显卡并网中（点此暂停）' : '开启闲置显卡并网出租'}
+              </button>
+              <button
+                type="button"
+                onClick={() => state.enterScene('nvidia')}
+                className="pixel-btn-cyan px-3.5 py-2 text-xs font-black cursor-pointer"
+              >
+                绿厂找老黄买现货 →
+              </button>
+            </div>
+          </div>
+
+          {/* Open Futures Contracts Book */}
+          {market.gpuFutures.length > 0 && (
+            <div className="pixel-panel-cyan p-4">
+              <h4 className="mb-2.5 text-sm font-black text-white">
+                📜 我的在途 GPU 算力多头期货合约（{market.gpuFutures.length} 笔）
+              </h4>
+              <div className="grid gap-2.5 md:grid-cols-2">
+                {market.gpuFutures.map((fut) => {
+                  const q = market.gpuQuotes.find((g) => g.gpuId === fut.gpuId);
+                  const spot = q?.spotPriceRmb ?? fut.strikePriceRmb;
+                  const pnl = Math.round((spot - fut.strikePriceRmb) * fut.contracts);
+                  const remainingBalance = Math.max(0, fut.strikePriceRmb - fut.marginLockedRmb);
+                  return (
+                    <div key={fut.id} className="pixel-panel-dark flex flex-col justify-between gap-2 p-3">
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <div className="text-xs font-black text-white">
+                            {fut.gpuName} × {fut.contracts} 手多单
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-400">
+                            锁定价 ¥{fut.strikePriceRmb.toLocaleString()} · 现价 ¥{spot.toLocaleString()} · W{fut.expiryWeek} 到期
+                          </div>
+                        </div>
+                        <span
+                          className={`font-mono text-sm font-black ${
+                            pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {pnl >= 0 ? '+' : ''}¥{pnl.toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
+                        <span className="font-mono text-[11px] text-cyan-300">
+                          已冻保证金 ¥{fut.marginLockedRmb.toLocaleString()}
+                        </span>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => state.closeGpuFuture(fut.id)}
+                            className="pixel-btn-amber px-2.5 py-1 text-[11px] font-black cursor-pointer"
+                          >
+                            现金平仓
+                          </button>
+                          {fut.contracts === 1 && !stack.ownedGpuIds.includes(fut.gpuId) && (
+                            <button
+                              type="button"
+                              onClick={() => state.exerciseGpuFuture(fut.id)}
+                              className="pixel-btn-emerald px-2.5 py-1 text-[11px] font-black cursor-pointer"
+                            >
+                              按锁价提卡 (补¥{remainingBalance.toLocaleString()})
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 4 GPU Spot + Futures Cards */}
+          <div className="grid gap-3 md:grid-cols-2">
+            {market.gpuQuotes.map((q) => {
+              const owned = stack.ownedGpuIds.includes(q.gpuId);
+              const isActivePrimary =
+                stack.deployMode === 'local_gpu' && stack.activeGpuId === q.gpuId;
+              const marginNeeded = Math.round(q.spotPriceRmb * GPU_FUTURE_MARGIN_RATE);
+              return (
+                <div
+                  key={q.gpuId}
+                  className={`flex flex-col justify-between gap-3 p-4 ${
+                    owned ? 'pixel-panel-emerald' : 'pixel-panel'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-xs text-lime-300">{q.vramGB}GB VRAM</span>
+                        <h4 className="text-sm font-black text-white">{q.name}</h4>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 text-[11px] font-black ${
+                          q.supplyStatus === '紧缺抢购'
+                            ? 'bg-rose-950 text-rose-300'
+                            : q.supplyStatus === '渠道促销'
+                            ? 'bg-cyan-950 text-cyan-300'
+                            : 'bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {q.supplyStatus}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2 font-mono text-xs">
+                      <div className="pixel-panel-dark p-2.5">
+                        <div className="text-[10px] text-slate-400">当前现货报价</div>
+                        <div className="text-sm font-black text-white">
+                          ¥{q.spotPriceRmb.toLocaleString()}
+                        </div>
+                        <div
+                          className={`text-[10px] ${
+                            q.weeklyChangePct >= 0 ? 'text-rose-300' : 'text-emerald-300'
+                          }`}
+                        >
+                          周波动 {q.weeklyChangePct >= 0 ? '+' : ''}
+                          {q.weeklyChangePct}% (基准 ¥{q.basePriceRmb.toLocaleString()})
+                        </div>
+                      </div>
+                      <div className="pixel-panel-dark p-2.5">
+                        <div className="text-[10px] text-slate-400">云时租 / 闲时并网周收益</div>
+                        <div className="text-sm font-black text-amber-300">
+                          ¥{q.hourlyCloudRentRmb}/时
+                        </div>
+                        <div className="text-[10px] text-emerald-300">
+                          并网闲时 +¥{q.weeklyIdleLeaseYieldRmb.toLocaleString()}/周
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2.5 text-xs">
+                    <span className="font-mono text-slate-300">
+                      二手回收 <strong className="text-amber-300">¥{q.resaleValueRmb.toLocaleString()}</strong>
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => state.openGpuFuture(q.gpuId, 1)}
+                        className="pixel-btn-cyan px-2.5 py-1 text-[11px] font-black cursor-pointer"
+                      >
+                        开 4 周多头期货 (保证金 ¥{marginNeeded.toLocaleString()})
+                      </button>
+                      {owned && (
+                        <button
+                          type="button"
+                          onClick={() => state.sellOwnedGpu(q.gpuId)}
+                          className="pixel-btn px-2 py-1 text-[11px] font-bold text-rose-300 cursor-pointer"
+                        >
+                          {isActivePrimary ? '卖主力卡' : '二手变现'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* ================= TAB 3: PRIMARY VC MARKET, VALUATION & GPU LOAN ================= */}
+      {activeTab === 'capital' && (
+        <section className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-12">
+            {/* Valuation Breakdown */}
+            <div className="pixel-panel space-y-3 p-4 lg:col-span-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-violet-400" />
+                  <h3 className="text-sm font-black text-white">本公司实时投后估值模型</h3>
+                </div>
+                <span className="font-mono text-xs font-bold text-violet-300">
+                  ARR {valuation.arrMultiple}×
+                </span>
+              </div>
+
+              <div className="pixel-panel-dark p-3.5 text-center">
+                <div className="text-[11px] text-slate-400">当前机构评估估值 (Post-Money)</div>
+                <div className="font-mono mt-1 text-2xl font-black text-violet-300">
+                  ¥{valuation.totalValuationRmb.toLocaleString()}
+                </div>
+                <div className="mt-1 flex justify-center gap-3 font-mono text-[11px]">
+                  <span className="text-amber-300">
+                    创始人持股 {market.capital.founderEquityPct}%
+                  </span>
+                  <span className="text-emerald-300">
+                    身价 ¥{valuation.founderStakeValueRmb.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 font-mono text-xs">
+                <div className="flex justify-between text-slate-300">
+                  <span>年化合同 ARR 估值贡献</span>
+                  <span className="text-emerald-300">¥{valuation.arrValueRmb.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-slate-300">
+                  <span>自有 GPU 算力重资产溢价 (1.4×)</span>
+                  <span className="text-lime-300">
+                    ¥{Math.round(valuation.hardwareNavRmb * 1.4).toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-300">
+                  <span>大厂任务 + CS336 技术壁垒与口碑</span>
+                  <span className="text-cyan-300">¥{valuation.techIpPremiumRmb.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-slate-300">
+                  <span>累计机构融资到账</span>
+                  <span className="text-amber-300">
+                    ¥{market.capital.totalRaisedRmb.toLocaleString()}
+                  </span>
+                </div>
+              </div>
+
+              {/* GPU-Backed Credit Line (CoreWeave Style) */}
+              <div className="border-t border-slate-800 pt-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-black text-amber-300">
+                    <Scale className="h-4 w-4" />
+                    CoreWeave 式「算力抵押贷」授信通道
+                  </span>
+                  <span className="font-mono text-[11px] text-cyan-300">
+                    周息 {(market.capital.weeklyLoanInterestRate * 100).toFixed(1)}%
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  买卡或通关原理实验台可提升授信上限！借入资金立刻买 A100/H100 跑私有大单+并网出租，利润远超利息。
+                </p>
+                <div className="mt-2 flex justify-between font-mono text-xs">
+                  <span className="text-slate-300">
+                    已借 <strong className="text-rose-300">¥{market.capital.gpuLoanPrincipalRmb.toLocaleString()}</strong>
+                  </span>
+                  <span className="text-slate-300">
+                    总额度 <strong className="text-emerald-300">¥{valuation.maxGpuLoanLimitRmb.toLocaleString()}</strong>
+                  </span>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => state.borrowGpuLoan(20000)}
+                    className="pixel-btn-amber px-2.5 py-1.5 text-xs font-black cursor-pointer"
+                  >
+                    借 ¥20,000
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => state.borrowGpuLoan(50000)}
+                    className="pixel-btn-cyan px-2.5 py-1.5 text-xs font-black cursor-pointer"
+                  >
+                    借 ¥50,000
+                  </button>
+                  {market.capital.gpuLoanPrincipalRmb > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => state.repayGpuLoan(20000)}
+                        className="pixel-btn-emerald px-2.5 py-1.5 text-xs font-black cursor-pointer"
+                      >
+                        还 ¥20,000
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => state.repayGpuLoan(market.capital.gpuLoanPrincipalRmb)}
+                        className="pixel-btn px-2.5 py-1.5 text-xs font-bold text-emerald-300 cursor-pointer"
+                      >
+                        一键结清
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Primary VC Rounds -> IPO */}
+            <div className="space-y-3 lg:col-span-7">
+              <div className="pixel-panel p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-amber-400" />
+                    <h3 className="text-sm font-black text-white">
+                      一级资本市场 · 从天使轮到敲钟 IPO 融资路演
+                    </h3>
+                  </div>
+                  <span className="font-mono text-xs text-slate-400">
+                    任务+实验里程碑：{completedAppTaskIds.length + completedLabsCount}
+                  </span>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {FUNDING_ROUNDS.map((round) => {
+                    const done = market.capital.completedRounds.includes(round.id);
+                    const valOk = valuation.totalValuationRmb >= round.minValuationRmb;
+                    const mileOk =
+                      completedAppTaskIds.length + completedLabsCount >= round.minTasksOrLabs;
+                    const eligible = !done && valOk && mileOk;
+
+                    return (
+                      <div
+                        key={round.id}
+                        className={`flex flex-col justify-between gap-3 p-3.5 ${
+                          done
+                            ? 'pixel-panel-emerald'
+                            : eligible
+                            ? 'pixel-panel-amber'
+                            : 'pixel-panel-dark'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="text-[11px] font-bold text-amber-300">
+                                {round.investorName}
+                              </div>
+                              <h4 className="text-sm font-black text-white">{round.title}</h4>
+                            </div>
+                            <span className="font-mono shrink-0 text-xs font-black text-emerald-300">
+                              +¥{round.raiseCashRmb.toLocaleString()}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-300">
+                            {round.pitchHook}
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px]">
+                            <span
+                              className={`px-1.5 py-0.5 ${
+                                valOk ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'
+                              }`}
+                            >
+                              需估值 ≥¥{(round.minValuationRmb / 10000).toFixed(0)}万
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 ${
+                                mileOk
+                                  ? 'bg-emerald-950 text-emerald-300'
+                                  : 'bg-rose-950 text-rose-300'
+                              }`}
+                            >
+                              需里程碑 ≥{round.minTasksOrLabs}
+                            </span>
+                            <span className="bg-slate-800 px-1.5 py-0.5 text-slate-300">
+                              稀释 {round.dilutionPct}% 股权
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={done}
+                          onClick={() => state.pitchFundingRound(round.id)}
+                          className={`w-full py-1.5 text-xs font-black cursor-pointer ${
+                            done
+                              ? 'pixel-btn text-emerald-300 opacity-75'
+                              : eligible
+                              ? 'pixel-btn-amber'
+                              : 'pixel-btn text-slate-400'
+                          }`}
+                        >
+                          {done
+                            ? '✓ 已完成交割'
+                            : eligible
+                            ? `签署 TS 交割 (+¥${round.raiseCashRmb.toLocaleString()})`
+                            : '未达标（点击查看进度）'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ================= TAB 4: CROSS-REGION ENERGY & GEOPOLITICAL ARBITRAGE ================= */}
+      {activeTab === 'regions' && (
+        <section className="space-y-4">
+          <div className="pixel-panel-cyan p-3.5 text-xs leading-relaxed text-cyan-100">
+            <strong>🌍 真实 AI 基础设施套利（能源 × 出口管制 × 数据主权）：</strong>
+            真实全球算力巨头都在做跨区布局——<strong>东区绿电电价仅西区 1/3</strong>；<strong>先锋区欧洲水电</strong>自带 AI Act 主权合规高溢价（+16% 私有/干净合同营收）；而<strong>西区硅谷</strong>虽然电贵，却是全球芯片直发与前沿资本中心。随时可花 ¥{REGION_MIGRATION_FEE_RMB.toLocaleString()} 一键跨区迁移你的 GPU 机柜！
+          </div>
+
+          <div className="grid gap-3 lg:grid-cols-3">
+            {(['east', 'west', 'frontier'] as RegionId[]).map((rid) => {
+              const prof = REGIONAL_PROFILES[rid];
+              const isCurrent = market.datacenterRegion === rid;
+              const livePowerMult = getEffectiveRegionPowerMultiplier(market, rid);
+
+              return (
+                <div
+                  key={rid}
+                  className={`flex flex-col justify-between gap-3 p-4 ${
+                    isCurrent ? 'pixel-panel-emerald' : 'pixel-panel'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="font-pixel text-[10px] text-cyan-300">{prof.hubLabel}</span>
+                        <h3 className="mt-0.5 text-sm font-black text-white">{prof.name}</h3>
+                      </div>
+                      {isCurrent && (
+                        <span className="bg-emerald-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                          当前机房
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-3 gap-1.5 font-mono text-[11px]">
+                      <div className="pixel-panel-dark p-2 text-center">
+                        <div className="text-[9px] text-slate-400">工业电价</div>
+                        <div className="font-black text-amber-300">¥{prof.electricityRmbPerKwh}/度</div>
+                      </div>
+                      <div className="pixel-panel-dark p-2 text-center">
+                        <div className="text-[9px] text-slate-400">实时电费倍率</div>
+                        <div
+                          className={`font-black ${
+                            livePowerMult <= 0.85
+                              ? 'text-emerald-300'
+                              : livePowerMult >= 1.15
+                              ? 'text-rose-300'
+                              : 'text-white'
+                          }`}
+                        >
+                          ×{livePowerMult}
+                        </div>
+                      </div>
+                      <div className="pixel-panel-dark p-2 text-center">
+                        <div className="text-[9px] text-slate-400">主权合规加成</div>
+                        <div className="font-black text-cyan-300">
+                          {rid === 'frontier' ? `+${prof.complianceRevenueBonusPct}%` : '标准'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 space-y-1.5 text-xs">
+                      <p className="text-emerald-200">
+                        <strong>优势：</strong>
+                        {prof.pros}
+                      </p>
+                      <p className="text-rose-200/80">
+                        <strong>痛点：</strong>
+                        {prof.cons}
+                      </p>
+                      {prof.carbonTaxRmbPerGpu > 0 && (
+                        <div className="font-mono text-[11px] text-slate-400">
+                          区域碳税：¥{prof.carbonTaxRmbPerGpu}/卡·周
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isCurrent}
+                    onClick={() => state.migrateDatacenterRegion(rid)}
+                    className={`w-full py-2 text-xs font-black cursor-pointer ${
+                      isCurrent ? 'pixel-btn text-emerald-300 opacity-75' : 'pixel-btn-cyan'
+                    }`}
+                  >
+                    {isCurrent
+                      ? '✓ 机柜已部署于此大区'
+                      : `迁移机柜至此大区 (一次性 ¥${REGION_MIGRATION_FEE_RMB.toLocaleString()})`}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* All 5 Geopolitical Policy Matrix */}
+          <div className="pixel-panel p-4">
+            <h4 className="mb-2.5 text-sm font-black text-white">
+              🗺️ 全球地缘政策与能源黑天鹅图谱（每周随大周期动态触发）
+            </h4>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+              {REGIONAL_POLICY_SHOCKS.map((pol) => {
+                const active = activePolicy?.id === pol.id;
+                return (
+                  <div
+                    key={pol.id}
+                    className={`p-2.5 text-[11px] ${
+                      active ? 'pixel-panel-amber' : 'pixel-panel-dark opacity-80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-black text-amber-300">{pol.tag}</span>
+                      {active && <span className="text-[10px] font-black text-emerald-300">● 本周生效</span>}
+                    </div>
+                    <p className="mt-1 font-bold text-white">{pol.headline}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ================= TAB 5: TOKEN SPOT & MULTI-VENDOR API ROUTING ================= */}
       {activeTab === 'tokens' && (
         <section className="space-y-3">
           <div className="pixel-panel-cyan p-3.5 text-xs leading-relaxed text-cyan-100">
             <strong>💡 现实 AI 工程核心技巧 · 多模型路由套利 (Model Routing)：</strong>
-            真实企业从不把鸡蛋全放一家模型里！价格战期间切去 <strong>DeepSeek / Qwen</strong> 可直接把云端 API 账单砍掉 65%+；而遇到“全网安全热搜 / 金融合规严查周”，临时切到 <strong>Claude</strong> 可直接享受 <strong className="text-emerald-300">-2.6% 额外防幻觉护盾</strong>！完成对应大厂实地任务还能再享 <strong className="text-amber-300">VIP 直连 9 折</strong>。
+            价格战期间切去 <strong>DeepSeek / Qwen</strong> 可直接把云端 API 账单砍掉 65%+；而遇到“安全严查/合规大单周”，临时切到 <strong>Claude</strong> 可拿 <strong className="text-emerald-300">-2.6% 额外防幻觉护盾</strong>！完成对应大厂实地任务还能解锁 <strong className="text-amber-300">VIP 直连再 9 折</strong>。
           </div>
 
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -478,15 +1131,15 @@ export const GlobalMarketTerminal: React.FC = () => {
 
                     <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
                       <span className="bg-slate-800 px-1.5 py-0.5 text-slate-300">
-                        现货原价 ¥{provider.spotPricePer1MTokensRmb} ({provider.weeklyChangePct >= 0 ? '+' : ''}
+                        现货 ¥{provider.spotPricePer1MTokensRmb} ({provider.weeklyChangePct >= 0 ? '+' : ''}
                         {provider.weeklyChangePct}%)
                       </span>
                       <span className="bg-slate-800 px-1.5 py-0.5 text-slate-300">
-                        首字延迟 {provider.latencyMs}ms
+                        延迟 {provider.latencyMs}ms
                       </span>
                       {vipUnlocked && (
                         <span className="bg-amber-950 px-1.5 py-0.5 font-bold text-amber-300">
-                          ★ 已完成该厂任务 · 直连再 9 折
+                          ★ VIP 直连再 9 折
                         </span>
                       )}
                     </div>
@@ -509,139 +1162,80 @@ export const GlobalMarketTerminal: React.FC = () => {
         </section>
       )}
 
-      {/* TAB 3: GPU SPOT, RESALE & COMPUTE LEASING */}
-      {activeTab === 'gpus' && (
+      {/* ================= TAB 6: AI QUANT STRATEGIST, SECTORS & CHRONICLE ================= */}
+      {activeTab === 'advisor' && (
         <section className="space-y-4">
-          <div className="pixel-panel-amber flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-amber-300" />
-                <h3 className="text-sm font-black text-white">
-                  闲置 GPU 算力并网出租（Compute Grid Leasing）
-                </h3>
+          <div className="pixel-panel-cyan p-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="pixel-panel-dark flex h-20 w-20 shrink-0 items-center justify-center">
+                <PixelSpritePortrait character="agent_bot" size={72} animateWalk />
               </div>
-              <p className="text-xs text-slate-200">
-                把你机柜里夜间闲置或升级淘汰的显卡接入全球算力交易所！每逢「万卡抢购/算力紧缺周」，现货租金暴涨，你的自有显卡会自动帮你躺赚现金！
-              </p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-pixel bg-cyan-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                    AI QUANT COPILOT
+                  </span>
+                  <h3 className="text-base font-black text-white">
+                    小像素 AI · 全球宏观量化与套利首席分析师
+                  </h3>
+                </div>
+                <p className="mt-1 text-xs text-cyan-100">
+                  已实时扫描全部 14 家巨头 Beta、6 路 Token 报价、3 大区工业电价、你的融资估值与下周供应链信号，生成 {aiSignals.length} 条可执行套利指令：
+                </p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={state.toggleLeaseIdleGpu}
-                className={`px-4 py-2 text-xs font-black cursor-pointer ${
-                  market.leaseIdleGpu ? 'pixel-btn-emerald' : 'pixel-btn-amber'
-                }`}
-              >
-                {market.leaseIdleGpu ? '⚡ 并网出租运行中（点击暂停）' : '开启闲置算力并网出租'}
-              </button>
-              <button
-                type="button"
-                onClick={() => state.enterScene('nvidia')}
-                className="pixel-btn-cyan px-3.5 py-2 text-xs font-black cursor-pointer"
-              >
-                去绿厂找皮衣老黄买卡 →
-              </button>
-            </div>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2">
-            {market.gpuQuotes.map((q) => {
-              const owned = stack.ownedGpuIds.includes(q.gpuId);
-              const isActivePrimary =
-                stack.deployMode === 'local_gpu' && stack.activeGpuId === q.gpuId;
-              return (
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {aiSignals.map((sig) => (
                 <div
-                  key={q.gpuId}
-                  className={`flex flex-col justify-between gap-3 p-4 ${
-                    owned ? 'pixel-panel-emerald' : 'pixel-panel'
+                  key={sig.id}
+                  className={`flex flex-col justify-between gap-2 p-3.5 ${
+                    sig.priority === 'high' ? 'pixel-panel-amber' : 'pixel-panel-dark'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <span className="font-mono text-xs text-lime-300">{q.vramGB}GB VRAM</span>
-                        <h4 className="text-sm font-black text-white">{q.name}</h4>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 text-[11px] font-black ${
-                          q.supplyStatus === '紧缺抢购'
-                            ? 'bg-rose-950 text-rose-300'
-                            : q.supplyStatus === '渠道促销'
-                            ? 'bg-cyan-950 text-cyan-300'
-                            : 'bg-slate-800 text-slate-300'
-                        }`}
-                      >
-                        {q.supplyStatus}
+                      <span className="bg-black/40 px-1.5 py-0.5 text-[10px] font-black text-cyan-300">
+                        {sig.category}
+                      </span>
+                      <span className="font-mono text-[10px] font-bold text-amber-300">
+                        {sig.priority === 'high' ? '★ 高优信号' : '● 机会提示'}
                       </span>
                     </div>
-
-                    <div className="mt-3 grid grid-cols-2 gap-2 font-mono text-xs">
-                      <div className="pixel-panel-dark p-2.5">
-                        <div className="text-[10px] text-slate-400">当前现货报价</div>
-                        <div className="text-sm font-black text-white">
-                          ¥{q.spotPriceRmb.toLocaleString()}
-                        </div>
-                        <div
-                          className={`text-[10px] ${
-                            q.weeklyChangePct >= 0 ? 'text-rose-300' : 'text-emerald-300'
-                          }`}
-                        >
-                          周波动 {q.weeklyChangePct >= 0 ? '+' : ''}
-                          {q.weeklyChangePct}% (原价 ¥{q.basePriceRmb.toLocaleString()})
-                        </div>
-                      </div>
-                      <div className="pixel-panel-dark p-2.5">
-                        <div className="text-[10px] text-slate-400">云算力时租 / 闲时周收益</div>
-                        <div className="text-sm font-black text-amber-300">
-                          ¥{q.hourlyCloudRentRmb}/时
-                        </div>
-                        <div className="text-[10px] text-emerald-300">
-                          并网闲时 +¥{q.weeklyIdleLeaseYieldRmb.toLocaleString()}/周
-                        </div>
-                      </div>
-                    </div>
+                    <h4 className="mt-1.5 text-xs font-black text-white">{sig.title}</h4>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                      {sig.rationale}
+                    </p>
                   </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2.5 text-xs">
-                    <span className="font-mono text-slate-300">
-                      二手回收价：<strong className="text-amber-300">¥{q.resaleValueRmb.toLocaleString()}</strong>
-                    </span>
-                    {owned ? (
-                      <div className="flex items-center gap-2">
-                        <span className="bg-emerald-950 px-2 py-1 text-[11px] font-bold text-emerald-300">
-                          {isActivePrimary ? '★ 当前主力推理卡' : '✓ 机柜备卡（出租收益×2.1）'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => state.sellOwnedGpu(q.gpuId)}
-                          className="pixel-btn px-2.5 py-1 text-[11px] font-bold text-rose-300 cursor-pointer"
-                        >
-                          二手变现
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => state.enterScene('nvidia')}
-                        className="pixel-btn-cyan px-3 py-1 text-[11px] font-black cursor-pointer"
-                      >
-                        前往绿厂积分抵扣购卡
-                      </button>
-                    )}
+                  <div className="flex items-center justify-between border-t border-slate-800 pt-2">
+                    <span className="text-[11px] font-bold text-emerald-300">👉 {sig.actionHint}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveTab(
+                          sig.category === '路由套利'
+                            ? 'tokens'
+                            : sig.category === '多空对冲'
+                            ? 'equities'
+                            : sig.category === '算力期货'
+                            ? 'futures'
+                            : sig.category === '跨区能源'
+                            ? 'regions'
+                            : 'capital'
+                        )
+                      }
+                      className="pixel-btn-cyan px-2 py-1 text-[10px] font-black cursor-pointer"
+                    >
+                      去执行 →
+                    </button>
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
-        </section>
-      )}
 
-      {/* TAB 4: DEMAND SECTORS & WORLD CHRONICLE */}
-      {activeTab === 'chronicle' && (
-        <section className="grid gap-4 lg:grid-cols-12">
-          <div className="space-y-3 lg:col-span-5">
-            <div className="pixel-panel p-4">
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="pixel-panel p-4 lg:col-span-5">
               <div className="mb-3 flex items-center gap-2">
                 <Activity className="h-4 w-4 text-cyan-400" />
                 <h3 className="text-sm font-black text-white">下游 4 大赛道需求景气度雷达</h3>
@@ -677,10 +1271,8 @@ export const GlobalMarketTerminal: React.FC = () => {
                 </span>
               </div>
             </div>
-          </div>
 
-          <div className="space-y-3 lg:col-span-7">
-            <div className="pixel-panel p-4">
+            <div className="pixel-panel p-4 lg:col-span-7">
               <div className="mb-3 flex items-center gap-2">
                 <Layers className="h-4 w-4 text-amber-400" />
                 <h3 className="text-sm font-black text-white">全球智算时代编年史 · 产业链传导复盘</h3>

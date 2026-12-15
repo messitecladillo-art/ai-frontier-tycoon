@@ -4,8 +4,13 @@ import { pickWeeklyIndustryEvent } from './industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from './scenarios';
 import type { AIStackState, CareerRoute, CompanyId, GameState, WeeklyFinancialReport } from './types';
 import {
+  computePlayerValuation,
   createInitialVirtualMarket,
   getActiveApiProviderSpec,
+  getActivePolicyShock,
+  getEffectiveRegionPowerMultiplier,
+  REGIONAL_PROFILES,
+  SHORT_WEEKLY_BORROW_RATE,
   stepVirtualMarketWeek,
   type VirtualMarketState,
 } from './virtualMarket';
@@ -210,24 +215,55 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
   let oomPenaltyRmb = 0;
   let eventBonusRmb = 0;
   let gpuLeaseIncomeRmb = 0;
+  let regionalBonusRmb = 0;
+  let financingCostRmb = 0;
   const events: string[] = [];
+
+  const activePolicy = state.market ? getActivePolicyShock(state.market) : null;
+  const regionProfile = state.market
+    ? REGIONAL_PROFILES[state.market.datacenterRegion ?? 'east']
+    : REGIONAL_PROFILES.east;
 
   if (evt && evt.localGpuBonusRmb > 0 && state.stack.deployMode === 'local_gpu' && !state.stack.isOom) {
     eventBonusRmb += evt.localGpuBonusRmb;
     events.push(`📰 行业红利：本地显卡架构吃到本周头条红利 +¥${evt.localGpuBonusRmb.toLocaleString()}！`);
   }
 
+  // Regional compliance / sovereignty revenue bonus on clean or private deployments
+  if (
+    state.market &&
+    revenueRmb > 0 &&
+    (state.stack.deployMode === 'local_gpu' || state.completedLabs.lab2)
+  ) {
+    const policyExtraPct =
+      activePolicy &&
+      (activePolicy.region === 'global' || activePolicy.region === state.market.datacenterRegion)
+        ? activePolicy.privateRevenueBonusPct
+        : 0;
+    const totalRegionalPct =
+      (state.market.datacenterRegion === 'frontier' ? regionProfile.complianceRevenueBonusPct : 0) +
+      policyExtraPct;
+    if (totalRegionalPct > 0) {
+      regionalBonusRmb = Math.round((revenueRmb * totalRegionalPct) / 100);
+      eventBonusRmb += regionalBonusRmb;
+      events.push(
+        `🌍 区域合规与政策溢价 (${regionProfile.hubLabel} +${totalRegionalPct}%)：+¥${regionalBonusRmb.toLocaleString()}`
+      );
+    }
+  }
+
   // Idle GPU compute leasing to the global virtual compute grid
   if (state.market?.leaseIdleGpu && state.stack.ownedGpuIds.length > 0) {
+    const greenLeaseBoost = activePolicy?.id === 'pol-east-green-power' && state.market.datacenterRegion === 'east' ? 1.25 : 1.0;
     for (const gid of state.stack.ownedGpuIds) {
       const quote = state.market.gpuQuotes.find((q) => q.gpuId === gid);
       if (!quote) continue;
       const isPrimaryActive = state.stack.deployMode === 'local_gpu' && state.stack.activeGpuId === gid;
-      // Primary GPU only leases off-peak capacity if not OOM; spare/inactive GPUs lease 100% capacity
       if (isPrimaryActive && state.stack.isOom) continue;
-      gpuLeaseIncomeRmb += isPrimaryActive
+      const baseYield = isPrimaryActive
         ? quote.weeklyIdleLeaseYieldRmb
         : Math.round(quote.weeklyIdleLeaseYieldRmb * 2.1);
+      gpuLeaseIncomeRmb += Math.round(baseYield * greenLeaseBoost);
     }
     if (gpuLeaseIncomeRmb > 0) {
       eventBonusRmb += gpuLeaseIncomeRmb;
@@ -255,7 +291,9 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
       cloudApiPricePer1MTokensRmb: effectiveCloudPrice,
       weeklyMillionTokens: totalMillionTokens,
     });
-    apiOrComputeCostRmb = vram.selfHostWeeklyCostRmb;
+    const powerMult = state.market ? getEffectiveRegionPowerMultiplier(state.market) : 1.0;
+    const carbonTax = regionProfile.carbonTaxRmbPerGpu * Math.max(1, state.stack.ownedGpuIds.length);
+    apiOrComputeCostRmb = Math.round(vram.selfHostWeeklyCostRmb * powerMult) + carbonTax;
     if (vram.isOom) {
       oomPenaltyRmb = Math.round(revenueRmb * 0.42 + 2500);
       events.push(
@@ -277,7 +315,26 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     events.push('✅ 线上 AI 服务交付稳定，客户口碑持续上升！');
   }
 
-  const fixedOpsCostRmb = state.fixedWeeklyOpsRmb;
+  // Financing costs: GPU-backed credit interest + short-selling stock borrow fees
+  if (state.market) {
+    const loanPrincipal = state.market.capital?.gpuLoanPrincipalRmb ?? 0;
+    const loanRate = state.market.capital?.weeklyLoanInterestRate ?? 0.025;
+    const loanInterest = Math.round(loanPrincipal * loanRate);
+    let shortBorrowFee = 0;
+    for (const pos of Object.values(state.market.shortPositions ?? {})) {
+      if (pos && pos.shares > 0) {
+        shortBorrowFee += Math.round(pos.collateralRmb * SHORT_WEEKLY_BORROW_RATE);
+      }
+    }
+    financingCostRmb = loanInterest + shortBorrowFee;
+    if (financingCostRmb > 0) {
+      events.push(
+        `🏦 资本息费：算力贷利息 ¥${loanInterest.toLocaleString()} + 融券做空息 ¥${shortBorrowFee.toLocaleString()}`
+      );
+    }
+  }
+
+  const fixedOpsCostRmb = state.fixedWeeklyOpsRmb + financingCostRmb;
   const netProfitRmb =
     revenueRmb +
     eventBonusRmb -
@@ -296,6 +353,8 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     oomPenaltyRmb,
     eventBonusRmb,
     gpuLeaseIncomeRmb,
+    regionalBonusRmb,
+    financingCostRmb,
     activeProviderName,
     netProfitRmb,
     cashAfterRmb: state.cashRmb + netProfitRmb,
@@ -343,23 +402,48 @@ export function advanceWeekPure(state: GameState): GameState {
   const completedCompanies: CompanyId[] = ALL_COMPANIES.filter((c) =>
     state.completedAppTaskIds.includes(c.appTask.id)
   ).map((c) => c.id);
+  const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
+  const valuationNow = state.market
+    ? computePlayerValuation({
+        weeklyRevenueRmb: report.revenueRmb,
+        cashRmb: nextCash,
+        ownedGpuIds: state.stack.ownedGpuIds,
+        completedTasksCount: state.completedAppTaskIds.length,
+        completedLabsCount,
+        reputation: nextReputation,
+        market: state.market,
+      }).totalValuationRmb
+    : 120000;
 
-  const nextMarket = state.market
+  const stepped = state.market
     ? stepVirtualMarketWeek(state.market, Math.min(state.maxWeeks, nextWeek), {
         completedCompanies,
         ownedOpenModelsCount: state.ownedOpenModels.length,
         playerLocalGpuActive: state.stack.deployMode === 'local_gpu' && !state.stack.isOom,
+        playerValuationRmb: valuationNow,
       })
-    : createInitialVirtualMarket();
+    : {
+        nextMarket: createInitialVirtualMarket(),
+        futuresSettlementCashRmb: 0,
+        shortMarginCallCashRmb: 0,
+        marketWireAlerts: [],
+      };
+
+  const finalCash = nextCash + stepped.futuresSettlementCashRmb + stepped.shortMarginCallCashRmb;
+  const enrichedReport: WeeklyFinancialReport = {
+    ...report,
+    cashAfterRmb: finalCash,
+    events: [...report.events, ...stepped.marketWireAlerts],
+  };
 
   return {
     ...state,
     week: Math.min(state.maxWeeks, nextWeek),
-    cashRmb: nextCash,
+    cashRmb: finalCash,
     computeCredits: nextCredits,
     reputation: nextReputation,
-    market: nextMarket,
-    financialHistory: [...state.financialHistory, report],
+    market: stepped.nextMarket,
+    financialHistory: [...state.financialHistory, enrichedReport],
     activeCrisisModalId: gameOutcome === 'playing' && nextCrisis ? nextCrisis.id : null,
     gameOutcome,
   };

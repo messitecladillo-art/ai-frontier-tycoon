@@ -6,6 +6,10 @@ export type MarketCamp = 'compute' | 'closed_frontier' | 'open_weight' | 'multim
 
 export type ApiProviderId = 'cloud_standard' | 'openai' | 'anthropic' | 'deepseek' | 'qwen' | 'kimi';
 
+export type RegionId = 'east' | 'west' | 'frontier';
+
+export type FundingRoundId = 'angel' | 'pre_a' | 'series_a' | 'ipo';
+
 export interface WorldEpochDef {
   index: number;
   code: string;
@@ -30,7 +34,7 @@ export interface ApiProviderMarketSpec {
   spotPricePer1MTokensRmb: number;
   weeklyChangePct: number;
   arenaElo: number;
-  hallucinationDelta: number; // negative reduces hallucination rate
+  hallucinationDelta: number;
   latencyMs: number;
   marketSharePct: number;
   note: string;
@@ -68,7 +72,7 @@ export interface CompanyMarketAsset {
 export interface SectorDemandHeat {
   id: 'consumer_video' | 'dev_agent' | 'finance_legal' | 'sovereign_private';
   name: string;
-  heatMultiplier: number; // 0.80 .. 1.45
+  heatMultiplier: number;
   weeklyChangePct: number;
   summary: string;
 }
@@ -91,26 +95,276 @@ export interface PortfolioHolding {
   avgCostRmb: number;
 }
 
+export interface ShortPosition {
+  shares: number;
+  entryPriceRmb: number;
+  collateralRmb: number; // 100% cash collateral locked at entry
+}
+
+export interface GpuFutureContract {
+  id: string;
+  gpuId: string;
+  gpuName: string;
+  contracts: number; // number of GPU units locked
+  strikePriceRmb: number;
+  marginLockedRmb: number; // 25% margin per contract
+  openedWeek: number;
+  expiryWeek: number; // openedWeek + 4
+}
+
+export interface RegionalMacroProfile {
+  id: RegionId;
+  name: string;
+  hubLabel: string;
+  electricityRmbPerKwh: number;
+  powerOpsMultiplier: number; // scales local GPU weekly power/ops
+  gpuImportMultiplier: number; // scales local spot purchase cost
+  complianceRevenueBonusPct: number; // extra revenue on clean/private deployments
+  carbonTaxRmbPerGpu: number;
+  pros: string;
+  cons: string;
+}
+
+export interface RegionalPolicyShock {
+  id: string;
+  region: RegionId | 'global';
+  tag: '能源补贴' | '出口管制' | '主权碳税' | '电网告急' | '央行放水';
+  headline: string;
+  detail: string;
+  powerMultiplierDelta: Record<RegionId, number>;
+  gpuSpotDeltaPct: number;
+  valuationMultipleDelta: number;
+  loanRateMultiplier: number;
+  privateRevenueBonusPct: number;
+  campShock: Partial<Record<MarketCamp, number>>;
+}
+
+export interface FundingRoundSpec {
+  id: FundingRoundId;
+  title: string;
+  investorName: string;
+  investorRole: string;
+  raiseCashRmb: number;
+  dilutionPct: number;
+  minValuationRmb: number;
+  minTasksOrLabs: number;
+  pitchHook: string;
+  perkLabel: string;
+}
+
+export interface CapitalMarketState {
+  founderEquityPct: number; // starts 100%
+  completedRounds: FundingRoundId[];
+  totalRaisedRmb: number;
+  gpuLoanPrincipalRmb: number;
+  weeklyLoanInterestRate: number; // baseline 0.025 (2.5%/wk)
+  ipoCompleted: boolean;
+  valuationHistoryRmb: number[];
+}
+
+export interface NextWeekForecastSignal {
+  confidencePct: number;
+  headline: string;
+  expectedWinners: string;
+  expectedPressured: string;
+  suggestedPlay: string;
+}
+
+export interface AiQuantSignal {
+  id: string;
+  priority: 'high' | 'medium' | 'info';
+  category: '路由套利' | '多空对冲' | '算力期货' | '跨区能源' | '资本融资';
+  title: string;
+  rationale: string;
+  actionHint: string;
+}
+
 export interface VirtualMarketState {
   epochIndex: number;
-  globalComputeIndex: number; // baseline 100
-  tokenPriceIndexRmb: number; // weighted market average ¥/1M tokens
-  openSourceSharePct: number; // 28..72%
-  regulationPressure: number; // 0..100
-  jevonsDemandMultiplier: number; // 0.90..1.42
-  gpuSpotMultiplier: number; // synchronized with Jensen shop & resale
+  globalComputeIndex: number;
+  tokenPriceIndexRmb: number;
+  openSourceSharePct: number;
+  regulationPressure: number;
+  jevonsDemandMultiplier: number;
+  gpuSpotMultiplier: number;
   activeApiProviderId: ApiProviderId;
   leaseIdleGpu: boolean;
+  datacenterRegion: RegionId;
+  activePolicyId: string | null;
   apiProviders: ApiProviderMarketSpec[];
   gpuQuotes: GpuMarketQuote[];
   companies: Record<CompanyId, CompanyMarketAsset>;
   sectors: SectorDemandHeat[];
   portfolio: Partial<Record<CompanyId, PortfolioHolding>>;
+  shortPositions: Partial<Record<CompanyId, ShortPosition>>;
+  gpuFutures: GpuFutureContract[];
+  capital: CapitalMarketState;
   realizedTradingProfitRmb: number;
   chronicle: MarketChronicleEntry[];
 }
 
-export const MARKET_TX_FEE_RATE = 0.002; // 0.2% realistic brokerage fee
+export const MARKET_TX_FEE_RATE = 0.002; // 0.2% brokerage fee
+export const SHORT_WEEKLY_BORROW_RATE = 0.012; // 1.2%/wk stock borrow fee
+export const GPU_FUTURE_MARGIN_RATE = 0.25; // 25% futures initial margin
+export const REGION_MIGRATION_FEE_RMB = 1500;
+
+export const REGIONAL_PROFILES: Record<RegionId, RegionalMacroProfile> = {
+  east: {
+    id: 'east',
+    name: '东区 · 东数西算绿电枢纽',
+    hubLabel: '杭州 / 贵安绿电',
+    electricityRmbPerKwh: 0.48,
+    powerOpsMultiplier: 0.68,
+    gpuImportMultiplier: 1.08,
+    complianceRevenueBonusPct: 4,
+    carbonTaxRmbPerGpu: 0,
+    pros: '工业绿电仅 ¥0.48/度（机柜电费直降 32%），国产开源生态补贴丰厚。',
+    cons: '受高端算力出口管制影响，顶级 A100/H100 现货常带溢价。',
+  },
+  west: {
+    id: 'west',
+    name: '西区 · 硅谷算力走廊',
+    hubLabel: '加州 / 德州超算',
+    electricityRmbPerKwh: 1.32,
+    powerOpsMultiplier: 1.24,
+    gpuImportMultiplier: 0.96,
+    complianceRevenueBonusPct: 6,
+    carbonTaxRmbPerGpu: 120,
+    pros: '买卡渠道最顺畅（GPU 现货 -4%），出海高客单商业氛围浓厚。',
+    cons: '硅谷变电站电力紧缺、电费昂贵（机柜运维 +24%）。',
+  },
+  frontier: {
+    id: 'frontier',
+    name: '先锋区 · 欧洲主权水电冷算中心',
+    hubLabel: '巴黎 / 北欧水电',
+    electricityRmbPerKwh: 0.66,
+    powerOpsMultiplier: 0.82,
+    gpuImportMultiplier: 1.02,
+    complianceRevenueBonusPct: 16,
+    carbonTaxRmbPerGpu: 80,
+    pros: '北欧水电自然散热省电，且 AI Act 主权合规溢价使私有/干净模型营收 +16%！',
+    cons: '未做合规清洗的模型可能吃监管罚单，另收轻量级碳排放税。',
+  },
+};
+
+export const REGIONAL_POLICY_SHOCKS: RegionalPolicyShock[] = [
+  {
+    id: 'pol-east-green-power',
+    region: 'east',
+    tag: '能源补贴',
+    headline: '⚡ 东数西算绿电直供补贴落地：东区机柜电费再降 30%，算力出租大涨！',
+    detail: '东区机房运营电费大幅走低，且西部绿电节点接入全国算力网，本地显卡并网收益飙升！',
+    powerMultiplierDelta: { east: -0.25, west: 0, frontier: 0 },
+    gpuSpotDeltaPct: 0,
+    valuationMultipleDelta: 0.6,
+    loanRateMultiplier: 1.0,
+    privateRevenueBonusPct: 5,
+    campShock: { open_weight: 0.05, compute: 0.02 },
+  },
+  {
+    id: 'pol-export-control',
+    region: 'east',
+    tag: '出口管制',
+    headline: '🚧 高端算力出口管制升级：顶级显卡现货跳涨 +10%，国产算法优化概念暴走！',
+    detail: '硬件买卡成本走高，持有 GPU 多头期货或二手卡的团队大赚；同时倒逼开源 MoE 与算力压缩巨头估值抬升。',
+    powerMultiplierDelta: { east: 0, west: 0, frontier: 0 },
+    gpuSpotDeltaPct: 10,
+    valuationMultipleDelta: 0.2,
+    loanRateMultiplier: 1.0,
+    privateRevenueBonusPct: 4,
+    campShock: { compute: 0.06, open_weight: 0.08, closed_frontier: -0.03 },
+  },
+  {
+    id: 'pol-eu-ai-act',
+    region: 'frontier',
+    tag: '主权碳税',
+    headline: '🌿 欧洲 AI Act 主权合规与碳税生效：先锋区私有部署溢价飙升 +18%！',
+    detail: '欧盟强推数据主权与绿色算力标准：机房部署在先锋区且通过合规验收的团队享受超高政企溢价。',
+    powerMultiplierDelta: { east: 0, west: 0.08, frontier: -0.05 },
+    gpuSpotDeltaPct: 2,
+    valuationMultipleDelta: 0.5,
+    loanRateMultiplier: 1.0,
+    privateRevenueBonusPct: 18,
+    campShock: { open_weight: 0.04, closed_frontier: 0.03, multimodal_agent: 0.02 },
+  },
+  {
+    id: 'pol-west-grid-crunch',
+    region: 'west',
+    tag: '电网告急',
+    headline: '🔥 硅谷变电站电网告急预警：西区电价飙升 +30%，算力租赁溢价井喷！',
+    detail: '十万卡集群抽干区域供电，西区本地机房电费暴涨；把机柜迁到东区或北欧水电中心立省大笔现金！',
+    powerMultiplierDelta: { east: -0.05, west: 0.3, frontier: -0.08 },
+    gpuSpotDeltaPct: 7,
+    valuationMultipleDelta: -0.3,
+    loanRateMultiplier: 1.1,
+    privateRevenueBonusPct: 0,
+    campShock: { compute: 0.09, closed_frontier: -0.04 },
+  },
+  {
+    id: 'pol-rate-cut',
+    region: 'global',
+    tag: '央行放水',
+    headline: '💸 全球科技流动性宽松：AI 独角兽估值倍数暴涨 +2.0x，算力贷利率腰斩！',
+    detail: '一线 VC 基金弹药充足，现在是一级市场融资与申请低息算力贷买 H100 集群的黄金窗口！',
+    powerMultiplierDelta: { east: 0, west: 0, frontier: 0 },
+    gpuSpotDeltaPct: 3,
+    valuationMultipleDelta: 2.0,
+    loanRateMultiplier: 0.5,
+    privateRevenueBonusPct: 6,
+    campShock: { compute: 0.05, closed_frontier: 0.06, open_weight: 0.05, multimodal_agent: 0.07 },
+  },
+];
+
+export const FUNDING_ROUNDS: FundingRoundSpec[] = [
+  {
+    id: 'angel',
+    title: '天使轮 · 智算加速器',
+    investorName: '陆奇 / YC 风格奇绩基金',
+    investorRole: '早期技术伯乐',
+    raiseCashRmb: 45000,
+    dilutionPct: 12,
+    minValuationRmb: 180000,
+    minTasksOrLabs: 2,
+    pitchHook: '验证了应用层落地能力或跑通首个原理实验台，拿第一笔机构弹药买卡扩张！',
+    perkLabel: '注入 ¥45,000 现金 · 声誉 +5',
+  },
+  {
+    id: 'pre_a',
+    title: 'Pre-A 轮 · 一线科技风投',
+    investorName: '红杉 / Benchmark 智算合伙人',
+    investorRole: '成长期算力资本',
+    raiseCashRmb: 120000,
+    dilutionPct: 15,
+    minValuationRmb: 650000,
+    minTasksOrLabs: 5,
+    pitchHook: '拥有稳定在途商业合同与清晰单位经济模型，直接融资上车 A100/双卡集群！',
+    perkLabel: '注入 ¥120,000 现金 · 声誉 +8',
+  },
+  {
+    id: 'series_a',
+    title: 'A 轮 · 主权财富与算力战投',
+    investorName: '全球主权 AI 战投联盟',
+    investorRole: '重资产集群资本',
+    raiseCashRmb: 280000,
+    dilutionPct: 18,
+    minValuationRmb: 1600000,
+    minTasksOrLabs: 9,
+    pitchHook: '跑通本地私有化部署与 Agent 编排壁垒，融资建 H100 机柜并在二级市场呼风唤雨！',
+    perkLabel: '注入 ¥280,000 现金 · 声誉 +10',
+  },
+  {
+    id: 'ipo',
+    title: '全球智算独角兽 · 敲钟 IPO',
+    investorName: '纳斯达克 & 科创板联合承销团',
+    investorRole: '公开资本市场终局',
+    raiseCashRmb: 600000,
+    dilutionPct: 15,
+    minValuationRmb: 3200000,
+    minTasksOrLabs: 12,
+    pitchHook: '跨越估值三百万门槛与超高市场口碑，敲响 AI 时代独角兽上市钟声！',
+    perkLabel: '募资 ¥600,000 · 解锁「上市独角兽」徽章',
+  },
+];
 
 export const WORLD_EPOCHS: WorldEpochDef[] = [
   {
@@ -478,7 +732,7 @@ const SEED_API_PROVIDERS: Omit<ApiProviderMarketSpec, 'spotPricePer1MTokensRmb' 
 
 function deterministicWave(seed: number): number {
   const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
-  return (x - Math.floor(x)) * 2 - 1; // -1 .. +1
+  return (x - Math.floor(x)) * 2 - 1;
 }
 
 export function getEpochForWeek(week: number): WorldEpochDef {
@@ -486,6 +740,85 @@ export function getEpochForWeek(week: number): WorldEpochDef {
   if (week <= 6) return WORLD_EPOCHS[1];
   if (week <= 9) return WORLD_EPOCHS[2];
   return WORLD_EPOCHS[3];
+}
+
+export function pickWeeklyPolicyShock(week: number): RegionalPolicyShock | null {
+  if (week <= 1) return null;
+  return REGIONAL_POLICY_SHOCKS[(week - 2) % REGIONAL_POLICY_SHOCKS.length];
+}
+
+export function getActivePolicyShock(market: VirtualMarketState): RegionalPolicyShock | null {
+  if (!market.activePolicyId) return null;
+  return REGIONAL_POLICY_SHOCKS.find((p) => p.id === market.activePolicyId) ?? null;
+}
+
+export function getEffectiveRegionPowerMultiplier(market: VirtualMarketState, region?: RegionId): number {
+  const r = region ?? market.datacenterRegion ?? 'east';
+  const base = REGIONAL_PROFILES[r].powerOpsMultiplier;
+  const pol = getActivePolicyShock(market);
+  const delta = pol ? pol.powerMultiplierDelta[r] ?? 0 : 0;
+  return Number(Math.max(0.4, base + delta).toFixed(2));
+}
+
+export function getNextWeekForecast(currentWeek: number): NextWeekForecastSignal {
+  const nextWeek = currentWeek + 1;
+  const evt = pickWeeklyIndustryEvent(nextWeek);
+  const pol = pickWeeklyPolicyShock(nextWeek);
+
+  if (evt?.id === 'evt-price-war') {
+    return {
+      confidencePct: 86,
+      headline: '供应链密探：东区顶流开源实验室即将深夜发布超低价 MoE 模型，API 价格战一触即发！',
+      expectedWinners: 'DSK / QWEN / META（开源阵营暴走）',
+      expectedPressured: 'OAI / ANTH（闭源高价毛利短期承压）',
+      suggestedPlay: '可提前做多 DSK/QWEN、轻仓做空闭源高估值巨头，并切云端路由至 DeepSeek！',
+    };
+  }
+  if (evt?.id === 'evt-gpu-shortage') {
+    return {
+      confidencePct: 89,
+      headline: '台积电 CoWoS 封装排期告警：超算巨头正紧急扫货十万张 GPU，显卡现货与租赁将跳涨！',
+      expectedWinners: 'NVDA / XAI / GPU 多头期货',
+      expectedPressured: '高依赖昂贵算力的中游中小模型',
+      suggestedPlay: '立刻开仓「GPU 算力多头期货」锁死采购价，做多 NVDA，并开启自有显卡并网出租！',
+    };
+  }
+  if (evt?.id === 'evt-mcp-boom') {
+    return {
+      confidencePct: 84,
+      headline: '开源协议社区风向：MCP 工具接口即将成为企业级 Agent 事实标准！',
+      expectedWinners: 'ANTH / ZHIP / BYTE（Agent 与安全编排领跑）',
+      expectedPressured: '缺乏工具调用能力的纯聊天包装',
+      suggestedPlay: '提前布局 ANTH/ZHIP 多头，并确保你的 Agent 已挂载 ≥2 个 MCP 工具吃满 +20% 营收红利！',
+    };
+  }
+  if (evt?.id === 'evt-1yuan-scandal') {
+    return {
+      confidencePct: 82,
+      headline: '安全研究员私下披露：多家竞品 AI 客服存在高危提示词注入漏洞，全网安全热搜即将引爆！',
+      expectedWinners: 'ANTH / ZHIP（安全对齐与合规护盾受追捧）',
+      expectedPressured: 'XAI / 裸奔无护栏应用',
+      suggestedPlay: '提前把 API 路由切到 Claude（-2.6% 幻觉护盾）并开启安全护栏，做多 ANTH！',
+    };
+  }
+  if (evt?.id === 'evt-openweight-drop') {
+    return {
+      confidencePct: 87,
+      headline: '开源社区传闻：新一轮 14B 旗舰开源权重即将刷榜，私有化显卡部署迎来黄金期！',
+      expectedWinners: 'DSK / QWEN / MIST / 本地显卡机主',
+      expectedPressured: '纯高价闭源云 API',
+      suggestedPlay: '做多开源阵营，若尚未买卡可趁本周渠道回落用算力贷+积分拿下 4090/A100！',
+    };
+  }
+  return {
+    confidencePct: 81,
+    headline: pol
+      ? `地缘与能源前瞻：${pol.tag}信号升温（${pol.headline.slice(0, 26)}...）`
+      : '全模态漫剧与端云协同需求持续爬坡，Agent 与推理算力景气度共振向上！',
+    expectedWinners: 'MMAX / STEP / BYTE / NVDA',
+    expectedPressured: '高电费地区低效机房',
+    suggestedPlay: '检查机柜所在大区电费，灵活运用多空组合与低息算力贷放大净资产！',
+  };
 }
 
 function buildGpuQuotes(
@@ -500,7 +833,6 @@ function buildGpuQuotes(
     const resaleValueRmb = Math.round(spotPriceRmb * 0.78);
     const baseHourly = gpu.vramGB <= 24 ? 2.8 : gpu.vramGB <= 48 ? 5.6 : gpu.vramGB <= 80 ? 14.5 : 26.0;
     const hourlyCloudRentRmb = Number((baseHourly * tierScarcity).toFixed(2));
-    // Idle leasing ~28% spare off-peak hours * 168h/week ≈ 47h/week net after platform cut
     const weeklyIdleLeaseYieldRmb = Math.round(hourlyCloudRentRmb * 44);
     const supplyStatus: GpuMarketQuote['supplyStatus'] =
       tierScarcity >= 1.07 ? '紧缺抢购' : tierScarcity <= 0.94 ? '渠道促销' : '供需平衡';
@@ -589,18 +921,31 @@ export function createInitialVirtualMarket(): VirtualMarketState {
     gpuSpotMultiplier: 1.0,
     activeApiProviderId: 'cloud_standard',
     leaseIdleGpu: false,
+    datacenterRegion: 'east',
+    activePolicyId: null,
     apiProviders,
     gpuQuotes,
     companies,
     sectors,
     portfolio: {},
+    shortPositions: {},
+    gpuFutures: [],
+    capital: {
+      founderEquityPct: 100,
+      completedRounds: [],
+      totalRaisedRmb: 0,
+      gpuLoanPrincipalRmb: 0,
+      weeklyLoanInterestRate: 0.025,
+      ipoCompleted: false,
+      valuationHistoryRmb: [120000],
+    },
     realizedTradingProfitRmb: 0,
     chronicle: [
       {
         week: 1,
         epochTitle: WORLD_EPOCHS[0].title,
-        headline: '🌐 全球智算交易所正式鸣锣开盘：14 大 AI 巨头同台竞技，算力纪元开启！',
-        supplyChainTrace: '上游显卡高景气 → 云端闭源 API 保持溢价 → 开源社区蓄势待发。',
+        headline: '🌐 全球智算交易所正式鸣锣开盘：14 大 AI 巨头同台竞技，做多/做空/算力期货/一级融资全面上线！',
+        supplyChainTrace: '上游显卡高景气 → 云端闭源 API 保持溢价 → 开源社区与三大算力大区暗流涌动。',
         computeDeltaPct: 0,
         tokenDeltaPct: 0,
         topGainerTicker: 'NVDA',
@@ -628,11 +973,17 @@ export function getPortfolioSummary(market: VirtualMarketState): {
   totalCostBasisRmb: number;
   unrealizedPnlRmb: number;
   holdingCount: number;
+  shortCollateralRmb: number;
+  shortUnrealizedPnlRmb: number;
+  shortCount: number;
+  futuresMarginRmb: number;
+  futuresUnrealizedPnlRmb: number;
+  futuresCount: number;
 } {
   let totalMarketValueRmb = 0;
   let totalCostBasisRmb = 0;
   let holdingCount = 0;
-  for (const [cid, holding] of Object.entries(market.portfolio)) {
+  for (const [cid, holding] of Object.entries(market.portfolio ?? {})) {
     if (!holding || holding.shares <= 0) continue;
     const asset = market.companies[cid as CompanyId];
     if (!asset) continue;
@@ -640,12 +991,209 @@ export function getPortfolioSummary(market: VirtualMarketState): {
     totalMarketValueRmb += Math.round(asset.sharePriceRmb * holding.shares);
     totalCostBasisRmb += Math.round(holding.avgCostRmb * holding.shares);
   }
+
+  let shortCollateralRmb = 0;
+  let shortUnrealizedPnlRmb = 0;
+  let shortCount = 0;
+  for (const [cid, pos] of Object.entries(market.shortPositions ?? {})) {
+    if (!pos || pos.shares <= 0) continue;
+    const asset = market.companies[cid as CompanyId];
+    if (!asset) continue;
+    shortCount += 1;
+    shortCollateralRmb += pos.collateralRmb;
+    shortUnrealizedPnlRmb += Math.round((pos.entryPriceRmb - asset.sharePriceRmb) * pos.shares);
+  }
+
+  let futuresMarginRmb = 0;
+  let futuresUnrealizedPnlRmb = 0;
+  const futures = market.gpuFutures ?? [];
+  for (const fut of futures) {
+    const q = market.gpuQuotes.find((g) => g.gpuId === fut.gpuId);
+    const spot = q?.spotPriceRmb ?? fut.strikePriceRmb;
+    futuresMarginRmb += fut.marginLockedRmb;
+    futuresUnrealizedPnlRmb += Math.round((spot - fut.strikePriceRmb) * fut.contracts);
+  }
+
   return {
     totalMarketValueRmb,
     totalCostBasisRmb,
     unrealizedPnlRmb: totalMarketValueRmb - totalCostBasisRmb,
     holdingCount,
+    shortCollateralRmb,
+    shortUnrealizedPnlRmb,
+    shortCount,
+    futuresMarginRmb,
+    futuresUnrealizedPnlRmb,
+    futuresCount: futures.length,
   };
+}
+
+export function computePlayerValuation(params: {
+  weeklyRevenueRmb: number;
+  cashRmb: number;
+  ownedGpuIds: string[];
+  completedTasksCount: number;
+  completedLabsCount: number;
+  reputation: number;
+  market: VirtualMarketState;
+}): {
+  totalValuationRmb: number;
+  arrMultiple: number;
+  arrValueRmb: number;
+  hardwareNavRmb: number;
+  techIpPremiumRmb: number;
+  founderStakeValueRmb: number;
+  maxGpuLoanLimitRmb: number;
+} {
+  const pol = getActivePolicyShock(params.market);
+  const baseMultiple =
+    5.0 +
+    params.market.epochIndex * 0.9 +
+    params.completedLabsCount * 0.75 +
+    (params.reputation - 50) * 0.04 +
+    (pol ? pol.valuationMultipleDelta : 0);
+  const arrMultiple = Number(Math.max(3.5, Math.min(16, baseMultiple)).toFixed(1));
+  const annualizedArr = Math.max(0, params.weeklyRevenueRmb) * 52;
+  const arrValueRmb = Math.round(annualizedArr * (arrMultiple / 10)); // scaled for 12-week game pacing
+
+  let hardwareNavRmb = 0;
+  for (const gid of params.ownedGpuIds) {
+    const q = params.market.gpuQuotes.find((g) => g.gpuId === gid);
+    hardwareNavRmb += q?.spotPriceRmb ?? 16000;
+  }
+
+  const techIpPremiumRmb =
+    params.completedTasksCount * 42000 +
+    params.completedLabsCount * 115000 +
+    Math.max(0, params.reputation - 50) * 3500;
+
+  const port = getPortfolioSummary(params.market);
+  const debt = params.market.capital?.gpuLoanPrincipalRmb ?? 0;
+  const liquidNet = Math.max(
+    0,
+    params.cashRmb + port.totalMarketValueRmb + port.shortCollateralRmb + port.futuresMarginRmb - debt
+  );
+
+  const totalValuationRmb = Math.max(
+    100000,
+    Math.round(arrValueRmb + hardwareNavRmb * 1.4 + techIpPremiumRmb + liquidNet)
+  );
+  const founderEquity = params.market.capital?.founderEquityPct ?? 100;
+  const founderStakeValueRmb = Math.round((totalValuationRmb * founderEquity) / 100);
+  const maxGpuLoanLimitRmb = Math.round(30000 + hardwareNavRmb * 0.8 + params.completedLabsCount * 15000);
+
+  return {
+    totalValuationRmb,
+    arrMultiple,
+    arrValueRmb,
+    hardwareNavRmb,
+    techIpPremiumRmb,
+    founderStakeValueRmb,
+    maxGpuLoanLimitRmb,
+  };
+}
+
+export function generateAiMarketSignals(params: {
+  week: number;
+  cashRmb: number;
+  ownedGpuIds: string[];
+  deployMode: 'cloud_api' | 'local_gpu';
+  completedTasksCount: number;
+  completedLabsCount: number;
+  valuationRmb: number;
+  market: VirtualMarketState;
+}): AiQuantSignal[] {
+  const signals: AiQuantSignal[] = [];
+  const { market } = params;
+  const activeProv = getActiveApiProviderSpec(market);
+  const cheapestProv = [...market.apiProviders].sort(
+    (a, b) => a.spotPricePer1MTokensRmb - b.spotPricePer1MTokensRmb
+  )[0];
+
+  if (
+    params.deployMode === 'cloud_api' &&
+    cheapestProv &&
+    activeProv.spotPricePer1MTokensRmb > cheapestProv.spotPricePer1MTokensRmb * 1.4
+  ) {
+    const savePct = Math.round(
+      (1 - cheapestProv.spotPricePer1MTokensRmb / activeProv.spotPricePer1MTokensRmb) * 100
+    );
+    signals.push({
+      id: 'sig-route-arb',
+      priority: 'high',
+      category: '路由套利',
+      title: `切换至 ${cheapestProv.name} 立省 ${savePct}% 云端 Token 账单！`,
+      rationale: `当前主力路由 ¥${activeProv.spotPricePer1MTokensRmb}/1M，而 ${cheapestProv.modelTag} 现货仅 ¥${cheapestProv.spotPricePer1MTokensRmb}/1M，且 Arena Elo 达 ${cheapestProv.arenaElo}。`,
+      actionHint: '前往「Token 现货路由台」一键切换',
+    });
+  }
+
+  const forecast = getNextWeekForecast(params.week);
+  signals.push({
+    id: 'sig-macro-hedge',
+    priority: 'high',
+    category: '多空对冲',
+    title: `下周胜率 ${forecast.confidencePct}% 量化前瞻：${forecast.expectedWinners}`,
+    rationale: `${forecast.headline} 承压标的：${forecast.expectedPressured}。`,
+    actionHint: forecast.suggestedPlay,
+  });
+
+  if (params.ownedGpuIds.length > 0 && !market.leaseIdleGpu) {
+    signals.push({
+      id: 'sig-idle-lease',
+      priority: 'high',
+      category: '算力期货',
+      title: '机柜显卡正在夜间空转！立即开启「闲置算力并网出租」躺赚租金',
+      rationale: `当前全球算力指数 ${market.globalComputeIndex}，开启并网后自有显卡每周自动产出额外现金流。`,
+      actionHint: '前往「算力期货与显卡现货」打开并网开关',
+    });
+  } else if (market.gpuFutures.length === 0 && market.globalComputeIndex >= 98) {
+    signals.push({
+      id: 'sig-gpu-future',
+      priority: 'medium',
+      category: '算力期货',
+      title: '可用 25% 保证金开仓 4 周 GPU 算力多头期货对冲涨价',
+      rationale: '万卡扫货或出口管制触发时，显卡现货常跳涨 10%~25%，持有期货既可锁价买卡也可直接平仓套利。',
+      actionHint: '前往「算力期货」选择 RTX 4090 或 A100 锁价',
+    });
+  }
+
+  const currentPower = getEffectiveRegionPowerMultiplier(market, market.datacenterRegion);
+  const bestRegion = (['east', 'frontier', 'west'] as RegionId[]).sort(
+    (a, b) => getEffectiveRegionPowerMultiplier(market, a) - getEffectiveRegionPowerMultiplier(market, b)
+  )[0];
+  if (
+    params.ownedGpuIds.length > 0 &&
+    bestRegion !== market.datacenterRegion &&
+    currentPower - getEffectiveRegionPowerMultiplier(market, bestRegion) >= 0.2
+  ) {
+    signals.push({
+      id: 'sig-energy-arb',
+      priority: 'medium',
+      category: '跨区能源',
+      title: `跨区电费套利机会：迁往「${REGIONAL_PROFILES[bestRegion].name}」立降电费！`,
+      rationale: `当前机房电费倍率 ×${currentPower}，目标大区仅 ×${getEffectiveRegionPowerMultiplier(market, bestRegion)}，迁移费仅 ¥${REGION_MIGRATION_FEE_RMB} 几周回本。`,
+      actionHint: '前往「跨区地缘能源套利」一键迁移机柜',
+    });
+  }
+
+  const nextRound = FUNDING_ROUNDS.find((r) => !market.capital.completedRounds.includes(r.id));
+  if (
+    nextRound &&
+    params.valuationRmb >= nextRound.minValuationRmb &&
+    params.completedTasksCount + params.completedLabsCount >= nextRound.minTasksOrLabs
+  ) {
+    signals.push({
+      id: 'sig-vc-ready',
+      priority: 'high',
+      category: '资本融资',
+      title: `已达到「${nextRound.title}」融资门槛！可立刻募资 +¥${nextRound.raiseCashRmb.toLocaleString()}`,
+      rationale: `当前公司估值 ¥${params.valuationRmb.toLocaleString()}，${nextRound.investorName} 已亮绿灯。`,
+      actionHint: '前往「一级融资与算力贷」签署 TS 交割',
+    });
+  }
+
+  return signals;
 }
 
 export function stepVirtualMarketWeek(
@@ -655,12 +1203,19 @@ export function stepVirtualMarketWeek(
     completedCompanies: CompanyId[];
     ownedOpenModelsCount: number;
     playerLocalGpuActive: boolean;
+    playerValuationRmb?: number;
   }
-): VirtualMarketState {
+): {
+  nextMarket: VirtualMarketState;
+  futuresSettlementCashRmb: number;
+  shortMarginCallCashRmb: number;
+  marketWireAlerts: string[];
+} {
   const epoch = getEpochForWeek(nextWeek);
   const evt = pickWeeklyIndustryEvent(nextWeek);
+  const pol = pickWeeklyPolicyShock(nextWeek);
+  const wireAlerts: string[] = [];
 
-  // Macro shock impulses from industry event + epoch drift
   let computeShock = (epoch.computeBias - 1.0) * 0.45;
   let openSourceShock = (epoch.openSourceTargetPct - prev.openSourceSharePct) * 0.008;
   let agentShock = (epoch.demandHeatBias - 1.0) * 0.4;
@@ -669,7 +1224,7 @@ export function stepVirtualMarketWeek(
 
   if (evt?.id === 'evt-price-war') {
     openSourceShock += 0.12;
-    computeShock += 0.04; // Jevons paradox: cheaper inference boosts total GPU demand
+    computeShock += 0.04;
     agentShock += 0.06;
   } else if (evt?.id === 'evt-gpu-shortage') {
     computeShock += 0.14;
@@ -688,32 +1243,46 @@ export function stepVirtualMarketWeek(
     computeShock += 0.06;
   }
 
-  // Player ecosystem nudge (realistic small-scale feedback)
+  if (pol) {
+    computeShock += (pol.gpuSpotDeltaPct / 100) * 0.6;
+    if (pol.tag === '主权碳税') safetyShock += 0.06;
+    wireAlerts.push(`🌍 地缘/能源事件：${pol.headline}`);
+  }
+
   openSourceShock += Math.min(0.03, context.ownedOpenModelsCount * 0.006);
 
   const nextComputeIndex = Number(
     Math.max(
       76,
-      Math.min(148, prev.globalComputeIndex * (1 + computeShock * 0.55) + deterministicWave(nextWeek * 3.1) * 2.4)
+      Math.min(155, prev.globalComputeIndex * (1 + computeShock * 0.55) + deterministicWave(nextWeek * 3.1) * 2.4)
     ).toFixed(1)
   );
   const computeDeltaPct = Number(
     (((nextComputeIndex - prev.globalComputeIndex) / prev.globalComputeIndex) * 100).toFixed(1)
   );
 
-  // GPU spot multiplier combines event shock + global compute tightness
-  const rawGpuMult = (evt ? evt.gpuShopMultiplier : 1.0) * (0.65 + (nextComputeIndex / 100) * 0.35);
-  const gpuSpotMultiplier = Number(Math.max(0.8, Math.min(1.38, rawGpuMult)).toFixed(2));
+  const policyGpuMult = pol ? 1 + pol.gpuSpotDeltaPct / 100 : 1.0;
+  const rawGpuMult =
+    (evt ? evt.gpuShopMultiplier : 1.0) * policyGpuMult * (0.65 + (nextComputeIndex / 100) * 0.35);
+  const gpuSpotMultiplier = Number(Math.max(0.8, Math.min(1.48, rawGpuMult)).toFixed(2));
   const gpuQuotes = buildGpuQuotes(gpuSpotMultiplier, prev.gpuQuotes);
 
   const openSourceSharePct = Math.round(
     Math.max(24, Math.min(74, prev.openSourceSharePct + openSourceShock * 32))
   );
   const regulationPressure = Math.round(
-    Math.max(20, Math.min(95, prev.regulationPressure + safetyShock * 42 + (evt?.id === 'evt-1yuan-scandal' ? 12 : -2)))
+    Math.max(
+      20,
+      Math.min(
+        95,
+        prev.regulationPressure +
+          safetyShock * 42 +
+          (evt?.id === 'evt-1yuan-scandal' ? 12 : -2) +
+          (pol?.tag === '主权碳税' ? 8 : 0)
+      )
+    )
   );
 
-  // Update 6 API providers spot prices & market shares
   const apiProviders: ApiProviderMarketSpec[] = prev.apiProviders.map((p, idx) => {
     const campPressure =
       p.camp === 'open'
@@ -743,7 +1312,6 @@ export function stepVirtualMarketWeek(
     };
   });
 
-  // Normalize API market share to 100%
   const totalShare = apiProviders.reduce((s, p) => s + p.marketSharePct, 0);
   for (const p of apiProviders) {
     p.marketSharePct = Number(((p.marketSharePct / totalShare) * 100).toFixed(1));
@@ -756,12 +1324,10 @@ export function stepVirtualMarketWeek(
     (((nextTokenIndex - prev.tokenPriceIndexRmb) / Math.max(0.1, prev.tokenPriceIndexRmb)) * 100).toFixed(1)
   );
 
-  // Jevons Paradox: cheaper tokens boost downstream aggregate AI demand!
   const jevonsDemandMultiplier = Number(
     Math.max(0.92, Math.min(1.38, 1 + Math.max(0, (15 - nextTokenIndex) / 38) + (epoch.demandHeatBias - 1) * 0.5)).toFixed(2)
   );
 
-  // Update 14 AI Companies Equity Prices & Valuations
   const companies = {} as Record<CompanyId, CompanyMarketAsset>;
   let topGainer = { ticker: 'NVDA', pct: -999 };
   let topLoser = { ticker: 'OAI', pct: 999 };
@@ -770,6 +1336,7 @@ export function stepVirtualMarketWeek(
     const cfg = SEED_COMPANIES[i];
     const old = prev.companies[cfg.companyId];
     const playerBoost = context.completedCompanies.includes(cfg.companyId) ? 0.015 : 0;
+    const polCampBoost = pol?.campShock?.[cfg.camp] ?? 0;
     const idiosyncratic = deterministicWave(nextWeek * 13.7 + i * 5.3) * 0.032;
 
     const rawReturn =
@@ -777,6 +1344,7 @@ export function stepVirtualMarketWeek(
       cfg.betaOpenSource * openSourceShock * 0.85 +
       cfg.betaAgent * agentShock * 0.65 +
       cfg.betaSafety * safetyShock * 0.55 +
+      polCampBoost +
       playerBoost +
       idiosyncratic;
 
@@ -794,8 +1362,7 @@ export function stepVirtualMarketWeek(
           ? '开源生态暴走'
           : '业务爆发领涨';
     } else if (actualPct <= -4) {
-      driverTag =
-        cfg.camp === 'closed_frontier' ? '价格战毛利承压' : '估值短期回调';
+      driverTag = cfg.camp === 'closed_frontier' ? '价格战毛利承压' : '估值短期回调';
     } else if (actualPct > 1.5) {
       driverTag = '资金稳步流入';
     }
@@ -814,10 +1381,50 @@ export function stepVirtualMarketWeek(
     if (actualPct < topLoser.pct) topLoser = { ticker: cfg.ticker, pct: actualPct };
   }
 
-  // Update 4 Demand Sectors
+  // Auto-settle expired GPU futures contracts
+  let futuresSettlementCashRmb = 0;
+  let extraRealizedPnl = 0;
+  const survivingFutures: GpuFutureContract[] = [];
+  for (const fut of prev.gpuFutures ?? []) {
+    if (nextWeek >= fut.expiryWeek) {
+      const q = gpuQuotes.find((g) => g.gpuId === fut.gpuId);
+      const spot = q?.spotPriceRmb ?? fut.strikePriceRmb;
+      const pnl = Math.round((spot - fut.strikePriceRmb) * fut.contracts);
+      const payout = Math.max(0, fut.marginLockedRmb + pnl);
+      futuresSettlementCashRmb += payout;
+      extraRealizedPnl += pnl;
+      wireAlerts.push(
+        `📜 算力期货到期交割：${fut.gpuName}×${fut.contracts}，返还保证金+盈亏 ¥${payout.toLocaleString()}（净盈亏 ${pnl >= 0 ? '+' : ''}¥${pnl.toLocaleString()}）`
+      );
+    } else {
+      survivingFutures.push(fut);
+    }
+  }
+
+  // Margin-call protection on short positions if loss exceeds 75% of collateral
+  let shortMarginCallCashRmb = 0;
+  const nextShorts: Partial<Record<CompanyId, ShortPosition>> = {};
+  for (const [cid, pos] of Object.entries(prev.shortPositions ?? {})) {
+    if (!pos || pos.shares <= 0) continue;
+    const asset = companies[cid as CompanyId];
+    const pnl = Math.round((pos.entryPriceRmb - asset.sharePriceRmb) * pos.shares);
+    if (pnl <= -pos.collateralRmb * 0.75) {
+      const returned = Math.max(0, pos.collateralRmb + pnl);
+      shortMarginCallCashRmb += returned;
+      extraRealizedPnl += pnl;
+      wireAlerts.push(
+        `🚨 强制平仓 (Margin Call)：${asset.ticker} 暴涨触发空头止损，退回残余保证金 ¥${returned.toLocaleString()}！`
+      );
+    } else {
+      nextShorts[cid as CompanyId] = pos;
+    }
+  }
+
   const sectorTargets: Record<SectorDemandHeat['id'], { mult: number; summary: string }> = {
     consumer_video: {
-      mult: Number(Math.min(1.42, Math.max(0.85, jevonsDemandMultiplier + (evt?.id === 'evt-multimodal-viral' ? 0.16 : 0))).toFixed(2)),
+      mult: Number(
+        Math.min(1.42, Math.max(0.85, jevonsDemandMultiplier + (evt?.id === 'evt-multimodal-viral' ? 0.16 : 0))).toFixed(2)
+      ),
       summary:
         evt?.id === 'evt-multimodal-viral'
           ? 'AI 漫剧与音视频爆款刷屏，C 端调用洪峰猛烈！'
@@ -862,17 +1469,22 @@ export function stepVirtualMarketWeek(
     };
   });
 
+  const nextLoanRate = Number((0.025 * (pol ? pol.loanRateMultiplier : 1.0)).toFixed(4));
+  const nextValHistory = context.playerValuationRmb
+    ? [...(prev.capital?.valuationHistoryRmb ?? [120000]).slice(-11), context.playerValuationRmb]
+    : prev.capital?.valuationHistoryRmb ?? [120000];
+
   const trace = [
-    `上游算力指数 ${nextComputeIndex} (${computeDeltaPct >= 0 ? '+' : ''}${computeDeltaPct}%)`,
-    `中游 Token 均价 ¥${nextTokenIndex}/1M (${tokenDeltaPct >= 0 ? '+' : ''}${tokenDeltaPct}%)`,
-    `杰文斯需求倍率 ${jevonsDemandMultiplier}x`,
+    `算力指数 ${nextComputeIndex} (${computeDeltaPct >= 0 ? '+' : ''}${computeDeltaPct}%)`,
+    `Token ¥${nextTokenIndex}/1M (${tokenDeltaPct >= 0 ? '+' : ''}${tokenDeltaPct}%)`,
+    pol ? `政策:${pol.tag}` : `需求 ${jevonsDemandMultiplier}x`,
     `领涨 ${topGainer.ticker} (${topGainer.pct >= 0 ? '+' : ''}${topGainer.pct}%)`,
   ].join(' → ');
 
   const chronicleEntry: MarketChronicleEntry = {
     week: nextWeek,
     epochTitle: epoch.title,
-    headline: evt ? evt.headline : `📡 ${epoch.code} 推进：${epoch.headline}`,
+    headline: evt ? evt.headline : pol ? pol.headline : `📡 ${epoch.code} 推进：${epoch.headline}`,
     supplyChainTrace: trace,
     computeDeltaPct,
     tokenDeltaPct,
@@ -883,18 +1495,40 @@ export function stepVirtualMarketWeek(
   };
 
   return {
-    ...prev,
-    epochIndex: epoch.index,
-    globalComputeIndex: nextComputeIndex,
-    tokenPriceIndexRmb: nextTokenIndex,
-    openSourceSharePct,
-    regulationPressure,
-    jevonsDemandMultiplier,
-    gpuSpotMultiplier,
-    apiProviders,
-    gpuQuotes,
-    companies,
-    sectors,
-    chronicle: [chronicleEntry, ...prev.chronicle].slice(0, 14),
+    nextMarket: {
+      ...prev,
+      epochIndex: epoch.index,
+      globalComputeIndex: nextComputeIndex,
+      tokenPriceIndexRmb: nextTokenIndex,
+      openSourceSharePct,
+      regulationPressure,
+      jevonsDemandMultiplier,
+      gpuSpotMultiplier,
+      activePolicyId: pol?.id ?? null,
+      apiProviders,
+      gpuQuotes,
+      companies,
+      sectors,
+      shortPositions: nextShorts,
+      gpuFutures: survivingFutures,
+      capital: {
+        ...(prev.capital ?? {
+          founderEquityPct: 100,
+          completedRounds: [],
+          totalRaisedRmb: 0,
+          gpuLoanPrincipalRmb: 0,
+          weeklyLoanInterestRate: 0.025,
+          ipoCompleted: false,
+          valuationHistoryRmb: [120000],
+        }),
+        weeklyLoanInterestRate: nextLoanRate,
+        valuationHistoryRmb: nextValHistory,
+      },
+      realizedTradingProfitRmb: prev.realizedTradingProfitRmb + extraRealizedPnl,
+      chronicle: [chronicleEntry, ...prev.chronicle].slice(0, 14),
+    },
+    futuresSettlementCashRmb,
+    shortMarginCallCashRmb,
+    marketWireAlerts: wireAlerts,
   };
 }

@@ -85,6 +85,8 @@ export interface WeeklyFinancialReport {
   oomPenaltyRmb: number;
   eventBonusRmb: number;
   gpuLeaseIncomeRmb?: number;
+  regionalBonusRmb?: number;
+  financingCostRmb?: number;
   activeProviderName?: string;
   netProfitRmb: number;
   cashAfterRmb: number;

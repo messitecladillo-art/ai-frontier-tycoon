@@ -3,14 +3,26 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setSfxMuted } from '@/engine/audio/pixelSfx';
-import { advanceWeekPure, createInitialGameState, getEffectiveCloudApiPrice } from '@/engine/game/economyEngine';
+import {
+  advanceWeekPure,
+  createInitialGameState,
+  getEffectiveCloudApiPrice,
+  previewWeeklyEconomics,
+} from '@/engine/game/economyEngine';
 import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS } from '@/engine/game/scenarios';
 import { calculateJensenGpuQuote, COMPANY_SCENES } from '@/engine/game/worldData';
 import {
+  computePlayerValuation,
   createInitialVirtualMarket,
+  FUNDING_ROUNDS,
+  GPU_FUTURE_MARGIN_RATE,
   MARKET_TX_FEE_RATE,
+  REGION_MIGRATION_FEE_RMB,
+  REGIONAL_PROFILES,
   type ApiProviderId,
+  type FundingRoundId,
+  type RegionId,
 } from '@/engine/game/virtualMarket';
 import type { CareerRoute, CompanyId, GameState, LabId, ViewMode, WorldSceneId } from '@/engine/game/types';
 
@@ -31,12 +43,21 @@ interface GameActions {
   setDeployMode: (mode: 'cloud_api' | 'local_gpu') => void;
   unlockCodex: (ids: string[]) => void;
 
-  // Virtual AI Market Actions
+  // Virtual AI Market Actions (Spot, Shorts, GPU Futures, VC Capital & Geopolitics)
   setApiProvider: (providerId: ApiProviderId) => void;
   toggleLeaseIdleGpu: () => void;
   sellOwnedGpu: (gpuId: string) => { ok: boolean; message: string };
   buyCompanyShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
   sellCompanyShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
+  shortCompanyShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
+  coverShortShares: (companyId: CompanyId, shares: number) => { ok: boolean; message: string };
+  openGpuFuture: (gpuId: string, contracts: number) => { ok: boolean; message: string };
+  closeGpuFuture: (futureId: string) => { ok: boolean; message: string };
+  exerciseGpuFuture: (futureId: string) => { ok: boolean; message: string };
+  pitchFundingRound: (roundId: FundingRoundId) => { ok: boolean; message: string };
+  borrowGpuLoan: (amountRmb: number) => { ok: boolean; message: string };
+  repayGpuLoan: (amountRmb: number) => { ok: boolean; message: string };
+  migrateDatacenterRegion: (region: RegionId) => { ok: boolean; message: string };
 
   applyLab0Result: (params: {
     temperature: number;
@@ -665,6 +686,398 @@ export const useGameStore = create<GameState & GameActions>()(
         return { ok: true, message: '卖出成功' };
       },
 
+      shortCompanyShares: (companyId, shares) => {
+        const state = get();
+        const qty = Math.max(1, Math.floor(shares));
+        const asset = state.market.companies[companyId];
+        if (!asset) return { ok: false, message: '未找到标的' };
+        const collateralNeeded = asset.sharePriceRmb * qty;
+        const fee = Math.max(1, Math.round(collateralNeeded * MARKET_TX_FEE_RATE));
+        const totalRequired = collateralNeeded + fee;
+        if (state.cashRmb < totalRequired) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: `保证金不足：融券做空 ${qty} 股 ${asset.ticker} 需全额冻结 ¥${totalRequired.toLocaleString()}`,
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '保证金不足' };
+        }
+        const prev = state.market.shortPositions[companyId];
+        const nextShares = (prev?.shares ?? 0) + qty;
+        const nextCollateral = (prev?.collateralRmb ?? 0) + collateralNeeded;
+        const nextEntry = Number((nextCollateral / nextShares).toFixed(2));
+        pixelSfx.door();
+        set({
+          cashRmb: state.cashRmb - totalRequired,
+          market: {
+            ...state.market,
+            shortPositions: {
+              ...state.market.shortPositions,
+              [companyId]: {
+                shares: nextShares,
+                entryPriceRmb: nextEntry,
+                collateralRmb: nextCollateral,
+              },
+            },
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `做空建仓 ${asset.ticker} ×${qty} 股（均价 ¥${asset.sharePriceRmb}，冻结保证金 ¥${collateralNeeded.toLocaleString()}）`,
+            tone: 'cyan',
+          },
+        });
+        return { ok: true, message: '做空建仓成功' };
+      },
+
+      coverShortShares: (companyId, shares) => {
+        const state = get();
+        const pos = state.market.shortPositions[companyId];
+        const asset = state.market.companies[companyId];
+        if (!asset || !pos || pos.shares <= 0) {
+          return { ok: false, message: '无空单可平' };
+        }
+        const qty = Math.min(pos.shares, Math.max(1, Math.floor(shares)));
+        const proportion = qty / pos.shares;
+        const releasedCollateral = Math.round(pos.collateralRmb * proportion);
+        const grossPnl = Math.round((pos.entryPriceRmb - asset.sharePriceRmb) * qty);
+        const fee = Math.max(1, Math.round(asset.sharePriceRmb * qty * MARKET_TX_FEE_RATE));
+        const netPnl = grossPnl - fee;
+        const payout = Math.max(0, releasedCollateral + netPnl);
+
+        const remainingShares = pos.shares - qty;
+        const nextShorts = { ...state.market.shortPositions };
+        if (remainingShares <= 0) {
+          delete nextShorts[companyId];
+        } else {
+          nextShorts[companyId] = {
+            ...pos,
+            shares: remainingShares,
+            collateralRmb: pos.collateralRmb - releasedCollateral,
+          };
+        }
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb + payout,
+          market: {
+            ...state.market,
+            shortPositions: nextShorts,
+            realizedTradingProfitRmb: state.market.realizedTradingProfitRmb + netPnl,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `平空 ${asset.ticker} ×${qty} 股，释放资金 +¥${payout.toLocaleString()}（净盈亏 ${netPnl >= 0 ? '+' : ''}¥${netPnl.toLocaleString()}）`,
+            tone: netPnl >= 0 ? 'emerald' : 'rose',
+          },
+        });
+        return { ok: true, message: '平空成功' };
+      },
+
+      openGpuFuture: (gpuId, contracts) => {
+        const state = get();
+        const qty = Math.max(1, Math.floor(contracts));
+        const quote = state.market.gpuQuotes.find((g) => g.gpuId === gpuId);
+        if (!quote) return { ok: false, message: '未找到显卡合约' };
+        const notional = quote.spotPriceRmb * qty;
+        const margin = Math.round(notional * GPU_FUTURE_MARGIN_RATE);
+        const fee = Math.max(20, Math.round(notional * MARKET_TX_FEE_RATE));
+        const totalUpfront = margin + fee;
+        if (state.cashRmb < totalUpfront) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: `保证金不足：开仓 ${quote.name} ×${qty} 手需 25% 保证金 ¥${totalUpfront.toLocaleString()}`,
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '保证金不足' };
+        }
+        const contract = {
+          id: `fut-${gpuId}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          gpuId,
+          gpuName: quote.name,
+          contracts: qty,
+          strikePriceRmb: quote.spotPriceRmb,
+          marginLockedRmb: margin,
+          openedWeek: state.week,
+          expiryWeek: Math.min(state.maxWeeks + 1, state.week + 4),
+        };
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb - totalUpfront,
+          market: {
+            ...state.market,
+            gpuFutures: [...state.market.gpuFutures, contract],
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `📜 算力期货开仓成功：锁价 ¥${quote.spotPriceRmb.toLocaleString()} 买多 ${quote.name} ×${qty} 手（保证金 ¥${margin.toLocaleString()}）`,
+            tone: 'cyan',
+          },
+        });
+        return { ok: true, message: '期货开仓成功' };
+      },
+
+      closeGpuFuture: (futureId) => {
+        const state = get();
+        const fut = state.market.gpuFutures.find((f) => f.id === futureId);
+        if (!fut) return { ok: false, message: '未找到期货合约' };
+        const quote = state.market.gpuQuotes.find((g) => g.gpuId === fut.gpuId);
+        const spot = quote?.spotPriceRmb ?? fut.strikePriceRmb;
+        const pnl = Math.round((spot - fut.strikePriceRmb) * fut.contracts);
+        const payout = Math.max(0, fut.marginLockedRmb + pnl);
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb + payout,
+          market: {
+            ...state.market,
+            gpuFutures: state.market.gpuFutures.filter((f) => f.id !== futureId),
+            realizedTradingProfitRmb: state.market.realizedTradingProfitRmb + pnl,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `算力期货平仓：返还 ¥${payout.toLocaleString()}（盈亏 ${pnl >= 0 ? '+' : ''}¥${pnl.toLocaleString()}）`,
+            tone: pnl >= 0 ? 'emerald' : 'rose',
+          },
+        });
+        return { ok: true, message: '平仓成功' };
+      },
+
+      exerciseGpuFuture: (futureId) => {
+        const state = get();
+        const fut = state.market.gpuFutures.find((f) => f.id === futureId);
+        if (!fut) return { ok: false, message: '未找到期货合约' };
+        const gpu = GPU_CLUSTERS.find((g) => g.id === fut.gpuId);
+        if (!gpu) return { ok: false, message: '无效显卡' };
+        if (state.stack.ownedGpuIds.includes(fut.gpuId)) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '机柜已拥有该型号显卡，建议点击「现金平仓」赚取价差！',
+              tone: 'amber',
+            },
+          });
+          return { ok: false, message: '已持有该显卡' };
+        }
+        const remainingBalance = Math.max(0, fut.strikePriceRmb - fut.marginLockedRmb);
+        if (state.cashRmb < remainingBalance) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: `行权尾款不足：按锁定价 ¥${fut.strikePriceRmb.toLocaleString()} 提货还需补齐 ¥${remainingBalance.toLocaleString()}`,
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '尾款不足' };
+        }
+        const nextQuant: QuantizationLevel =
+          gpu.vramGB <= 24 && state.stack.quantization === 'FP16' ? 'INT4' : state.stack.quantization;
+        const model = MODEL_SPECS.find((m) => m.id === state.stack.activeModelSpecId) ?? MODEL_SPECS[1];
+        const vramCheck = calculateVramBreakdown({
+          model,
+          gpu,
+          quantization: nextQuant,
+          contextLength: state.stack.deployContextLength,
+          batchSize: state.stack.deployBatchSize,
+          cloudApiPricePer1MTokensRmb: getEffectiveCloudApiPrice(state.stack, state.week, state.market),
+          weeklyMillionTokens: 50,
+        });
+        const milestonePatch = resolveMilestone(state, 'quest-buy-gpu');
+        const cashBase = milestonePatch.cashRmb ?? state.cashRmb;
+        pixelSfx.levelUp();
+        set({
+          ...milestonePatch,
+          cashRmb: cashBase - remainingBalance,
+          stack: {
+            ...state.stack,
+            ownedGpuIds: [...state.stack.ownedGpuIds, fut.gpuId],
+            activeGpuId: fut.gpuId,
+            deployMode: 'local_gpu',
+            quantization: nextQuant,
+            isOom: vramCheck.isOom,
+            estimatedTps: vramCheck.estimatedTps,
+          },
+          market: {
+            ...state.market,
+            gpuFutures: state.market.gpuFutures.filter((f) => f.id !== futureId),
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `🎉 期货实物交割成功！无视现货涨价，按锁定价 ¥${fut.strikePriceRmb.toLocaleString()} 提走 ${gpu.name}！`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '实物交割成功' };
+      },
+
+      pitchFundingRound: (roundId) => {
+        const state = get();
+        const spec = FUNDING_ROUNDS.find((r) => r.id === roundId);
+        if (!spec) return { ok: false, message: '未找到该轮次' };
+        if (state.market.capital.completedRounds.includes(roundId)) {
+          return { ok: false, message: '该轮次已完成融资' };
+        }
+        const preview = previewWeeklyEconomics(state);
+        const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
+        const val = computePlayerValuation({
+          weeklyRevenueRmb: preview.revenueRmb,
+          cashRmb: state.cashRmb,
+          ownedGpuIds: state.stack.ownedGpuIds,
+          completedTasksCount: state.completedAppTaskIds.length,
+          completedLabsCount,
+          reputation: state.reputation,
+          market: state.market,
+        });
+        const milestones = state.completedAppTaskIds.length + completedLabsCount;
+        if (val.totalValuationRmb < spec.minValuationRmb || milestones < spec.minTasksOrLabs) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: `尚未达标：需估值 ≥¥${spec.minValuationRmb.toLocaleString()} 且任务+实验 ≥${spec.minTasksOrLabs}（当前估值 ¥${val.totalValuationRmb.toLocaleString()}，进度 ${milestones}）`,
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '未达到融资门槛' };
+        }
+        const nextEquity = Math.max(
+          20,
+          Number(((state.market.capital.founderEquityPct * (100 - spec.dilutionPct)) / 100).toFixed(1))
+        );
+        const repBonus = roundId === 'ipo' ? 15 : roundId === 'series_a' ? 10 : roundId === 'pre_a' ? 8 : 5;
+        pixelSfx.levelUp();
+        set({
+          cashRmb: state.cashRmb + spec.raiseCashRmb,
+          reputation: Math.min(100, state.reputation + repBonus),
+          market: {
+            ...state.market,
+            capital: {
+              ...state.market.capital,
+              founderEquityPct: nextEquity,
+              completedRounds: [...state.market.capital.completedRounds, roundId],
+              totalRaisedRmb: state.market.capital.totalRaisedRmb + spec.raiseCashRmb,
+              ipoCompleted: state.market.capital.ipoCompleted || roundId === 'ipo',
+            },
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `🦄 恭喜完成「${spec.title}」！到账 +¥${spec.raiseCashRmb.toLocaleString()}（创始人持股 ${nextEquity}%）`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '融资交割成功' };
+      },
+
+      borrowGpuLoan: (amountRmb) => {
+        const state = get();
+        const amt = Math.max(5000, Math.round(amountRmb));
+        const preview = previewWeeklyEconomics(state);
+        const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
+        const val = computePlayerValuation({
+          weeklyRevenueRmb: preview.revenueRmb,
+          cashRmb: state.cashRmb,
+          ownedGpuIds: state.stack.ownedGpuIds,
+          completedTasksCount: state.completedAppTaskIds.length,
+          completedLabsCount,
+          reputation: state.reputation,
+          market: state.market,
+        });
+        const remainingLimit = Math.max(0, val.maxGpuLoanLimitRmb - state.market.capital.gpuLoanPrincipalRmb);
+        if (amt > remainingLimit) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: `授信额度不足：当前最高还可借 ¥${remainingLimit.toLocaleString()}（买显卡或通关 Lab 可提额）`,
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '超过授信额度' };
+        }
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb + amt,
+          market: {
+            ...state.market,
+            capital: {
+              ...state.market.capital,
+              gpuLoanPrincipalRmb: state.market.capital.gpuLoanPrincipalRmb + amt,
+            },
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `🏦 算力抵押贷放款 +¥${amt.toLocaleString()}（当前周息 ${(state.market.capital.weeklyLoanInterestRate * 100).toFixed(1)}%）`,
+            tone: 'amber',
+          },
+        });
+        return { ok: true, message: '借款成功' };
+      },
+
+      repayGpuLoan: (amountRmb) => {
+        const state = get();
+        const principal = state.market.capital.gpuLoanPrincipalRmb;
+        if (principal <= 0) return { ok: false, message: '当前无负债' };
+        const repay = Math.min(principal, Math.min(state.cashRmb, Math.max(1000, Math.round(amountRmb))));
+        if (repay <= 0) {
+          pixelSfx.error();
+          return { ok: false, message: '现金不足以还款' };
+        }
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb - repay,
+          market: {
+            ...state.market,
+            capital: {
+              ...state.market.capital,
+              gpuLoanPrincipalRmb: principal - repay,
+            },
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `已归还算力贷 ¥${repay.toLocaleString()}（剩余负债 ¥${(principal - repay).toLocaleString()}）`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '还款成功' };
+      },
+
+      migrateDatacenterRegion: (region) => {
+        const state = get();
+        if (state.market.datacenterRegion === region) {
+          return { ok: false, message: '机房已在该大区' };
+        }
+        if (state.cashRmb < REGION_MIGRATION_FEE_RMB) {
+          pixelSfx.error();
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: `迁机房资金不足：跨区迁移需一次性工程费 ¥${REGION_MIGRATION_FEE_RMB.toLocaleString()}`,
+              tone: 'rose',
+            },
+          });
+          return { ok: false, message: '现金不足' };
+        }
+        pixelSfx.door();
+        set({
+          cashRmb: state.cashRmb - REGION_MIGRATION_FEE_RMB,
+          market: {
+            ...state.market,
+            datacenterRegion: region,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `🌍 机柜已迁至「${REGIONAL_PROFILES[region].name}」！最新电费与主权合规规则即刻生效`,
+            tone: 'cyan',
+          },
+        });
+        return { ok: true, message: '迁移成功' };
+      },
+
       // ======================== Principle Layer CS336 Lab Write-backs ========================
       applyLab0Result: ({ temperature, topP, maxContextTokens, protectSystemPrompt, hallucinationRisk }) => {
         const state = get();
@@ -879,10 +1292,24 @@ export const useGameStore = create<GameState & GameActions>()(
       storage: createJSONStorage(() => getSafeStorage()),
       merge: (persistedState, currentState) => {
         const p = (persistedState as Partial<GameState>) ?? {};
+        const fallbackMarket = createInitialVirtualMarket();
+        const mergedMarket = p.market?.companies
+          ? {
+              ...fallbackMarket,
+              ...p.market,
+              shortPositions: p.market.shortPositions ?? {},
+              gpuFutures: p.market.gpuFutures ?? [],
+              datacenterRegion: p.market.datacenterRegion ?? 'east',
+              capital: {
+                ...fallbackMarket.capital,
+                ...(p.market.capital ?? {}),
+              },
+            }
+          : fallbackMarket;
         return {
           ...currentState,
           ...p,
-          market: p.market?.companies ? p.market : createInitialVirtualMarket(),
+          market: mergedMarket,
         };
       },
     }

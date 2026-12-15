@@ -23,9 +23,12 @@ import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from '@/engine/game/scenarios';
 import {
+  computePlayerValuation,
   getActiveApiProviderSpec,
+  getActivePolicyShock,
   getGlobalAiMarketCapTrillionUsd,
   getPortfolioSummary,
+  REGIONAL_PROFILES,
   WORLD_EPOCHS,
 } from '@/engine/game/virtualMarket';
 import { ALL_COMPANIES, COMPANY_SCENES } from '@/engine/game/worldData';
@@ -54,6 +57,17 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const globalCapT = getGlobalAiMarketCapTrillionUsd(state.market);
   const portfolio = getPortfolioSummary(state.market);
   const activeProvider = getActiveApiProviderSpec(state.market);
+  const activePolicy = getActivePolicyShock(state.market);
+  const completedLabsCount = Object.values(state.completedLabs).filter(Boolean).length;
+  const playerVal = computePlayerValuation({
+    weeklyRevenueRmb: preview.revenueRmb,
+    cashRmb: state.cashRmb,
+    ownedGpuIds: state.stack.ownedGpuIds,
+    completedTasksCount: state.completedAppTaskIds.length,
+    completedLabsCount,
+    reputation: state.reputation,
+    market: state.market,
+  });
   const marqueeTickers = (['nvidia', 'openai', 'deepseek', 'anthropic', 'qwen', 'xai'] as CompanyId[]).map(
     (cid) => state.market.companies[cid]
   );
@@ -207,15 +221,22 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
             总市值 <strong className="text-cyan-300">${globalCapT}T</strong>
           </span>
           <span className="font-mono text-[11px] text-slate-300">
-            算力指数 <strong className="text-lime-300">{state.market.globalComputeIndex}</strong>
+            本公司估值{' '}
+            <strong className="text-violet-300">
+              ¥{(playerVal.totalValuationRmb / 10000).toFixed(1)}万
+            </strong>
           </span>
           <span className="font-mono text-[11px] text-slate-300">
-            Token 均价{' '}
-            <strong className="text-amber-300">¥{state.market.tokenPriceIndexRmb}/1M</strong>
+            机房 <strong className="text-lime-300">{REGIONAL_PROFILES[state.market.datacenterRegion].hubLabel}</strong>
           </span>
           <span className="font-mono text-[11px] text-slate-300">
             路由 <strong className="text-emerald-300">{activeProvider.modelTag}</strong>
           </span>
+          {activePolicy && (
+            <span className="bg-amber-950 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+              🌍 {activePolicy.tag}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -361,7 +382,12 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
                   </div>
                 )}
                 <div className="flex justify-between text-slate-300">
-                  <span>- 固定{state.route === 'grad' ? '房租与生活' : '团队与场地'}开支</span>
+                  <span>
+                    - 固定{state.route === 'grad' ? '房租与生活' : '团队与场地'}
+                    {preview.financingCostRmb && preview.financingCostRmb > 0
+                      ? ` + 贷/空息 ¥${preview.financingCostRmb.toLocaleString()}`
+                      : '开支'}
+                  </span>
                   <span>-¥{preview.fixedOpsCostRmb.toLocaleString()}</span>
                 </div>
                 {preview.hallucinationPenaltyRmb > 0 && (

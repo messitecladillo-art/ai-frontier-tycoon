@@ -32,7 +32,7 @@ describe('V5 Macro Worldview & Coupled Virtual AI Market Engine', () => {
         completedCompanies: ['deepseek', 'nvidia', 'anthropic'],
         ownedOpenModelsCount: 3,
         playerLocalGpuActive: true,
-      });
+      }).nextMarket;
       expect(market.epochIndex).toBe(getEpochForWeek(w).index);
     }
 
