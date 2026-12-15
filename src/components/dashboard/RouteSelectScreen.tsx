@@ -5,7 +5,7 @@ import type { CareerRoute, CharacterSpriteId, GameState } from '@/engine/game/ty
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
 interface RouteSelectScreenProps {
-  onStart: (route: CareerRoute, companyName: string) => void;
+  onStart: (route: CareerRoute, companyName: string, classroomSandbox?: boolean) => void;
   onImportSave?: (raw: Partial<GameState>) => { ok: boolean; message: string };
 }
 
@@ -242,11 +242,21 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
 
           <button
             type="button"
-            onClick={() => onStart(selectedRoute, customName || profile.defaultCompanyName)}
-            className="pixel-btn-amber flex w-full shrink-0 items-center justify-center gap-2 px-6 py-2.5 text-sm font-black sm:w-auto cursor-pointer"
+            onClick={() => onStart(selectedRoute, customName || profile.defaultCompanyName, false)}
+            className="pixel-btn-amber flex w-full shrink-0 items-center justify-center gap-2 px-5 py-2.5 text-sm font-black sm:w-auto cursor-pointer"
           >
             <Rocket className="h-4 w-4" />
-            <span>以「{profile.title}」开启智算漫游</span>
+            <span>以「{profile.title}」开启漫游</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onStart(selectedRoute, customName || 'AI 科普游学探索号', true)}
+            title="专为课堂教学与零基础大众打造：¥500,000 经费 + 2,500⚡ + 赠送 RTX 4090 + 零破产压力！"
+            className="pixel-btn-emerald flex w-full shrink-0 items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-black sm:w-auto cursor-pointer"
+          >
+            <GraduationCap className="h-4 w-4" />
+            <span>自由科普游学模式</span>
           </button>
 
           {onImportSave && (

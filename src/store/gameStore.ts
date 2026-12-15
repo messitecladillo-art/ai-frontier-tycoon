@@ -52,7 +52,7 @@ import {
 import type { CareerRoute, CompanyId, GameState, LabId, ViewMode, WorldSceneId } from '@/engine/game/types';
 
 interface GameActions {
-  startRoute: (route: CareerRoute, customName?: string) => void;
+  startRoute: (route: CareerRoute, customName?: string, classroomSandbox?: boolean) => void;
   resetGame: () => void;
   continueEndlessMode: () => void;
   dismissWeeklyReport: () => void;
@@ -239,13 +239,34 @@ export const useGameStore = create<GameState & GameActions>()(
     (set, get) => ({
       ...createInitialGameState('grad', false),
 
-      startRoute: (route, customName) => {
+      startRoute: (route, customName, classroomSandbox = false) => {
         const next = createInitialGameState(route, true);
         if (customName && customName.trim()) {
           next.companyName = customName.trim();
+        } else if (classroomSandbox) {
+          next.companyName = 'AI 科普游学探索号';
+        }
+        if (classroomSandbox) {
+          next.cashRmb = 500000;
+          next.computeCredits = 2500;
+          next.fixedWeeklyOpsRmb = 0;
+          next.endlessMode = true;
+          next.maxWeeks = 24;
+          next.stack = {
+            ...next.stack,
+            ownedGpuIds: ['rtx-4090'],
+            activeGpuId: 'rtx-4090',
+          };
+          next.activeCutsceneId = null;
+          next.latestToast = {
+            id: Date.now(),
+            text: '🎓 已进入「自由科普游学模式」：¥50万游学经费 + 2500⚡ + 免费 RTX 4090 + 零破产压力，自由逛遍 14 大厂与 6 大 CS336 实验台！',
+            tone: 'emerald',
+          };
+        } else {
+          next.activeCutsceneId = 'prologue';
         }
         next.activeCrisisModalId = null;
-        next.activeCutsceneId = 'prologue';
         next.sfxMuted = get().sfxMuted;
         next.bgmMuted = get().bgmMuted;
         setSfxMuted(next.sfxMuted);
