@@ -91,6 +91,7 @@ interface FullScreenRpgWorldProps {
   onOpenMailbox: () => void;
   onOpenCafeShop: () => void;
   onOpenBulletin: () => void;
+  onOpenArenaBattle: () => void;
   onTalkToFounder: (companyId: CompanyId) => void;
   onOpenCafeCrossover: (crossover: CafeCrossoverScene) => void;
   onOpenFestivalStage: () => void;
@@ -122,6 +123,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   onOpenMailbox,
   onOpenCafeShop,
   onOpenBulletin,
+  onOpenArenaBattle,
   onTalkToFounder,
   onOpenCafeCrossover,
   onOpenFestivalStage,
@@ -555,6 +557,16 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             action: onOpenBulletin,
           },
           {
+            id: 'plaza_arena',
+            x: 526,
+            y: 266,
+            rx: 48,
+            ry: 34,
+            label: `⚔️ 智算盲测擂台赛 (${(gs.solvedArenaIds ?? []).length}/6 场 · 揪出 AI 漏洞赢奖金)`,
+            accent: '#38bdf8',
+            action: onOpenArenaBattle,
+          },
+          {
             id: 'exit_plaza_home',
             x: 88,
             y: 332,
@@ -623,6 +635,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       handleSleepTransition,
       onEnterLab,
       onEnterScene,
+      onOpenArenaBattle,
       onOpenBulletin,
       onOpenCafeCrossover,
       onOpenCafeShop,
@@ -974,6 +987,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         if (pendingBul > 0 && !blockedRef.current) {
           const bob = Math.round(Math.sin(now / 260) * 2);
           drawSpeechBubble(ctx, 112, 224 + bob, `📋 ${pendingBul} 个新悬赏!`, '#fbbf24');
+        }
+        if ((gs.solvedArenaIds ?? []).length < 6 && !blockedRef.current) {
+          const bob = Math.round(Math.cos(now / 280) * 2);
+          drawSpeechBubble(ctx, 526, 224 + bob, '⚔️ 盲测擂台赛!', '#38bdf8');
         }
       } else if (isCompanyScene(gs.currentScene)) {
         const company = COMPANY_SCENES[gs.currentScene];

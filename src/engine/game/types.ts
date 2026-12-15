@@ -198,6 +198,7 @@ export interface GameState {
   pettedCatToday: boolean;
   unlockedAchievementIds: string[];
   resolvedDilemmaIds: string[];
+  solvedArenaIds: string[];
 
   stack: AIStackState;
   market: VirtualMarketState;

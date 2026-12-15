@@ -26,6 +26,7 @@ import {
   Sun,
   Sunrise,
   Sunset,
+  Swords,
   Train,
   TrendingUp,
   Trophy,
@@ -67,6 +68,7 @@ import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
+import { ArenaBattleModal } from './ArenaBattleModal';
 import { BulletinBoardModal } from './BulletinBoardModal';
 import { CompanionTutorDrawer } from './CompanionTutorDrawer';
 import { DilemmaModal } from './DilemmaModal';
@@ -98,6 +100,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const [mailboxOpen, setMailboxOpen] = React.useState(false);
   const [cafeShopOpen, setCafeShopOpen] = React.useState(false);
   const [bulletinOpen, setBulletinOpen] = React.useState(false);
+  const [arenaOpen, setArenaOpen] = React.useState(false);
   const [decorOpen, setDecorOpen] = React.useState(false);
   const [tutorOpen, setTutorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
@@ -176,6 +179,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
     mailboxOpen ||
     cafeShopOpen ||
     bulletinOpen ||
+    arenaOpen ||
     decorOpen ||
     tutorOpen ||
     settingsOpen ||
@@ -203,6 +207,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         setMailboxOpen(false);
         setCafeShopOpen(false);
         setBulletinOpen(false);
+        setArenaOpen(false);
         setDecorOpen(false);
         setTutorOpen(false);
         setSettingsOpen(false);
@@ -254,6 +259,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         onOpenMailbox={() => setMailboxOpen(true)}
         onOpenCafeShop={() => setCafeShopOpen(true)}
         onOpenBulletin={() => setBulletinOpen(true)}
+        onOpenArenaBattle={() => setArenaOpen(true)}
         onTalkToFounder={(cid) => setTalkingCompanyId(cid)}
         onOpenCafeCrossover={(co) => {
           setActiveCrossover(co);
@@ -406,6 +412,16 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         >
           <Bot className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">问小像素</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setArenaOpen(true)}
+          title="智算盲测竞技场（当人类评委揪出 AI 漏洞赢奖金与 Elo）"
+          className="pixel-btn flex items-center gap-1 bg-[#0e1326]/90 px-2.5 py-1.5 text-xs font-bold text-sky-200 cursor-pointer"
+        >
+          <Swords className="h-3.5 w-3.5 text-sky-400" />
+          <span className="hidden md:inline">盲测({(state.solvedArenaIds ?? []).length}/6)</span>
         </button>
 
         <button
@@ -1254,6 +1270,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         onClose={() => setCafeShopOpen(false)}
         onBuyGift={state.buyGiftAtCafe}
         onDrinkEspresso={state.drinkCafeEspresso}
+      />
+
+      <ArenaBattleModal
+        open={arenaOpen}
+        gameState={state}
+        onClose={() => setArenaOpen(false)}
+        onSolveBattle={state.solveArenaBattle}
       />
 
       <BulletinBoardModal

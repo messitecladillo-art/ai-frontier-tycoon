@@ -4,6 +4,7 @@ import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
 import { findNewlyUnlockedAchievements } from '@/engine/game/achievements';
+import { ARENA_BATTLE_CASES } from '@/engine/game/arenaBattle';
 import {
   BOT_EVOLUTION_TIERS,
   STUDIO_DECOR_CATALOG,
@@ -80,6 +81,7 @@ interface GameActions {
   petStudioCat: () => void;
   syncAchievements: () => string[];
   resolveMoralDilemma: (dilemmaId: string, choiceId: string) => { ok: boolean; message: string };
+  solveArenaBattle: (caseId: string) => { ok: boolean; message: string };
   importSaveState: (raw: Partial<GameState>) => { ok: boolean; message: string };
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
@@ -761,6 +763,37 @@ export const useGameStore = create<GameState & GameActions>()(
         return { ok: true, message: '已记录抉择' };
       },
 
+      solveArenaBattle: (caseId) => {
+        const state = get();
+        const item = ARENA_BATTLE_CASES.find((c) => c.id === caseId);
+        if (!item) return { ok: false, message: '未找到盲测场次' };
+        if ((state.solvedArenaIds ?? []).includes(caseId)) {
+          return { ok: false, message: '该场盲测已通关' };
+        }
+        pixelSfx.levelUp();
+        const nextOwnModel = state.market.ownModel.launched
+          ? {
+              ...state.market.ownModel,
+              arenaElo: state.market.ownModel.arenaElo + 12,
+            }
+          : state.market.ownModel;
+        set({
+          cashRmb: state.cashRmb + item.rewardCashRmb,
+          computeCredits: state.computeCredits + item.rewardCredits,
+          reputation: Math.min(100, state.reputation + 2),
+          solvedArenaIds: [...(state.solvedArenaIds ?? []), caseId],
+          market: { ...state.market, ownModel: nextOwnModel },
+          latestToast: {
+            id: Date.now(),
+            text: `⚔️ 盲测裁决精准！+¥${item.rewardCashRmb} · +${item.rewardCredits}⚡${
+              state.market.ownModel.launched ? ' · 自研模型 Arena Elo +12！' : ''
+            }`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '裁决通关' };
+      },
+
       importSaveState: (raw) => {
         if (!raw || typeof raw !== 'object' || typeof raw.week !== 'number' || typeof raw.cashRmb !== 'number') {
           return { ok: false, message: '存档 JSON 格式无效（缺少核心字段）' };
@@ -798,6 +831,7 @@ export const useGameStore = create<GameState & GameActions>()(
           pettedCatToday: false,
           unlockedAchievementIds: raw.unlockedAchievementIds ?? [],
           resolvedDilemmaIds: raw.resolvedDilemmaIds ?? [],
+          solvedArenaIds: raw.solvedArenaIds ?? [],
           claimedFestivalWeeks: raw.claimedFestivalWeeks ?? [],
           seenCafeCrossoverIds: raw.seenCafeCrossoverIds ?? [],
           market: mergedMarket,
@@ -2180,6 +2214,7 @@ export const useGameStore = create<GameState & GameActions>()(
           pettedCatToday: p.pettedCatToday ?? false,
           unlockedAchievementIds: p.unlockedAchievementIds ?? [],
           resolvedDilemmaIds: p.resolvedDilemmaIds ?? [],
+          solvedArenaIds: p.solvedArenaIds ?? [],
           market: mergedMarket,
         };
       },

@@ -113,6 +113,7 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     pettedCatToday: false,
     unlockedAchievementIds: [],
     resolvedDilemmaIds: [],
+    solvedArenaIds: [],
 
     stack: createInitialStack(),
     market: createInitialVirtualMarket(),
