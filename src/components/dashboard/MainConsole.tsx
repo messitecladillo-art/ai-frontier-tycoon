@@ -70,6 +70,7 @@ import { MemoryAlbumModal } from './MemoryAlbumModal';
 import { SettingsSaveModal } from './SettingsSaveModal';
 import { StackCrossSection } from './StackCrossSection';
 import { CafeBaristaShopModal, MailboxModal } from './StardewLifeModals';
+import { StudioDecorModal } from './StudioDecorModal';
 import { WeeklyReportModal } from './WeeklyReportModal';
 
 interface MainConsoleProps {
@@ -93,6 +94,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const [mailboxOpen, setMailboxOpen] = React.useState(false);
   const [cafeShopOpen, setCafeShopOpen] = React.useState(false);
   const [bulletinOpen, setBulletinOpen] = React.useState(false);
+  const [decorOpen, setDecorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [questExpanded, setQuestExpanded] = React.useState(true);
 
@@ -162,6 +164,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
     mailboxOpen ||
     cafeShopOpen ||
     bulletinOpen ||
+    decorOpen ||
     settingsOpen ||
     state.activeCutsceneId !== null ||
     state.pendingWeeklyReportWeek !== null ||
@@ -186,6 +189,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         setMailboxOpen(false);
         setCafeShopOpen(false);
         setBulletinOpen(false);
+        setDecorOpen(false);
         setSettingsOpen(false);
         return;
       }
@@ -232,6 +236,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         onSleepInBed={state.sleepInBedToAdvanceWeek}
         onWaterPlant={state.waterStudioPlant}
         onPetBot={state.petCompanionBot}
+        onPetCat={state.petStudioCat}
         onTickClock={state.tickClock}
       />
 
@@ -399,6 +404,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         >
           <Microscope className="h-3.5 w-3.5 text-violet-400" />
           <span>实验台({completedLabsCount}/6)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setDecorOpen(true)}
+          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
+        >
+          <Home className="h-3.5 w-3.5 text-amber-400" />
+          <span>装潢/Bot</span>
         </button>
 
         <button
@@ -1181,6 +1195,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         gameState={state}
         onClose={() => setBulletinOpen(false)}
         onCompleteCommission={state.completeBulletinCommission}
+      />
+
+      <StudioDecorModal
+        open={decorOpen}
+        gameState={state}
+        onClose={() => setDecorOpen(false)}
+        onBuyDecor={state.buyStudioDecor}
+        onEvolveBot={state.evolveCompanionBot}
+        onRenameBot={state.renameCompanionBot}
       />
 
       <SettingsSaveModal

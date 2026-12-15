@@ -1,5 +1,6 @@
 import { computeHallucinationRisk, computeSamplingDistribution, INFERENCE_SCENARIOS } from '@/engine/ai/inferenceSim';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS } from '@/engine/ai/vramScaling';
+import { computeLifeAndBondBonuses } from './bondsAndDecor';
 import { pickWeeklyIndustryEvent } from './industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from './scenarios';
 import type { AIStackState, CareerRoute, CompanyId, GameState, WeeklyFinancialReport } from './types';
@@ -277,9 +278,17 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
   }
 
   const activePolicy = state.market ? getActivePolicyShock(state.market) : null;
+  const lifeBonus = computeLifeAndBondBonuses(state);
   const regionProfile = state.market
     ? REGIONAL_PROFILES[state.market.datacenterRegion ?? 'east']
     : REGIONAL_PROFILES.east;
+
+  if (lifeBonus.weeklyCashBonusRmb > 0) {
+    eventBonusRmb += lifeBonus.weeklyCashBonusRmb;
+    events.push(
+      `🏡 基地装潢 / Bot 副业与 5♥ 掌门人羁绊祝福：每周额外创收 +¥${lifeBonus.weeklyCashBonusRmb.toLocaleString()}`
+    );
+  }
 
   if (evt && evt.localGpuBonusRmb > 0 && state.stack.deployMode === 'local_gpu' && !state.stack.isOom) {
     eventBonusRmb += evt.localGpuBonusRmb;
@@ -331,7 +340,9 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
   }
 
   if (state.stack.deployMode === 'cloud_api') {
-    const rawApiCost = Math.round(totalMillionTokens * effectiveCloudPrice);
+    const rawApiCost = Math.round(
+      totalMillionTokens * effectiveCloudPrice * (1 - lifeBonus.apiDiscountPct / 100)
+    );
     const maxCreditBuffer = Math.round(rawApiCost * 0.3);
     const affordableBuffer = Math.floor(state.computeCredits / 10) * 50;
     creditsSavedRmb = Math.min(maxCreditBuffer, affordableBuffer);
@@ -348,7 +359,9 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
       cloudApiPricePer1MTokensRmb: effectiveCloudPrice,
       weeklyMillionTokens: totalMillionTokens,
     });
-    const powerMult = state.market ? getEffectiveRegionPowerMultiplier(state.market) : 1.0;
+    const powerMult =
+      (state.market ? getEffectiveRegionPowerMultiplier(state.market) : 1.0) *
+      (1 - lifeBonus.gpuPowerDiscountPct / 100);
     const carbonTax = regionProfile.carbonTaxRmbPerGpu * Math.max(1, state.stack.ownedGpuIds.length);
     apiOrComputeCostRmb =
       Math.round(vram.selfHostWeeklyCostRmb * powerMult) + carbonTax + ownModelServeCostRmb;
@@ -361,13 +374,14 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
   }
 
   const evtHalluMult = evt ? evt.hallucinationPenaltyMultiplier : 1.0;
-  const excessHallu = Math.max(0, effectiveHallu - 0.06);
+  const adjustedHallu = Math.max(0.015, effectiveHallu - lifeBonus.hallucinationReducePct / 100);
+  const excessHallu = Math.max(0, adjustedHallu - 0.06);
   const hallucinationPenaltyRmb = Math.round(
     weightedHalluSensitivity * excessHallu * 0.85 * evtHalluMult
   );
   if (hallucinationPenaltyRmb > 400) {
     events.push(
-      `🚨 模型幻觉率 ${(effectiveHallu * 100).toFixed(1)}%，客户退款扣款 ¥${hallucinationPenaltyRmb.toLocaleString()}`
+      `🚨 模型幻觉率 ${(adjustedHallu * 100).toFixed(1)}%，客户退款扣款 ¥${hallucinationPenaltyRmb.toLocaleString()}`
     );
   } else if (revenueRmb > 0) {
     events.push('✅ 线上 AI 服务交付稳定，客户口碑持续上升！');
@@ -418,7 +432,7 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     netProfitRmb,
     cashAfterRmb: state.cashRmb + netProfitRmb,
     totalMillionTokens,
-    effectiveHallucinationPct: Number((effectiveHallu * 100).toFixed(1)),
+    effectiveHallucinationPct: Number((adjustedHallu * 100).toFixed(1)),
     events,
   };
 }
@@ -426,13 +440,17 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
 export function advanceWeekPure(state: GameState): GameState {
   if (state.gameOutcome !== 'playing') return state;
 
+  const lifeBonus = computeLifeAndBondBonuses(state);
   const report = previewWeeklyEconomics(state);
   const nextCash = report.cashAfterRmb;
   const creditsSpentOnApi = Math.ceil(report.creditsSavedRmb / 5);
-  const nextCredits = Math.max(0, state.computeCredits - creditsSpentOnApi);
+  const nextCredits = Math.max(
+    0,
+    state.computeCredits - creditsSpentOnApi + lifeBonus.weeklyCreditsBonus
+  );
   const nextWeek = state.week + 1;
 
-  let repDelta = 0;
+  let repDelta = lifeBonus.weeklyReputationBonus;
   if (report.oomPenaltyRmb > 0) repDelta -= 7;
   else if (report.effectiveHallucinationPct > 18) repDelta -= 4;
   else if (report.effectiveHallucinationPct <= 9 && report.revenueRmb > 0) repDelta += 4;

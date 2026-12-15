@@ -3,6 +3,11 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
+import {
+  BOT_EVOLUTION_TIERS,
+  STUDIO_DECOR_CATALOG,
+  type StudioDecorItem,
+} from '@/engine/game/bondsAndDecor';
 import { BULLETIN_COMMISSIONS } from '@/engine/game/bulletinEngine';
 import { CAFE_CROSSOVERS, getActiveTownFestival } from '@/engine/game/npcSchedule';
 import {
@@ -67,6 +72,10 @@ interface GameActions {
   ) => { ok: boolean; tier?: 'loved' | 'liked'; reactionLine: string; heartsAfter: number };
   recordQuizAnswer: (questionId: string, rewardCredits: number) => { firstTime: boolean };
   completeBulletinCommission: (commissionId: string) => { ok: boolean; message: string };
+  buyStudioDecor: (decorId: StudioDecorItem['id']) => { ok: boolean; message: string };
+  evolveCompanionBot: () => { ok: boolean; message: string };
+  renameCompanionBot: (name: string) => void;
+  petStudioCat: () => void;
   importSaveState: (raw: Partial<GameState>) => { ok: boolean; message: string };
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
@@ -292,14 +301,20 @@ export const useGameStore = create<GameState & GameActions>()(
           return;
         }
         pixelSfx.waterPlant();
+        const hasHydro = (state.ownedDecorIds ?? []).includes('hydro_greenhouse');
+        const staminaGain = hasHydro ? 25 : 12;
+        const creditGain = hasHydro ? 30 : 0;
         set({
           wateredPlantToday: true,
-          stamina: Math.min(100, state.stamina + 12),
+          stamina: Math.min(100, state.stamina + staminaGain),
+          computeCredits: state.computeCredits + creditGain,
           reputation: Math.min(100, state.reputation + 1),
           timeOfDayMinutes: Math.min(1410, state.timeOfDayMinutes + 15),
           latestToast: {
             id: Date.now(),
-            text: '🌿 给龟背竹浇了晨露！专注精力 +12 · 心情愉悦（声誉 +1）',
+            text: hasHydro
+              ? `🪴 给水培温室绿植浇了晨露！专注精力 +${staminaGain} · 生态灵感 +${creditGain}⚡`
+              : '🌿 给龟背竹浇了晨露！专注精力 +12 · 心情愉悦（声誉 +1）',
             tone: 'emerald',
           },
         });
@@ -307,12 +322,15 @@ export const useGameStore = create<GameState & GameActions>()(
 
       petCompanionBot: () => {
         const state = get();
+        const botName = state.botCustomName || '小像素 Bot';
+        const botTier = state.botEvolutionTier ?? 1;
+        const petCredits = BOT_EVOLUTION_TIERS[botTier].dailyPetCredits;
         pixelSfx.heartUp();
         if (state.pettedBotToday) {
           set({
             latestToast: {
               id: Date.now(),
-              text: '♥ 小像素 Bot 开心得转了个圈：“主人，今天也要元气满满哦！”',
+              text: `♥ ${botName} 开心得转了个圈：“主人，今天也要元气满满哦！”`,
               tone: 'cyan',
             },
           });
@@ -321,10 +339,10 @@ export const useGameStore = create<GameState & GameActions>()(
         set({
           pettedBotToday: true,
           stamina: Math.min(100, state.stamina + 10),
-          computeCredits: state.computeCredits + 15,
+          computeCredits: state.computeCredits + petCredits,
           latestToast: {
             id: Date.now(),
-            text: '♥ 摸了摸小像素 Bot 的脑袋！精力 +10 · 顺手整理出 +15⚡ 闲置算力积分！',
+            text: `♥ 摸了摸 ${botName} (${BOT_EVOLUTION_TIERS[botTier].name})！精力 +10 · 整理出 +${petCredits}⚡ 算力积分！`,
             tone: 'cyan',
           },
         });
@@ -593,6 +611,95 @@ export const useGameStore = create<GameState & GameActions>()(
           },
         });
         return { ok: true, message: '交付成功' };
+      },
+
+      buyStudioDecor: (decorId) => {
+        const state = get();
+        const item = STUDIO_DECOR_CATALOG.find((d) => d.id === decorId);
+        if (!item) return { ok: false, message: '未找到装潢物品' };
+        if ((state.ownedDecorIds ?? []).includes(decorId)) {
+          return { ok: false, message: '已购入该基地装潢' };
+        }
+        if (state.cashRmb < item.priceRmb) {
+          pixelSfx.error();
+          return { ok: false, message: `现金不足（需 ¥${item.priceRmb.toLocaleString()}）` };
+        }
+        pixelSfx.giftLoved();
+        set({
+          cashRmb: state.cashRmb - item.priceRmb,
+          ownedDecorIds: [...(state.ownedDecorIds ?? []), decorId],
+          reputation: Math.min(100, state.reputation + 2),
+          latestToast: {
+            id: Date.now(),
+            text: `🏡 已为温馨小窝添置「${item.emoji} ${item.name}」！效果已永久激活！`,
+            tone: 'amber',
+          },
+        });
+        return { ok: true, message: '添置成功' };
+      },
+
+      evolveCompanionBot: () => {
+        const state = get();
+        const curr = state.botEvolutionTier ?? 1;
+        if (curr >= 3) return { ok: false, message: '已达最高星辰奇点形态' };
+        const nextTier = (curr + 1) as 2 | 3;
+        const spec = BOT_EVOLUTION_TIERS[nextTier];
+        if (state.cashRmb < spec.upgradeCostRmb) {
+          pixelSfx.error();
+          return { ok: false, message: `现金不足（升级需 ¥${spec.upgradeCostRmb.toLocaleString()}）` };
+        }
+        pixelSfx.festivalFanfare();
+        set({
+          cashRmb: state.cashRmb - spec.upgradeCostRmb,
+          botEvolutionTier: nextTier,
+          reputation: Math.min(100, state.reputation + 4),
+          latestToast: {
+            id: Date.now(),
+            text: `✨ ${state.botCustomName || '小像素 Bot'} 成功进化为「${spec.name}」！每日抚摸 +${spec.dailyPetCredits}⚡ · 每周自动创收 +¥${spec.weeklyAutoIncomeRmb}！`,
+            tone: 'cyan',
+          },
+        });
+        return { ok: true, message: '进化成功' };
+      },
+
+      renameCompanionBot: (name) => {
+        const clean = name.trim().slice(0, 12);
+        if (!clean) return;
+        pixelSfx.coin();
+        set({
+          botCustomName: clean,
+          latestToast: {
+            id: Date.now(),
+            text: `🤖 已将你的 AI 伴侣命名为「${clean}」！`,
+            tone: 'cyan',
+          },
+        });
+      },
+
+      petStudioCat: () => {
+        const state = get();
+        if (!(state.ownedDecorIds ?? []).includes('orange_cat_turing')) return;
+        pixelSfx.heartUp();
+        if (state.pettedCatToday) {
+          set({
+            latestToast: {
+              id: Date.now(),
+              text: '🐱 橘猫「图灵」翻了个肚皮发出呼噜声：“喵呜~”（今天已经撸过啦！）',
+              tone: 'amber',
+            },
+          });
+          return;
+        }
+        set({
+          pettedCatToday: true,
+          stamina: Math.min(100, state.stamina + 15),
+          computeCredits: state.computeCredits + 20,
+          latestToast: {
+            id: Date.now(),
+            text: '🐱 撸了撸胖橘猫「图灵」！瞬间治愈：精力 +15 · 踩键盘敲出 +20⚡！',
+            tone: 'amber',
+          },
+        });
       },
 
       importSaveState: (raw) => {

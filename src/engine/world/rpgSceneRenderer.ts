@@ -280,6 +280,75 @@ export function drawHomeDynamicOverlays(
     ctx.fillRect(px + 12, 152, 3, 3);
   }
 
+  // 3b. Purchased Cozy Studio Decor (live diegetic pixel art inside Home!)
+  const decors = gs.ownedDecorIds ?? [];
+  if (decors.includes('fairy_vinyl_corner')) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 14; i++) {
+      const lx = 52 + i * 41;
+      const ly = 26 + Math.round(Math.sin(i * 0.9) * 5);
+      const glow = 0.45 + ((Math.sin(now / 380 + i * 1.4) + 1) / 2) * 0.55;
+      ctx.fillStyle = i % 2 === 0 ? `rgba(253, 224, 71, ${glow.toFixed(2)})` : `rgba(251, 146, 60, ${glow.toFixed(2)})`;
+      ctx.fillRect(lx, ly, 4, 4);
+      ctx.fillStyle = `rgba(254, 240, 138, ${(glow * 0.35).toFixed(2)})`;
+      ctx.fillRect(lx - 2, ly - 2, 8, 8);
+    }
+    ctx.restore();
+  }
+
+  if (decors.includes('espresso_machine')) {
+    const steamY = 174 - (Math.floor(now / 180) % 10);
+    ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+    ctx.fillRect(386, steamY, 2, 3);
+    ctx.fillRect(390, steamY - 4, 2, 3);
+  }
+
+  if (decors.includes('matcha_tea_table')) {
+    const teaGlow = 0.25 + ((Math.sin(now / 520) + 1) / 2) * 0.3;
+    ctx.fillStyle = `rgba(52, 211, 153, ${teaGlow.toFixed(2)})`;
+    ctx.fillRect(154, 266, 18, 12);
+    ctx.fillStyle = '#065f46';
+    ctx.fillRect(158, 268, 10, 7);
+    ctx.fillStyle = '#a7f3d0';
+    ctx.fillRect(160, 269, 6, 3);
+  }
+
+  if (decors.includes('orange_cat_turing')) {
+    // Adorable breathing pixel orange tabby cat "图灵" curled on the home rug!
+    const cx = 264;
+    const cy = 282;
+    const breathe = Math.floor(now / 650) % 2;
+    // Soft shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(cx - 11, cy + 2, 22, 5);
+    // Orange body & stripes
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(cx - 9, cy - 6 - breathe, 18, 9 + breathe);
+    ctx.fillStyle = '#c2410c';
+    ctx.fillRect(cx - 5, cy - 6 - breathe, 2, 4);
+    ctx.fillRect(cx + 1, cy - 6 - breathe, 2, 4);
+    // Cat head & tiny ears
+    ctx.fillStyle = '#fb923c';
+    ctx.fillRect(cx - 11, cy - 10, 9, 8);
+    ctx.fillRect(cx - 11, cy - 12, 3, 2);
+    ctx.fillRect(cx - 5, cy - 12, 3, 2);
+    // Cute closed sleeping eyes + nose
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cx - 9, cy - 7, 2, 1);
+    ctx.fillRect(cx - 5, cy - 7, 2, 1);
+    ctx.fillStyle = '#fda4af';
+    ctx.fillRect(cx - 7, cy - 5, 2, 1);
+    // Curled tail
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(cx + 8, cy - 4, 4, 3);
+    // Floating zZ or ♥
+    ctx.font = 'bold 9px "FusionPixelZH", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = gs.pettedCatToday ? '#fb7185' : '#bae6fd';
+    ctx.fillText(gs.pettedCatToday ? '♥' : breathe ? 'z' : 'Z', cx + 4, cy - 16 - breathe * 2);
+  }
+
   // 4. Crisp Diegetic Labels for Interactive Props (only softly shown, glowing white when near!)
   const drawPropTag = (x: number, y: number, text: string, id: string, color: string) => {
     const active = nearZoneId === id;
@@ -643,4 +712,35 @@ export function drawStreetMinimapRadar(
   ctx.fillRect(px - 2, railY + 2, 5, 5);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(px - 1, railY + 3, 3, 3);
+}
+
+export function drawBotEvolutionAura(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  footY: number,
+  tier: 1 | 2 | 3,
+  now: number
+) {
+  if (tier < 2) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const pulse = 0.45 + ((Math.sin(now / 320) + 1) / 2) * 0.45;
+  ctx.strokeStyle =
+    tier === 3
+      ? `rgba(251, 191, 36, ${pulse.toFixed(2)})`
+      : `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(Math.round(centerX - 15), Math.round(footY - 5), 30, 8);
+
+  if (tier === 3) {
+    // 3 orbiting golden starlight pixels around the Tier 3 Singularity Bot!
+    for (let i = 0; i < 3; i++) {
+      const ang = now / 520 + (i * Math.PI * 2) / 3;
+      const ox = Math.round(centerX + Math.cos(ang) * 20);
+      const oy = Math.round(footY - 26 + Math.sin(ang) * 10);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(ox - 1, oy - 1, 3, 3);
+    }
+  }
+  ctx.restore();
 }

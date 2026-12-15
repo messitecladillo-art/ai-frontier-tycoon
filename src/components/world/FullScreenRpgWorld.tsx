@@ -19,6 +19,7 @@ import type { CharacterSpriteId, CompanyId, GameState, LabId, WorldSceneId } fro
 import {
   ALL_SCENE_ART_IDS,
   drawAmbientWorldParticles,
+  drawBotEvolutionAura,
   drawHomeDynamicOverlays,
   drawInteriorDynamicOverlays,
   drawPixelSprite,
@@ -96,6 +97,7 @@ interface FullScreenRpgWorldProps {
   onSleepInBed: () => void;
   onWaterPlant: () => void;
   onPetBot: () => void;
+  onPetCat: () => void;
   onTickClock: (deltaMinutes: number) => void;
 }
 
@@ -126,6 +128,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   onSleepInBed,
   onWaterPlant,
   onPetBot,
+  onPetCat,
   onTickClock,
 }) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -352,6 +355,32 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             accent: '#22d3ee',
             action: onOpenMarket,
           },
+          ...(gs.ownedDecorIds?.includes('orange_cat_turing')
+            ? [
+                {
+                  id: 'cat_turing',
+                  x: 264,
+                  y: 282,
+                  rx: 28,
+                  ry: 24,
+                  label: gs.pettedCatToday
+                    ? '🐱 撸一撸呼噜中的橘猫「图灵」'
+                    : '🐱 撸一撸橘猫「图灵」(+15精力 & +20⚡)',
+                  accent: '#fb923c',
+                  action: () => {
+                    onPetCat();
+                    actorsRef.current.floatingTags.push({
+                      id: performance.now() + 17,
+                      x: 264,
+                      y: 256,
+                      text: '🐱 ♥ 喵呜!',
+                      color: '#fb923c',
+                      bornAt: performance.now(),
+                    });
+                  },
+                },
+              ]
+            : []),
           {
             id: 'mailbox',
             x: 222,
@@ -602,6 +631,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       onOpenMarket,
       onOpenMementos,
       onOpenWorkstation,
+      onPetCat,
       onTalkToFounder,
       onWaterPlant,
     ]
@@ -984,7 +1014,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       // AI Companion & Player (translated by -camX!)
       drawList.push({
         y: a.botY,
-        render: () =>
+        render: () => {
+          drawBotEvolutionAura(ctx, a.botX - a.camX, a.botY, gs.botEvolutionTier ?? 1, now);
           drawPixelSprite(
             ctx,
             spritesRef.current,
@@ -994,7 +1025,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             a.botFacing,
             a.botWalking ? walkFrame : 0,
             '#22d3ee'
-          ),
+          );
+        },
       });
       drawList.push({
         y: a.py,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Cpu, Gift, Heart, Microscope, Sparkles, Target, X } from 'lucide-react';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
+import { HEART5_BONDS } from '@/engine/game/bondsAndDecor';
 import { GIFT_CATALOG, type GiftId } from '@/engine/game/stardewLife';
 import { FOUNDER_STORIES, OFFICE_MEMENTOS } from '@/engine/game/storyData';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
@@ -184,6 +185,21 @@ export const RpgDialogueBox: React.FC<RpgDialogueBoxProps> = ({
                   {alreadyChatted ? '听听他的幕后心声' : '深入聊聊 AI 故事 (好感 ♥+1)'}
                 </span>
               </button>
+
+              {hearts >= 5 && HEART5_BONDS[companyId] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    pixelSfx.giftLoved();
+                    const b = HEART5_BONDS[companyId];
+                    setCurrentText(`【5♥ 终极羁绊 · ${b.memoryTitle}】${b.memoryQuote}（永久祝福生效：${b.perkLabel}）`);
+                  }}
+                  className="pixel-btn-amber flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>5♥ 终极回忆</span>
+                </button>
+              )}
 
               <button
                 type="button"
