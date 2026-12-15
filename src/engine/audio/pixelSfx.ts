@@ -25,6 +25,8 @@ let sfxVolume = 0.85;
 let rainActive = false;
 
 let currentTrack: BgmTrackId = 'none';
+let jukeboxOverride: BgmTrackId | null = null;
+let rainOverride: boolean | null = null;
 let bgmTimer: number | null = null;
 let bgmStep = 0;
 
@@ -167,11 +169,37 @@ export function getCurrentBgmTrack(): BgmTrackId {
 }
 
 export function setRainAmbience(active: boolean) {
-  rainActive = active;
-  if (active && typeof window !== 'undefined' && audioCtx && audioCtx.state === 'running') {
+  rainActive = rainOverride !== null ? rainOverride : active;
+  if (rainActive && typeof window !== 'undefined' && audioCtx && audioCtx.state === 'running') {
     ensureRainLoop();
   }
   updateBusGains();
+}
+
+export function setRainOverride(override: boolean | null) {
+  rainOverride = override;
+  if (override !== null) {
+    rainActive = override;
+    if (override && typeof window !== 'undefined' && audioCtx && audioCtx.state === 'running') {
+      ensureRainLoop();
+    }
+    updateBusGains();
+  }
+}
+
+export function getRainOverride(): boolean | null {
+  return rainOverride;
+}
+
+export function setJukeboxOverride(track: BgmTrackId | null) {
+  jukeboxOverride = track;
+  if (track !== null) {
+    applyBgmTrackImmediate(track);
+  }
+}
+
+export function getJukeboxOverride(): BgmTrackId | null {
+  return jukeboxOverride;
 }
 
 export function isRainAmbienceActive(): boolean {
@@ -368,7 +396,7 @@ function startBgmLoop() {
   }, stepMs);
 }
 
-export function setBgmTrack(track: BgmTrackId) {
+function applyBgmTrackImmediate(track: BgmTrackId) {
   if (currentTrack === track && bgmTimer !== null) return;
   currentTrack = track;
   bgmStep = 0;
@@ -377,6 +405,11 @@ export function setBgmTrack(track: BgmTrackId) {
   } else {
     startBgmLoop();
   }
+}
+
+export function setBgmTrack(track: BgmTrackId) {
+  const effective = jukeboxOverride ?? track;
+  applyBgmTrackImmediate(effective);
 }
 
 export function ensureAudioUnlocked() {
