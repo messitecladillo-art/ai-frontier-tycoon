@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
-import { setBgmMuted, setBgmTrack, setSfxMuted } from '@/engine/audio/pixelSfx';
+import { setBgmMuted, setBgmTrack, setRainAmbience, setSfxMuted } from '@/engine/audio/pixelSfx';
+import { getActiveTownFestival } from '@/engine/game/npcSchedule';
 import { getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
 import { CodexDrawer } from '@/components/dashboard/CodexDrawer';
@@ -67,21 +68,34 @@ export const App: React.FC = () => {
     setBgmMuted(bgmMuted);
   }, [bgmMuted]);
 
-  // Adaptive To-the-Moon / Stardew BGM switching
+  // Adaptive 5-track To-the-Moon / Stardew BGM + Gentle Rain Ambience switching
   React.useEffect(() => {
+    const isFestivalNow =
+      currentScene === 'festival_plaza' && getActiveTownFestival(state.week) !== null;
     if (!started || activeCutsceneId) {
       setBgmTrack('piano');
     } else if (activeView !== 'world') {
       setBgmTrack('lab');
-    } else if (
-      currentScene === 'starlight_cafe' ||
-      (currentScene === 'home' && getTimePeriod(timeOfDayMinutes) === 'night')
-    ) {
+    } else if (currentScene === 'starlight_cafe') {
+      setBgmTrack('cafe');
+    } else if (isFestivalNow) {
+      setBgmTrack('festival');
+    } else if (currentScene === 'home' && getTimePeriod(timeOfDayMinutes) === 'night') {
       setBgmTrack('piano');
     } else {
       setBgmTrack('town');
     }
-  }, [started, activeCutsceneId, activeView, currentScene, timeOfDayMinutes]);
+
+    const isOutdoors =
+      currentScene === 'street_west' ||
+      currentScene === 'street_east' ||
+      currentScene === 'street_frontier' ||
+      currentScene === 'festival_plaza';
+    const rainyCutscene =
+      activeCutsceneId === 'prologue' || activeCutsceneId === 'act3_rainy_crisis';
+    const rainyOutdoor = activeView === 'world' && isOutdoors && state.week % 3 === 1;
+    setRainAmbience(started && (rainyCutscene || rainyOutdoor));
+  }, [started, activeCutsceneId, activeView, currentScene, timeOfDayMinutes, state.week]);
 
   React.useEffect(() => {
     if (!latestToast) return;

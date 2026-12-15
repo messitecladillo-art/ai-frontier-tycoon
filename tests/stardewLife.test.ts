@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getBgmVolume,
+  getCurrentBgmTrack,
+  getSfxVolume,
+  isRainAmbienceActive,
+  pixelSfx,
+  setBgmTrack,
+  setBgmVolume,
+  setRainAmbience,
+  setSfxVolume,
+} from '@/engine/audio/pixelSfx';
+import {
   CAFE_ESPRESSO_PRICE_RMB,
   evaluateGiftReaction,
   GIFT_CATALOG,
@@ -89,5 +100,34 @@ describe('Phase A: Stardew Mailbox, Cafe Gift Shop, 14-Founder Loved Gifts & Gui
     expect(store.getState().giftedThisWeekIds.length).toBe(0);
     const nextWeekGift = store.getState().giveGiftToFounder('nvidia', 'starship_model');
     expect(nextWeekGift.ok).toBe(true);
+  });
+
+  it('supports 5 adaptive BGM tracks, rain ambience, master volumes & bespoke SFX safely in headless mode', () => {
+    setBgmVolume(1.5);
+    expect(getBgmVolume()).toBe(1);
+    setBgmVolume(-0.3);
+    expect(getBgmVolume()).toBe(0);
+    setBgmVolume(0.75);
+    expect(getBgmVolume()).toBe(0.75);
+
+    setSfxVolume(0.6);
+    expect(getSfxVolume()).toBe(0.6);
+
+    for (const track of ['piano', 'town', 'cafe', 'festival', 'lab', 'none'] as const) {
+      setBgmTrack(track);
+      expect(getCurrentBgmTrack()).toBe(track);
+    }
+
+    setRainAmbience(true);
+    expect(isRainAmbienceActive()).toBe(true);
+    setRainAmbience(false);
+    expect(isRainAmbienceActive()).toBe(false);
+
+    expect(() => {
+      pixelSfx.letterOpen();
+      pixelSfx.giftLoved();
+      pixelSfx.festivalFanfare();
+      pixelSfx.cameraShutter();
+    }).not.toThrow();
   });
 });

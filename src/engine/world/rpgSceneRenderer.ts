@@ -550,3 +550,97 @@ export function drawWeatherAndLightingOverlay(
     ctx.restore();
   }
 }
+
+export function drawAmbientWorldParticles(
+  ctx: CanvasRenderingContext2D,
+  scene: WorldSceneId,
+  now: number
+) {
+  // Drifting pixel sakura petals on Festival Plaza & East Jiangnan Street
+  if (scene === 'festival_plaza' || scene === 'street_east') {
+    for (let i = 0; i < 16; i++) {
+      const px = Math.floor((i * 53 + now * (0.018 + (i % 3) * 0.006) + Math.sin(now / 700 + i) * 14) % RPG_W);
+      const py = Math.floor((i * 37 + now * (0.015 + (i % 2) * 0.008)) % (RPG_H - 40));
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(249, 168, 212, 0.85)' : 'rgba(253, 242, 248, 0.8)';
+      ctx.fillRect(px, py, 3, 2);
+      ctx.fillRect(px + 1, py + 1, 2, 2);
+    }
+    return;
+  }
+
+  // Warm sunlit floating dust motes in cozy indoor spaces
+  if (scene === 'home' || scene === 'starlight_cafe') {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 12; i++) {
+      const mx = 70 + ((i * 49 + Math.round(Math.sin(now / 1600 + i) * 18)) % (RPG_W - 140));
+      const my = 72 + ((i * 29 + Math.round(Math.cos(now / 1400 + i * 1.3) * 12)) % 175);
+      const alpha = 0.16 + ((Math.sin(now / 700 + i * 1.9) + 1) / 2) * 0.28;
+      ctx.fillStyle = `rgba(254, 243, 199, ${alpha.toFixed(2)})`;
+      ctx.fillRect(mx, my, 2, 2);
+    }
+    ctx.restore();
+  }
+}
+
+export function drawStreetMinimapRadar(
+  ctx: CanvasRenderingContext2D,
+  district: 'west' | 'east' | 'frontier',
+  gs: GameState,
+  camX: number,
+  playerX: number,
+  now: number
+) {
+  const list =
+    district === 'west'
+      ? WEST_COMPANIES
+      : district === 'east'
+      ? EAST_COMPANIES
+      : FRONTIER_COMPANIES;
+
+  const barW = 228;
+  const barH = 22;
+  const bx = Math.round((RPG_W - barW) / 2);
+  const by = 10;
+
+  ctx.fillStyle = 'rgba(8, 12, 26, 0.88)';
+  ctx.fillRect(bx, by, barW, barH);
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(bx, by, barW, barH);
+
+  // Inner road rail
+  const pad = 8;
+  const railW = barW - pad * 2;
+  const railX = bx + pad;
+  const railY = by + Math.round(barH / 2);
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(railX, railY - 1, railW, 2);
+
+  // Active 640px camera viewport bracket
+  const viewX = railX + Math.round((camX / STREET_WORLD_W) * railW);
+  const viewW = Math.round((RPG_W / STREET_WORLD_W) * railW);
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+  ctx.fillRect(viewX, by + 3, viewW, barH - 6);
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(viewX, by + 3, viewW, barH - 6);
+
+  // Building pins along the 960px boulevard
+  list.forEach((c) => {
+    const done = gs.completedAppTaskIds.includes(c.appTask.id);
+    const mx = railX + Math.round((STREET_DOOR_X[c.id] / STREET_WORLD_W) * railW);
+    const pulse = !done && Math.floor(now / 380) % 2 === 0;
+    ctx.fillStyle = done ? '#34d399' : pulse ? '#fef08a' : '#f59e0b';
+    ctx.fillRect(mx - 3, by + 5, 6, 5);
+    ctx.fillStyle = '#090d1a';
+    ctx.fillRect(mx - 1, by + 6, 2, 3);
+  });
+
+  // Live cyan player marker
+  const px = railX + Math.round((Math.max(0, Math.min(STREET_WORLD_W, playerX)) / STREET_WORLD_W) * railW);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(px - 2, railY + 2, 5, 5);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(px - 1, railY + 3, 3, 3);
+}

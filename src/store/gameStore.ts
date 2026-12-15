@@ -378,7 +378,7 @@ export const useGameStore = create<GameState & GameActions>()(
         if (state.claimedFestivalWeeks.includes(state.week)) {
           return { ok: false, message: '本周庆典津贴已领取' };
         }
-        pixelSfx.levelUp();
+        pixelSfx.festivalFanfare();
         const nextFriendship = { ...state.friendship };
         for (const hid of fest.hostIds) {
           nextFriendship[hid] = Math.min(5, (nextFriendship[hid] ?? 0) + 1);
@@ -433,7 +433,7 @@ export const useGameStore = create<GameState & GameActions>()(
         if (state.claimedMailIds.includes(letterId)) {
           return { ok: false, message: '信件附件已查收' };
         }
-        pixelSfx.coin();
+        pixelSfx.letterOpen();
         const nextInv = { ...state.giftInventory };
         if (mail.rewardGiftId) {
           nextInv[mail.rewardGiftId] = (nextInv[mail.rewardGiftId] ?? 0) + 1;
@@ -523,7 +523,7 @@ export const useGameStore = create<GameState & GameActions>()(
         const nextInv = { ...state.giftInventory, [giftId]: ownedQty - 1 };
         if ((nextInv[giftId] ?? 0) <= 0) delete nextInv[giftId];
 
-        if (reaction.tier === 'loved') pixelSfx.levelUp();
+        if (reaction.tier === 'loved') pixelSfx.giftLoved();
         else pixelSfx.heartUp();
 
         set({

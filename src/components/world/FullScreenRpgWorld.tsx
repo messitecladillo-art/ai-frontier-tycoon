@@ -17,11 +17,13 @@ import {
 import type { CharacterSpriteId, CompanyId, GameState, LabId, WorldSceneId } from '@/engine/game/types';
 import {
   ALL_SCENE_ART_IDS,
+  drawAmbientWorldParticles,
   drawHomeDynamicOverlays,
   drawInteriorDynamicOverlays,
   drawPixelSprite,
   drawSpeechBubble,
   drawStreetDynamicOverlays,
+  drawStreetMinimapRadar,
   drawStudioBackground,
   drawWeatherAndLightingOverlay,
   getHomeStage,
@@ -178,6 +180,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     npcPauseUntil: 0,
 
     floatingTags: [] as FloatingTag[],
+    ripples: [] as Array<{ x: number; y: number; bornAt: number }>,
+    dustPuffs: [] as Array<{ x: number; y: number; bornAt: number }>,
+    lastDustAt: 0,
     lastCash: gameState.cashRmb,
     lastCredits: gameState.computeCredits,
     lastScene: gameState.currentScene,
@@ -719,6 +724,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         pixelSfx.step();
         a.lastStepSfxAt = now;
       }
+      if (a.walking && now - a.lastDustAt > 170) {
+        a.dustPuffs.push({ x: a.px, y: a.py, bornAt: now });
+        a.lastDustAt = now;
+      }
 
       // Smooth Stardew Camera Follow across 960px wide street!
       const desiredCamX = onStreet
@@ -796,6 +805,28 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       }
 
       // 3. Y-Sorted Living Actors (Real-Life Founders + AI Companion + Player)
+      // Render click-to-move pixel ground ripples & footstep dust puffs under actors
+      a.ripples = a.ripples.filter((r) => now - r.bornAt < 480);
+      a.ripples.forEach((r) => {
+        const p = (now - r.bornAt) / 480;
+        const rx = r.x - a.camX;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - p).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(
+          Math.round(rx - (6 + p * 16)),
+          Math.round(r.y - (3 + p * 6)),
+          Math.round(12 + p * 32),
+          Math.round(6 + p * 12)
+        );
+      });
+
+      a.dustPuffs = a.dustPuffs.filter((d) => now - d.bornAt < 360);
+      a.dustPuffs.forEach((d) => {
+        const p = (now - d.bornAt) / 360;
+        ctx.fillStyle = `rgba(226, 232, 240, ${((1 - p) * 0.45).toFixed(2)})`;
+        ctx.fillRect(Math.round(d.x - a.camX - 3), Math.round(d.y - 2 - p * 6), 4, 3);
+      });
+
       const walkFrame = Math.floor(now / 180) % 4;
       const drawList: Array<{ y: number; render: () => void }> = [];
 
@@ -961,11 +992,23 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       drawList.sort((u, v) => u.y - v.y);
       drawList.forEach((item) => item.render());
 
-      // 4. Weather & Dynamic Sunrise / Sunset / Starry Night Color Grading
+      // 4. Living Particles + Weather & Dynamic Sunrise / Sunset / Starry Night Color Grading
+      drawAmbientWorldParticles(ctx, gs.currentScene, now);
       drawWeatherAndLightingOverlay(ctx, gs.timeOfDayMinutes, now, {
         isOutdoors,
         forceRain: isOutdoors && gs.week % 3 === 1,
       });
+
+      // 4b. Diegetic 960px Street Mini-Map Radar
+      if (onStreet) {
+        const distKey =
+          gs.currentScene === 'street_west'
+            ? 'west'
+            : gs.currentScene === 'street_east'
+            ? 'east'
+            : 'frontier';
+        drawStreetMinimapRadar(ctx, distKey, gs, a.camX, a.px, now);
+      }
 
       // 5. Contextual Bubble Above Player
       if (hitSpot && !blockedRef.current && hitSpot.id !== 'talk_founder') {
@@ -1043,6 +1086,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       a.pendingAction = null;
       a.targetX = clampedX;
       a.targetY = clampedY;
+      a.ripples.push({ x: clampedX, y: clampedY, bornAt: performance.now() });
     }
   };
 
