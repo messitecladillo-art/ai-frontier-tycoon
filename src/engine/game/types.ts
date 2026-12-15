@@ -197,6 +197,7 @@ export interface GameState {
   botCustomName: string;
   pettedCatToday: boolean;
   unlockedAchievementIds: string[];
+  resolvedDilemmaIds: string[];
 
   stack: AIStackState;
   market: VirtualMarketState;

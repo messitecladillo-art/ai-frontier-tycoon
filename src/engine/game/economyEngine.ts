@@ -112,6 +112,7 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     botCustomName: '小像素 Bot',
     pettedCatToday: false,
     unlockedAchievementIds: [],
+    resolvedDilemmaIds: [],
 
     stack: createInitialStack(),
     market: createInitialVirtualMarket(),

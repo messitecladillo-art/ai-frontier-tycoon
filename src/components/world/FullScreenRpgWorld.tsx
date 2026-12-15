@@ -1047,8 +1047,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       drawList.sort((u, v) => u.y - v.y);
       drawList.forEach((item) => item.render());
 
-      // 4. Living Particles + Weather & Dynamic Sunrise / Sunset / Starry Night Color Grading
-      drawAmbientWorldParticles(ctx, gs.currentScene, now);
+      // 4. Living 4-Season Particles + Weather & Dynamic Sunrise / Sunset / Starry Night Color Grading
+      drawAmbientWorldParticles(ctx, gs.currentScene, now, gs.week);
       drawWeatherAndLightingOverlay(ctx, gs.timeOfDayMinutes, now, {
         isOutdoors,
         forceRain: isOutdoors && gs.week % 3 === 1,

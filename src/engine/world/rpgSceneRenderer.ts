@@ -60,6 +60,22 @@ export const STREET_DOOR_X: Record<CompanyId, number> = {
 };
 
 export type TimePeriod = 'morning' | 'day' | 'sunset' | 'night';
+export type GameSeason = 'spring' | 'summer' | 'autumn' | 'winter';
+
+export interface SeasonMeta {
+  id: GameSeason;
+  emoji: string;
+  label: string;
+  accent: string;
+}
+
+export function getGameSeason(week: number): SeasonMeta {
+  const mod = ((Math.max(1, week) - 1) % 12) + 1;
+  if (mod <= 3) return { id: 'spring', emoji: '🌸', label: '算力初春', accent: '#f9a8d4' };
+  if (mod <= 6) return { id: 'summer', emoji: '☀️', label: '开源盛夏', accent: '#fde047' };
+  if (mod <= 9) return { id: 'autumn', emoji: '🍁', label: '对齐金秋', accent: '#fb923c' };
+  return { id: 'winter', emoji: '❄️', label: '奇点瑞雪', accent: '#bae6fd' };
+}
 
 export function getTimePeriod(minutes: number): TimePeriod {
   if (minutes < 690) return 'morning';
@@ -623,18 +639,52 @@ export function drawWeatherAndLightingOverlay(
 export function drawAmbientWorldParticles(
   ctx: CanvasRenderingContext2D,
   scene: WorldSceneId,
-  now: number
+  now: number,
+  week = 1
 ) {
-  // Drifting pixel sakura petals on Festival Plaza & East Jiangnan Street
-  if (scene === 'festival_plaza' || scene === 'street_east') {
-    for (let i = 0; i < 16; i++) {
-      const px = Math.floor((i * 53 + now * (0.018 + (i % 3) * 0.006) + Math.sin(now / 700 + i) * 14) % RPG_W);
-      const py = Math.floor((i * 37 + now * (0.015 + (i % 2) * 0.008)) % (RPG_H - 40));
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(249, 168, 212, 0.85)' : 'rgba(253, 242, 248, 0.8)';
-      ctx.fillRect(px, py, 3, 2);
-      ctx.fillRect(px + 1, py + 1, 2, 2);
+  const isOutdoor =
+    scene === 'street_west' ||
+    scene === 'street_east' ||
+    scene === 'street_frontier' ||
+    scene === 'festival_plaza';
+  const season = getGameSeason(week).id;
+
+  if (isOutdoor) {
+    if (season === 'winter') {
+      // Gentle falling pixel snowflakes across all outdoor streets & plaza!
+      for (let i = 0; i < 34; i++) {
+        const sx = Math.floor((i * 41 + Math.sin(now / 650 + i) * 16 + RPG_W) % RPG_W);
+        const sy = Math.floor((i * 29 + now * (0.022 + (i % 3) * 0.007)) % RPG_H);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(240, 249, 255, 0.9)' : 'rgba(186, 230, 253, 0.78)';
+        ctx.fillRect(sx, sy, i % 3 === 0 ? 3 : 2, i % 3 === 0 ? 3 : 2);
+      }
+      return;
     }
-    return;
+
+    if (season === 'autumn') {
+      // Crisp amber/crimson maple autumn leaves drifting on the breeze!
+      const colors = ['rgba(249, 115, 22, 0.88)', 'rgba(245, 158, 11, 0.85)', 'rgba(220, 38, 38, 0.82)'];
+      for (let i = 0; i < 20; i++) {
+        const lx = Math.floor((i * 57 + now * (0.024 + (i % 3) * 0.006) + Math.sin(now / 600 + i) * 18) % RPG_W);
+        const ly = Math.floor((i * 33 + now * (0.017 + (i % 2) * 0.008)) % (RPG_H - 36));
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fillRect(lx, ly, 3, 2);
+        ctx.fillRect(lx + 1, ly + 1, 2, 2);
+      }
+      return;
+    }
+
+    if (season === 'spring' || scene === 'festival_plaza' || scene === 'street_east') {
+      // Drifting pixel sakura petals in Spring or on East/Plaza cherry trees
+      for (let i = 0; i < 16; i++) {
+        const px = Math.floor((i * 53 + now * (0.018 + (i % 3) * 0.006) + Math.sin(now / 700 + i) * 14) % RPG_W);
+        const py = Math.floor((i * 37 + now * (0.015 + (i % 2) * 0.008)) % (RPG_H - 40));
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(249, 168, 212, 0.85)' : 'rgba(253, 242, 248, 0.8)';
+        ctx.fillRect(px, py, 3, 2);
+        ctx.fillRect(px + 1, py + 1, 2, 2);
+      }
+      return;
+    }
   }
 
   // Warm sunlit floating dust motes in cozy indoor spaces

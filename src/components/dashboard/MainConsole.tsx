@@ -34,6 +34,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { getPendingBulletinCount } from '@/engine/game/bulletinEngine';
+import { getPendingMoralDilemma } from '@/engine/game/dilemmaEvents';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import {
   getActiveTownFestival,
@@ -59,13 +60,14 @@ import {
   WEST_COMPANIES,
 } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
-import { formatGameClock, getTimePeriod } from '@/engine/world/rpgSceneRenderer';
+import { formatGameClock, getGameSeason, getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
 import { BulletinBoardModal } from './BulletinBoardModal';
+import { DilemmaModal } from './DilemmaModal';
 import { MemoryAlbumModal } from './MemoryAlbumModal';
 import { SettingsSaveModal } from './SettingsSaveModal';
 import { StackCrossSection } from './StackCrossSection';
@@ -130,6 +132,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const unreadMailCount = getUnreadMailboxCount(state);
   const pendingBulletinCount = getPendingBulletinCount(state);
   const guidedQuest = getNextGuidedQuest(state);
+  const season = getGameSeason(state.week);
+  const activeDilemma =
+    state.activeCutsceneId === null &&
+    state.pendingWeeklyReportWeek === null &&
+    state.gameOutcome === 'playing'
+      ? getPendingMoralDilemma(state)
+      : null;
 
   // Close dialogue automatically if scene changes
   React.useEffect(() => {
@@ -166,6 +175,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
     bulletinOpen ||
     decorOpen ||
     settingsOpen ||
+    activeDilemma !== null ||
     state.activeCutsceneId !== null ||
     state.pendingWeeklyReportWeek !== null ||
     state.gameOutcome !== 'playing';
@@ -268,6 +278,12 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
               <span className="font-pixel bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
                 W{state.week}
                 {state.endlessMode ? '♾️' : `/${state.maxWeeks}`}
+              </span>
+              <span
+                className="text-[10px] font-bold"
+                style={{ color: season.accent }}
+              >
+                {season.emoji} {season.label}
               </span>
               <span className="flex items-center gap-1 font-mono text-xs font-bold text-amber-200">
                 <PeriodIcon className="h-3.5 w-3.5 text-amber-300" />
@@ -1245,6 +1261,9 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         onClose={() => setSettingsOpen(false)}
         onImportSave={state.importSaveState}
       />
+
+      {/* ================= BRANCHING AI ETHICS & BUSINESS MORAL DILEMMA ================= */}
+      <DilemmaModal dilemma={activeDilemma} onChoose={state.resolveMoralDilemma} />
 
       {/* ================= STARDEW WEEKLY SETTLEMENT REPORT ================= */}
       <WeeklyReportModal

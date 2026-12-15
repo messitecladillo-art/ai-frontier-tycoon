@@ -10,6 +10,7 @@ import {
   type StudioDecorItem,
 } from '@/engine/game/bondsAndDecor';
 import { BULLETIN_COMMISSIONS } from '@/engine/game/bulletinEngine';
+import { MORAL_DILEMMA_EVENTS } from '@/engine/game/dilemmaEvents';
 import { CAFE_CROSSOVERS, getActiveTownFestival } from '@/engine/game/npcSchedule';
 import {
   CAFE_ESPRESSO_PRICE_RMB,
@@ -78,6 +79,7 @@ interface GameActions {
   renameCompanionBot: (name: string) => void;
   petStudioCat: () => void;
   syncAchievements: () => string[];
+  resolveMoralDilemma: (dilemmaId: string, choiceId: string) => { ok: boolean; message: string };
   importSaveState: (raw: Partial<GameState>) => { ok: boolean; message: string };
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
@@ -727,6 +729,38 @@ export const useGameStore = create<GameState & GameActions>()(
         return newly.map((a) => a.id);
       },
 
+      resolveMoralDilemma: (dilemmaId, choiceId) => {
+        const state = get();
+        const ev = MORAL_DILEMMA_EVENTS.find((d) => d.id === dilemmaId);
+        if (!ev) return { ok: false, message: '未找到抉择事件' };
+        if ((state.resolvedDilemmaIds ?? []).includes(dilemmaId)) {
+          return { ok: false, message: '已处理该抉择' };
+        }
+        const choice = ev.choices.find((c) => c.id === choiceId);
+        if (!choice) return { ok: false, message: '无效选项' };
+
+        const nextFriendship = { ...state.friendship };
+        for (const cid of choice.heartBoostIds ?? []) {
+          nextFriendship[cid] = Math.min(5, (nextFriendship[cid] ?? 0) + 1);
+        }
+        if (choice.reputationDelta >= 0) pixelSfx.giftLoved();
+        else pixelSfx.coin();
+
+        set({
+          cashRmb: state.cashRmb + choice.cashDelta,
+          computeCredits: state.computeCredits + choice.creditsDelta,
+          reputation: Math.max(0, Math.min(100, state.reputation + choice.reputationDelta)),
+          friendship: nextFriendship,
+          resolvedDilemmaIds: [...(state.resolvedDilemmaIds ?? []), dilemmaId],
+          latestToast: {
+            id: Date.now(),
+            text: `${ev.emoji} 已做出关键抉择：${choice.label}`,
+            tone: choice.reputationDelta >= 0 ? 'emerald' : 'amber',
+          },
+        });
+        return { ok: true, message: '已记录抉择' };
+      },
+
       importSaveState: (raw) => {
         if (!raw || typeof raw !== 'object' || typeof raw.week !== 'number' || typeof raw.cashRmb !== 'number') {
           return { ok: false, message: '存档 JSON 格式无效（缺少核心字段）' };
@@ -763,6 +797,7 @@ export const useGameStore = create<GameState & GameActions>()(
           botCustomName: raw.botCustomName ?? '小像素 Bot',
           pettedCatToday: false,
           unlockedAchievementIds: raw.unlockedAchievementIds ?? [],
+          resolvedDilemmaIds: raw.resolvedDilemmaIds ?? [],
           claimedFestivalWeeks: raw.claimedFestivalWeeks ?? [],
           seenCafeCrossoverIds: raw.seenCafeCrossoverIds ?? [],
           market: mergedMarket,
@@ -2144,6 +2179,7 @@ export const useGameStore = create<GameState & GameActions>()(
           botCustomName: p.botCustomName ?? '小像素 Bot',
           pettedCatToday: p.pettedCatToday ?? false,
           unlockedAchievementIds: p.unlockedAchievementIds ?? [],
+          resolvedDilemmaIds: p.resolvedDilemmaIds ?? [],
           market: mergedMarket,
         };
       },
