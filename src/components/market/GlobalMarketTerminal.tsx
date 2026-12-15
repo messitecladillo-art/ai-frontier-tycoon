@@ -90,6 +90,17 @@ export const GlobalMarketTerminal: React.FC = () => {
   const [campFilter, setCampFilter] = React.useState<'all' | MarketCamp>('all');
   const [sortBy, setSortBy] = React.useState<'default' | 'holdings' | 'gainers' | 'valuation'>('default');
 
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      useGameStore.getState().setActiveView('world');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const epoch = WORLD_EPOCHS[market.epochIndex] ?? WORLD_EPOCHS[0];
   const globalCapT = getGlobalAiMarketCapTrillionUsd(market);
   const portfolio = getPortfolioSummary(market);

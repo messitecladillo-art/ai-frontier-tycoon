@@ -30,6 +30,15 @@ export const WorkstationModal: React.FC<WorkstationModalProps> = ({
 }) => {
   const [deskTab, setDeskTab] = React.useState<'contracts' | 'workflow' | 'sandbox'>('contracts');
 
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const profile = ROUTE_PROFILES[gameState.route];

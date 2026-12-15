@@ -29,6 +29,16 @@ export const LabsCatalogModal: React.FC<LabsCatalogModalProps> = ({
   onEnterLab,
 }) => {
   const [selectedTerm, setSelectedTerm] = React.useState(AI_JARGON_DECODER[0].term);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const activeJargon =

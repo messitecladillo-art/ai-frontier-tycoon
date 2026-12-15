@@ -1,5 +1,5 @@
 import React from 'react';
-import { CloudRain, Disc3, Film, Heart, History, Pause, Play, RotateCcw, Sparkles, Timer, X } from 'lucide-react';
+import { CloudRain, Disc3, Film, Heart, History, Image as ImageIcon, MapPin, Pause, Play, RotateCcw, Sparkles, Timer, X } from 'lucide-react';
 import {
   ensureAudioUnlocked,
   getCurrentBgmTrack,
@@ -17,6 +17,9 @@ import { CAFE_CROSSOVERS } from '@/engine/game/npcSchedule';
 import { FOUNDER_STORIES, OFFICE_MEMENTOS, STORY_CUTSCENES } from '@/engine/game/storyData';
 import { ALL_COMPANIES } from '@/engine/game/worldData';
 import type { CompanyId, GameState, WorldSceneId } from '@/engine/game/types';
+import { withBase } from '@/engine/world/assetUrl';
+import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
+import { HQ_ATMOSPHERE_PROFILES } from '@/engine/world/hqAtmosphereRenderer';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
 interface MemoryAlbumModalProps {
@@ -50,7 +53,10 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
   onJumpScene,
   onReplayCutscene,
 }) => {
-  const [tab, setTab] = React.useState<'mementos' | 'jukebox' | 'timeline'>(musicFirst?'jukebox':'mementos');
+  const [tab, setTab] = React.useState<'mementos' | 'gallery' | 'jukebox' | 'timeline'>(
+    musicFirst ? 'jukebox' : 'mementos'
+  );
+  const [selectedGalleryId, setSelectedGalleryId] = React.useState<CompanyId>('nvidia');
   const [lockedTrack, setLockedTrack] = React.useState<BgmTrackId | null>(() => getJukeboxOverride());
   const [rainLock, setRainLock] = React.useState<boolean | null>(() => getRainOverride());
   const [pomoPresetMin, setPomoPresetMin] = React.useState<25 | 15 | 5>(25);
@@ -58,6 +64,15 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
   const [pomoRunning, setPomoRunning] = React.useState(false);
   const [pomoSessionsDone, setPomoSessionsDone] = React.useState(0);
   const [voicedCompanyId, setVoicedCompanyId] = React.useState<CompanyId | null>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   React.useEffect(() => {
     if (!pomoRunning) return;
@@ -174,6 +189,16 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
             >
               <Heart className="h-3.5 w-3.5" />
               <span>信物与 6 幕剧情回放</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('gallery')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                tab === 'gallery' ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <ImageIcon className="h-3.5 w-3.5" />
+              <span>🏛️ 14 巨头艺术画廊 ({(gameState.inspectedExhibitIds ?? []).length}/14)</span>
             </button>
             <button
               type="button"
@@ -460,6 +485,118 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
         )}
 
         {/* TAB 3: PERSONAL AI JOURNEY CHRONICLE TIMELINE */}
+        {tab === 'gallery' && (() => {
+          const activeComp =
+            ALL_COMPANIES.find((c) => c.id === selectedGalleryId) ?? ALL_COMPANIES[0];
+          const activeEx = HQ_EXHIBITS[activeComp.id];
+          const activeAtmo = HQ_ATMOSPHERE_PROFILES[activeComp.id];
+          const activeCollected = (gameState.inspectedExhibitIds ?? []).includes(activeEx.id);
+          return (
+            <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+              {/* Highlighted HQ Pixel Art Showcase Lightbox */}
+              <div className="pixel-panel-dark grid gap-4 border-amber-500/40 p-3.5 lg:grid-cols-[1.25fr_1fr]">
+                <div className="relative overflow-hidden border-2 border-slate-700 bg-[#080c1a]">
+                  <img
+                    src={withBase(`/scenes/hq_${activeComp.id}.webp`)}
+                    onError={(e) => {
+                      e.currentTarget.src = withBase(`/scenes/hq_${activeComp.id}.png`);
+                    }}
+                    alt={`${activeComp.name} 专属像素总部内景`}
+                    className="pixelated block aspect-video w-full object-cover"
+                  />
+                  <span
+                    className="font-pixel absolute top-2 left-2 bg-black/80 px-2 py-0.5 text-[10px] font-bold text-white"
+                    style={{ borderLeft: `3px solid ${activeComp.accentColor}` }}
+                  >
+                    {activeEx.hallTitle}
+                  </span>
+                </div>
+                <div className="flex flex-col justify-between space-y-2.5">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-pixel text-[10px] text-cyan-300">
+                        {activeComp.name} · {activeEx.cityTag}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-black ${
+                          activeCollected
+                            ? 'bg-emerald-900/70 text-emerald-200'
+                            : 'bg-amber-900/60 text-amber-200'
+                        }`}
+                      >
+                        {activeCollected ? '✓ 已打卡馆藏' : '✨ 待进馆打卡 (+35⚡)'}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-black text-white">{activeEx.title}</h3>
+                    <p className="text-[11px] text-amber-200/90">{activeEx.subtitle}</p>
+                    <p className="leading-relaxed text-slate-300">{activeEx.trivia}</p>
+                    <div className="border-l-2 border-emerald-400 bg-emerald-950/25 px-2.5 py-1.5 text-[11px] text-emerald-100">
+                      ✨ 动态氛围：{activeAtmo.themeLabel} · 💡 {activeEx.realWorldTakeaway}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onJumpScene(activeComp.id);
+                        onClose();
+                      }}
+                      className="pixel-btn-amber flex items-center gap-1.5 px-4 py-1.5 text-xs font-black cursor-pointer"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      <span>一键瞬移进入「{activeComp.shortName}」大厅</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* 14-HQ Thumbnail Grid */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                {ALL_COMPANIES.map((c) => {
+                  const ex = HQ_EXHIBITS[c.id];
+                  const collected = (gameState.inspectedExhibitIds ?? []).includes(ex.id);
+                  const selected = c.id === activeComp.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedGalleryId(c.id)}
+                      className={`group overflow-hidden border text-left transition-all cursor-pointer ${
+                        selected
+                          ? 'border-amber-400 bg-amber-950/40 ring-1 ring-amber-400'
+                          : collected
+                          ? 'border-emerald-500/50 bg-emerald-950/20 hover:border-emerald-400'
+                          : 'border-slate-800 bg-[#090d1c] hover:border-cyan-400/70'
+                      }`}
+                    >
+                      <img
+                        src={withBase(`/scenes/hq_${c.id}.webp`)}
+                        onError={(e) => {
+                          e.currentTarget.src = withBase(`/scenes/hq_${c.id}.png`);
+                        }}
+                        alt={c.shortName}
+                        loading="lazy"
+                        className="pixelated block aspect-video w-full object-cover"
+                      />
+                      <div className="p-1.5">
+                        <div className="truncate text-[10px] font-black text-white">
+                          {c.shortName}
+                        </div>
+                        <div className="flex items-center justify-between text-[9px] text-slate-400">
+                          <span className="truncate">{c.npcName}</span>
+                          <span className={collected ? 'text-emerald-300' : 'text-amber-300'}>
+                            {collected ? '✓' : '✨'}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
         {tab === 'timeline' && (
           <div className="space-y-3 overflow-y-auto p-4 text-xs">
             <div className="pixel-panel-amber p-3.5">

@@ -146,6 +146,18 @@ test.describe('AI Frontier Tycoon — Real Browser E2E Verification', () => {
     }
     await page.keyboard.press('Escape');
 
+    // 3g. Verify 14-HQ Pixel Art & Exhibit Gallery inside Memory Album [8]
+    await page.keyboard.press('8');
+    await expect(page.getByRole('button', { name: /14 巨头艺术画廊/ })).toBeVisible({ timeout: 5000 });
+    await page.getByRole('button', { name: /14 巨头艺术画廊/ }).click();
+    await expect(page.getByRole('button', { name: /一键瞬移进入/ })).toBeVisible();
+    await page.getByRole('button', { name: /深度求索/ }).click();
+    await page.waitForTimeout(300);
+    if (process.env.CAPTURE_QA_DIR) {
+      await page.screenshot({ path: `${process.env.CAPTURE_QA_DIR}/live_hq_art_gallery.png` });
+    }
+    await page.keyboard.press('Escape');
+
     // 4. Trigger & defeat 3s AI Voice Cloning Anti-Scam Phone Call
     await page.keyboard.press('F9');
     await page.getByRole('button', { name: /触发反诈来电/ }).click();

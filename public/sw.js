@@ -1,5 +1,5 @@
 // Offline-First PWA Service Worker for AI Frontier Tycoon
-const CACHE_NAME = 'ai-frontier-tycoon-cache-v48';
+const CACHE_NAME = 'ai-frontier-tycoon-cache-v50';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

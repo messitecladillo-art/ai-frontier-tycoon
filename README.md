@@ -1,7 +1,16 @@
-# 算力纪元：AI 全球智算漫游记 (v38.0 Complete Engineering Edition · Stardew × To the Moon)
+# 算力纪元：AI 全球智算漫游记 (v50.0 Golden Master Edition · Stardew × To the Moon)
 
-> 🌐 **免安装在线试玩（GitHub Pages）**：`https://messitecladillo-art.github.io/ai-frontier-tycoon/`  
-> 🏫 **教师课堂直达沙盒**：追加 `?mode=classroom&jump=lab3`（或 `lab0`~`lab5` / `market` / `&scene=deepseek`）即可带全班秒进指定实验台或大厂总部；追加 `?debug=1` 或按 `F9` 可呼出 QA 开发者调试台！
+> 🌐 **免安装在线试玩（GitHub Pages）**：https://messitecladillo-art.github.io/ai-frontier-tycoon/  
+> 🏫 **教师课堂直达沙盒**：追加 `?mode=classroom&jump=lab3&scene=deepseek`（支持 `lab0`~`lab5` / `market` / 14 大厂场景）带全班免序章直达；追加 `?challenge=AFT1_...` 自动载入同学/好友六维 PK 成绩单；追加 `?debug=1` 或按 `F9` 呼出 QA 开发者调试台！
+
+## v40.0 – v50.0 Golden Master 旗舰版新增特性总览
+- **✨ 14 座 AI 巨头动态氛围光影 + 自适应三声场 BGM (`hqAtmosphereRenderer`)**：为 14 家巨头总部逐一定制锚定真实像素地标的 60 FPS 微动效（NVL72 液冷绿光扫描、西湖茶烟与 MoE 路由脉冲、巴黎左岸落日尘埃与火焰火星、月之暗面弯月星河、海螺音影与豆包实时频谱、巨像超算液冷涌流等）与夜间主灯光晕，并按建筑气质自动切换 `lab` / `cafe` / `stargaze` 三套氛围 BGM！
+- **🏛️ 记忆相册新增「14 巨头艺术画廊 (`MemoryAlbumModal`)」**：集中赏鉴全部 14 幅 32-bit 星露谷 × 风来之国规格总部原画、展馆氛围标签与馆藏打卡进度，支持高清放大灯箱与一键瞬移进馆！
+- **🚶 活态三区大街与靠近交互偶遇 (`livingTownRenderer`)**：西区硅谷、东区江南、先锋海港新增同规格 64×64 巡游投资人/跨区拜访掌门人、多色立体明暗无人配送小车（带 LIDAR 与夜景大灯）、高空飞艇/无人机/港湾帆船海鸥、电影级 2.4s 场景入场横幅及靠近气泡闲聊！
+- **⚔️ 纯前端零后端「课堂 & 好友六维成绩 PK 看板 (`ClassroomCompareModal`)」**：FNV-1a 防篡改校验的 `AFT1_` 短码与 `?challenge=` URL 自动载入、SVG 六维双多边形雷达对比（内置 4 位标杆榜样 + 最多 12 位同学档案）、教师课堂直链生成器与综合积分榜！
+- **🧪 电脑工作台「实时测一测我的 AI 沙盒 (`LiveModelSandboxPanel`)」**：从前期就能用 6 道高频现实与红队越狱题（商业报价/慢思考算账/4090显存/红队注入/合同防幻觉/反诈咨询）实时检验你在 Lab 0~5 调校的参数，并一键同屏对照「我的当前栈 vs 满配 CS336 旗舰栈」！
+- **🎯 AI 普及中心「真实生活 AI 场景实战派单模拟器 (`AiTaskRouterPanel`)」+ 30 秒黑话人话速查卡 + 周报数据驱动破局顾问 (`weeklyTelemetry`)**：8 道中国人高频日常与职场场景实战选型（含保密合同断网部署、8GB 笔记本 INT4、爸妈看体检单、防假文献综述等），答对即时点亮关联百科！
+- **🏆 30 项成就体系 · 全局 `ESC` 键盘规范 · ESLint 0 错误 0 警告 · 56 套测试 161 项用例 · 245 kB 轻量化主包 · Playwright 真 Chrome 端到端全绿**！
 
 ## v38.0 完整游戏工程地基与 14 座独立总部大升级
 - **🏛️ 彻底杜绝单一化偷懒：14 座全球 AI 巨头全部拥有专属手绘级像素总部内景 + 14 件可交互镇馆之宝 (`public/scenes/hq_*.webp`)**：走进 **NVIDIA**（黑皮衣展柜 + GB200 液冷机柜）、**OpenAI**（旧金山金门大桥红砖 Loft + 星门环）、**Anthropic**（暖橘胡桃木宪法书房）、**Google DeepMind**（伦敦穹顶彩虹棱镜 + AlphaFold 蛋白全息 + AlphaGo 围棋盘）、**Meta**（开源蓝厂羊驼霓虹车库）、**DeepSeek**（杭州西湖江南月洞竹林窗 + 龙井茶席 + MoE 路由屏）、**通义 Qwen**（云谷橙金全息地球仪）、**月之暗面 Kimi**（弯月星空天文馆 + 200 万字晶石书架）、**智谱**（清华红砖黑板 + AutoGLM 多手机测试架）、**豆包**（火山棱镜声纹工坊）、**xAI**（孟菲斯巨人钢厂 + 星舰模型）、**Mistral**（巴黎左岸奥斯曼拱窗与埃菲尔铁塔晚霞 + 可颂咖啡角）、**MiniMax**（上海霓虹声画录音舞台）、**阶跃星辰**（未来主义青金星象穹顶厅），每座大厅都有独立镇馆展品互动（首次打卡 `+35⚡` + 解锁对应百科）！
