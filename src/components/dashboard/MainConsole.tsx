@@ -11,9 +11,11 @@ import {
   Heart,
   Home,
   Lock,
+  Mail,
   Microscope,
   Moon,
   Music,
+  Navigation,
   Rocket,
   RotateCcw,
   Sparkles,
@@ -35,6 +37,10 @@ import {
   TOWN_FESTIVALS,
   type CafeCrossoverScene,
 } from '@/engine/game/npcSchedule';
+import {
+  getNextGuidedQuest,
+  getUnreadMailboxCount,
+} from '@/engine/game/stardewLife';
 import { CONTRACT_CATALOG, ROUTE_PROFILES } from '@/engine/game/scenarios';
 import {
   computePlayerValuation,
@@ -57,6 +63,7 @@ import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
 import { MemoryAlbumModal } from './MemoryAlbumModal';
 import { StackCrossSection } from './StackCrossSection';
+import { CafeBaristaShopModal, MailboxModal } from './StardewLifeModals';
 import { WeeklyReportModal } from './WeeklyReportModal';
 
 interface MainConsoleProps {
@@ -77,6 +84,9 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
   const [activeCrossover, setActiveCrossover] = React.useState<CafeCrossoverScene | null>(null);
   const [crossoverLineIdx, setCrossoverLineIdx] = React.useState(0);
   const [festivalModalOpen, setFestivalModalOpen] = React.useState(false);
+  const [mailboxOpen, setMailboxOpen] = React.useState(false);
+  const [cafeShopOpen, setCafeShopOpen] = React.useState(false);
+  const [questExpanded, setQuestExpanded] = React.useState(true);
 
   const preview = previewWeeklyEconomics(state);
   const profile = ROUTE_PROFILES[state.route];
@@ -107,12 +117,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
   const insideCompany = isCompanyScene(state.currentScene);
   const activeFestival = getActiveTownFestival(state.week);
   const festivalClaimed = state.claimedFestivalWeeks.includes(state.week);
+  const unreadMailCount = getUnreadMailboxCount(state);
+  const guidedQuest = getNextGuidedQuest(state);
 
   // Close dialogue automatically if scene changes
   React.useEffect(() => {
     setTalkingCompanyId(null);
     setActiveCrossover(null);
     setFestivalModalOpen(false);
+    setCafeShopOpen(false);
     if (drawer === 'mission') setDrawer('none');
   }, [state.currentScene]);
 
@@ -137,6 +150,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
     drawer !== 'none' ||
     activeCrossover !== null ||
     festivalModalOpen ||
+    mailboxOpen ||
+    cafeShopOpen ||
     state.activeCutsceneId !== null ||
     state.pendingWeeklyReportWeek !== null ||
     state.gameOutcome !== 'playing';
@@ -154,6 +169,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         onOpenWorkstation={() => setDrawer('workstation')}
         onOpenMementos={() => setDrawer('mementos')}
         onOpenMap={() => setDrawer('map')}
+        onOpenMailbox={() => setMailboxOpen(true)}
+        onOpenCafeShop={() => setCafeShopOpen(true)}
         onTalkToFounder={(cid) => setTalkingCompanyId(cid)}
         onOpenCafeCrossover={(co) => {
           setActiveCrossover(co);
@@ -252,6 +269,41 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
             </span>
           </button>
         )}
+
+        {/* Guided Beginner-Friendly Quest Compass */}
+        <div className="pixel-panel-dark pointer-events-auto max-w-xs bg-[#0b1122]/90 px-2.5 py-2 text-[11px] backdrop-blur-xs">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setQuestExpanded((v) => !v)}
+              className="flex items-center gap-1 text-left font-black text-emerald-300 cursor-pointer"
+            >
+              <Navigation className="h-3 w-3 shrink-0" />
+              <span>{guidedQuest.stageTag}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (guidedQuest.targetModal === 'mailbox') setMailboxOpen(true);
+                else if (guidedQuest.targetModal === 'map') setDrawer('map');
+                else if (guidedQuest.targetModal === 'labs') setDrawer('labs');
+                else if (guidedQuest.targetModal === 'workstation') setDrawer('workstation');
+                else if (guidedQuest.targetModal === 'festival') setFestivalModalOpen(true);
+                else if (guidedQuest.targetScene) state.enterScene(guidedQuest.targetScene);
+                else if (guidedQuest.targetView) state.setActiveView(guidedQuest.targetView);
+              }}
+              className="pixel-btn-emerald px-2 py-0.5 text-[10px] font-black cursor-pointer"
+            >
+              {guidedQuest.actionLabel}
+            </button>
+          </div>
+          {questExpanded && (
+            <div className="mt-1 space-y-0.5">
+              <div className="font-bold text-white">{guidedQuest.title}</div>
+              <div className="text-[10px] leading-snug text-slate-300">{guidedQuest.detail}</div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ================= DIEGETIC STARDEW-STYLE TOP-RIGHT HOTBAR ================= */}
@@ -304,6 +356,17 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         >
           <Heart className="h-3.5 w-3.5 text-rose-400" />
           <span>信物({state.unlockedMementos.length}/14)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMailboxOpen(true)}
+          className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-black cursor-pointer ${
+            unreadMailCount > 0 ? 'pixel-btn-amber' : 'pixel-btn text-slate-200'
+          }`}
+        >
+          <Mail className="h-3.5 w-3.5" />
+          <span>信箱{unreadMailCount > 0 ? `(${unreadMailCount})` : ''}</span>
         </button>
 
         <button
@@ -371,6 +434,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
           gameState={state}
           onClose={() => setTalkingCompanyId(null)}
           onChatHeart={state.chatWithFounder}
+          onGiveGift={state.giveGiftToFounder}
           onOpenMissionModal={() => {
             if (!insideCompany) {
               const target = talkingCompanyId;
@@ -1013,6 +1077,22 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
           setDrawer('none');
           state.triggerCutscene(cid);
         }}
+      />
+
+      {/* ================= STARDEW MAILBOX & CAFE BARISTA SHOP ================= */}
+      <MailboxModal
+        open={mailboxOpen}
+        gameState={state}
+        onClose={() => setMailboxOpen(false)}
+        onClaimLetter={state.claimMailboxLetter}
+      />
+
+      <CafeBaristaShopModal
+        open={cafeShopOpen}
+        gameState={state}
+        onClose={() => setCafeShopOpen(false)}
+        onBuyGift={state.buyGiftAtCafe}
+        onDrinkEspresso={state.drinkCafeEspresso}
       />
 
       {/* ================= STARDEW WEEKLY SETTLEMENT REPORT ================= */}

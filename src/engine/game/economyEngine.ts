@@ -101,6 +101,10 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     activeCutsceneId: null,
     claimedFestivalWeeks: [],
     seenCafeCrossoverIds: [],
+    claimedMailIds: [],
+    giftInventory: {},
+    giftedThisWeekIds: [],
+    answeredQuizIds: [],
 
     stack: createInitialStack(),
     market: createInitialVirtualMarket(),
@@ -543,6 +547,7 @@ export function advanceWeekPure(state: GameState): GameState {
     wateredPlantToday: false,
     pettedBotToday: false,
     chattedThisWeekIds: [],
+    giftedThisWeekIds: [],
     market: updatedMarket,
     financialHistory: [...state.financialHistory, enrichedReport],
     activeCrisisModalId: gameOutcome === 'playing' && nextCrisis ? nextCrisis.id : null,

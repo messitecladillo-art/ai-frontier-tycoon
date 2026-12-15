@@ -1,6 +1,7 @@
 import React from 'react';
 import { Cpu, Gift, Heart, Microscope, Sparkles, Target, X } from 'lucide-react';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
+import { GIFT_CATALOG, type GiftId } from '@/engine/game/stardewLife';
 import { FOUNDER_STORIES, OFFICE_MEMENTOS } from '@/engine/game/storyData';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, GameState, LabId } from '@/engine/game/types';
@@ -11,6 +12,10 @@ interface RpgDialogueBoxProps {
   gameState: GameState;
   onClose: () => void;
   onChatHeart: (companyId: CompanyId) => { heartsAfter: number; gainedHeart: boolean };
+  onGiveGift: (
+    companyId: CompanyId,
+    giftId: GiftId
+  ) => { ok: boolean; tier?: 'loved' | 'liked'; reactionLine: string; heartsAfter: number };
   onOpenMissionModal: () => void;
   onClaimPerk: (companyId: CompanyId) => void;
   onEnterLab: (lab: LabId) => void;
@@ -21,6 +26,7 @@ export const RpgDialogueBox: React.FC<RpgDialogueBoxProps> = ({
   gameState,
   onClose,
   onChatHeart,
+  onGiveGift,
   onOpenMissionModal,
   onClaimPerk,
   onEnterLab,
@@ -30,6 +36,9 @@ export const RpgDialogueBox: React.FC<RpgDialogueBoxProps> = ({
   const memento = OFFICE_MEMENTOS[companyId];
   const hearts = gameState.friendship[companyId] ?? 0;
   const alreadyChatted = gameState.chattedThisWeekIds.includes(companyId);
+  const alreadyGifted = (gameState.giftedThisWeekIds ?? []).includes(companyId);
+  const ownedGifts = GIFT_CATALOG.filter((g) => (gameState.giftInventory?.[g.id] ?? 0) > 0);
+  const [giftTrayOpen, setGiftTrayOpen] = React.useState(false);
   const taskDone = gameState.completedAppTaskIds.includes(company.appTask.id);
   const perkClaimed = company.perk ? gameState.claimedPerkIds.includes(company.perk.id) : true;
   const companyAsset = gameState.market.companies[companyId];
@@ -130,6 +139,39 @@ export const RpgDialogueBox: React.FC<RpgDialogueBoxProps> = ({
               </div>
             </div>
 
+            {/* Optional Inline Gift Tray */}
+            {giftTrayOpen && (
+              <div className="pixel-panel-dark flex flex-wrap items-center gap-2 p-2.5 text-xs">
+                {alreadyGifted ? (
+                  <span className="text-slate-400">
+                    这周已经送过「{company.npcName}」礼物啦，下周再来吧！
+                  </span>
+                ) : ownedGifts.length === 0 ? (
+                  <span className="text-amber-200">
+                    背包暂无礼物 —— 去「☕ 星光 AI 咖啡馆」吧台挑选小礼物，送出最爱可立涨 ♥+2！
+                  </span>
+                ) : (
+                  ownedGifts.map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => {
+                        const res = onGiveGift(companyId, g.id);
+                        setCurrentText(res.reactionLine);
+                        setGiftTrayOpen(false);
+                      }}
+                      className="pixel-btn-amber flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                    >
+                      <span>{g.emoji}</span>
+                      <span>
+                        {g.name} (×{gameState.giftInventory[g.id]})
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+
             {/* RPG Dialogue Choices */}
             <div className="flex flex-wrap gap-2">
               <button
@@ -140,6 +182,17 @@ export const RpgDialogueBox: React.FC<RpgDialogueBoxProps> = ({
                 <Heart className="h-3.5 w-3.5 text-rose-400" />
                 <span>
                   {alreadyChatted ? '听听他的幕后心声' : '深入聊聊 AI 故事 (好感 ♥+1)'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setGiftTrayOpen((v) => !v)}
+                className="pixel-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
+              >
+                <Gift className="h-3.5 w-3.5 text-amber-400" />
+                <span>
+                  送礼物{ownedGifts.length > 0 ? ` (${ownedGifts.reduce((s, g) => s + (gameState.giftInventory[g.id] ?? 0), 0)})` : ''}
                 </span>
               </button>
 

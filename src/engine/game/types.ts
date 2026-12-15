@@ -187,6 +187,10 @@ export interface GameState {
   activeCutsceneId: string | null;
   claimedFestivalWeeks: number[];
   seenCafeCrossoverIds: string[];
+  claimedMailIds: string[];
+  giftInventory: Partial<Record<string, number>>;
+  giftedThisWeekIds: CompanyId[];
+  answeredQuizIds: string[];
 
   stack: AIStackState;
   market: VirtualMarketState;

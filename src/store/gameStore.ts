@@ -4,6 +4,14 @@ import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
 import { CAFE_CROSSOVERS, getActiveTownFestival } from '@/engine/game/npcSchedule';
+import {
+  CAFE_ESPRESSO_PRICE_RMB,
+  CAFE_ESPRESSO_STAMINA,
+  evaluateGiftReaction,
+  GIFT_BY_ID,
+  MAILBOX_LETTERS,
+  type GiftId,
+} from '@/engine/game/stardewLife';
 import { OFFICE_MEMENTOS } from '@/engine/game/storyData';
 import {
   advanceWeekPure,
@@ -49,6 +57,15 @@ interface GameActions {
   sleepInBedToAdvanceWeek: () => void;
   claimTownFestivalReward: () => { ok: boolean; message: string };
   watchCafeCrossover: (crossoverId: string) => { ok: boolean; firstTime: boolean };
+  claimMailboxLetter: (letterId: string) => { ok: boolean; message: string };
+  buyGiftAtCafe: (giftId: GiftId) => { ok: boolean; message: string };
+  drinkCafeEspresso: () => { ok: boolean; message: string };
+  giveGiftToFounder: (
+    companyId: CompanyId,
+    giftId: GiftId
+  ) => { ok: boolean; tier?: 'loved' | 'liked'; reactionLine: string; heartsAfter: number };
+  recordQuizAnswer: (questionId: string, rewardCredits: number) => { firstTime: boolean };
+  importSaveState: (raw: Partial<GameState>) => { ok: boolean; message: string };
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
   dismissCrisisModal: () => void;
@@ -405,6 +422,192 @@ export const useGameStore = create<GameState & GameActions>()(
           },
         });
         return { ok: true, firstTime: true };
+      },
+
+      claimMailboxLetter: (letterId) => {
+        const state = get();
+        const mail = MAILBOX_LETTERS.find((m) => m.id === letterId);
+        if (!mail || !mail.condition(state)) {
+          return { ok: false, message: '该信件尚未寄达' };
+        }
+        if (state.claimedMailIds.includes(letterId)) {
+          return { ok: false, message: '信件附件已查收' };
+        }
+        pixelSfx.coin();
+        const nextInv = { ...state.giftInventory };
+        if (mail.rewardGiftId) {
+          nextInv[mail.rewardGiftId] = (nextInv[mail.rewardGiftId] ?? 0) + 1;
+        }
+        const rewardParts: string[] = [];
+        if (mail.rewardCashRmb) rewardParts.push(`+¥${mail.rewardCashRmb.toLocaleString()}`);
+        if (mail.rewardCredits) rewardParts.push(`+${mail.rewardCredits}⚡`);
+        if (mail.rewardGiftId) {
+          const g = GIFT_BY_ID[mail.rewardGiftId];
+          rewardParts.push(`${g.emoji}${g.name} ×1`);
+        }
+        set({
+          cashRmb: state.cashRmb + (mail.rewardCashRmb ?? 0),
+          computeCredits: state.computeCredits + (mail.rewardCredits ?? 0),
+          giftInventory: nextInv,
+          claimedMailIds: [...state.claimedMailIds, letterId],
+          latestToast: {
+            id: Date.now(),
+            text: `📬 已收下「${mail.senderName}」的来信心意：${rewardParts.join(' · ')}`,
+            tone: 'amber',
+          },
+        });
+        return { ok: true, message: '已查收' };
+      },
+
+      buyGiftAtCafe: (giftId) => {
+        const state = get();
+        const gift = GIFT_BY_ID[giftId];
+        if (!gift) return { ok: false, message: '未找到礼物' };
+        if (state.cashRmb < gift.priceRmb) {
+          pixelSfx.error();
+          return { ok: false, message: `现金不足（需要 ¥${gift.priceRmb}）` };
+        }
+        pixelSfx.coin();
+        set({
+          cashRmb: state.cashRmb - gift.priceRmb,
+          giftInventory: {
+            ...state.giftInventory,
+            [giftId]: (state.giftInventory[giftId] ?? 0) + 1,
+          },
+          latestToast: {
+            id: Date.now(),
+            text: `🎁 购入「${gift.emoji} ${gift.name}」！去拜访大厂掌门人送礼可快速拉满好感！`,
+            tone: 'amber',
+          },
+        });
+        return { ok: true, message: '购买成功' };
+      },
+
+      drinkCafeEspresso: () => {
+        const state = get();
+        if (state.cashRmb < CAFE_ESPRESSO_PRICE_RMB) {
+          pixelSfx.error();
+          return { ok: false, message: `现金不足（需要 ¥${CAFE_ESPRESSO_PRICE_RMB}）` };
+        }
+        pixelSfx.waterPlant();
+        const nextStamina = Math.min(100, state.stamina + CAFE_ESPRESSO_STAMINA);
+        set({
+          cashRmb: state.cashRmb - CAFE_ESPRESSO_PRICE_RMB,
+          stamina: nextStamina,
+          timeOfDayMinutes: Math.min(1410, state.timeOfDayMinutes + 15),
+          latestToast: {
+            id: Date.now(),
+            text: `☕ 喝下一杯星光手冲美式！精力恢复至 ${nextStamina}/100！`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '提神成功' };
+      },
+
+      giveGiftToFounder: (companyId, giftId) => {
+        const state = get();
+        const ownedQty = state.giftInventory[giftId] ?? 0;
+        const prevHearts = state.friendship[companyId] ?? 0;
+        if (ownedQty <= 0) {
+          return { ok: false, reactionLine: '背包里没有这件礼物，去星光咖啡馆吧台买一件吧！', heartsAfter: prevHearts };
+        }
+        if (state.giftedThisWeekIds.includes(companyId)) {
+          return {
+            ok: false,
+            reactionLine: '这周已经送过他礼物啦，下周再来续缘吧！',
+            heartsAfter: prevHearts,
+          };
+        }
+        const reaction = evaluateGiftReaction(companyId, giftId);
+        const nextHearts = Math.min(5, prevHearts + reaction.heartsDelta);
+        const nextInv = { ...state.giftInventory, [giftId]: ownedQty - 1 };
+        if ((nextInv[giftId] ?? 0) <= 0) delete nextInv[giftId];
+
+        if (reaction.tier === 'loved') pixelSfx.levelUp();
+        else pixelSfx.heartUp();
+
+        set({
+          giftInventory: nextInv,
+          friendship: { ...state.friendship, [companyId]: nextHearts },
+          giftedThisWeekIds: [...state.giftedThisWeekIds, companyId],
+          computeCredits: state.computeCredits + reaction.creditsBonus,
+          reputation: Math.min(100, state.reputation + (reaction.tier === 'loved' ? 3 : 1)),
+          latestToast: {
+            id: Date.now(),
+            text:
+              reaction.tier === 'loved'
+                ? `💖 命中「${COMPANY_SCENES[companyId].npcName}」最爱礼物！好感 +${reaction.heartsDelta}♥ (${nextHearts}/5) · 回赠 +${reaction.creditsBonus}⚡！`
+                : `🎁 赠礼成功！好感 +1♥ (${nextHearts}/5) · 回赠 +${reaction.creditsBonus}⚡`,
+            tone: reaction.tier === 'loved' ? 'amber' : 'emerald',
+          },
+        });
+        return {
+          ok: true,
+          tier: reaction.tier,
+          reactionLine: reaction.reactionLine,
+          heartsAfter: nextHearts,
+        };
+      },
+
+      recordQuizAnswer: (questionId, rewardCredits) => {
+        const state = get();
+        if (state.answeredQuizIds.includes(questionId)) {
+          return { firstTime: false };
+        }
+        pixelSfx.coin();
+        set({
+          answeredQuizIds: [...state.answeredQuizIds, questionId],
+          computeCredits: state.computeCredits + rewardCredits,
+          reputation: Math.min(100, state.reputation + 1),
+          latestToast: {
+            id: Date.now(),
+            text: `🧠 认知辟谣闯关答对！算力积分 +${rewardCredits}⚡`,
+            tone: 'emerald',
+          },
+        });
+        return { firstTime: true };
+      },
+
+      importSaveState: (raw) => {
+        if (!raw || typeof raw !== 'object' || typeof raw.week !== 'number' || typeof raw.cashRmb !== 'number') {
+          return { ok: false, message: '存档 JSON 格式无效（缺少核心字段）' };
+        }
+        const base = createInitialGameState(raw.route === 'enterprise' ? 'enterprise' : 'grad', true);
+        const fallbackMarket = createInitialVirtualMarket();
+        const mergedMarket = raw.market?.companies
+          ? {
+              ...fallbackMarket,
+              ...raw.market,
+              shortPositions: raw.market.shortPositions ?? {},
+              gpuFutures: raw.market.gpuFutures ?? [],
+              datacenterRegion: raw.market.datacenterRegion ?? 'east',
+              capital: { ...fallbackMarket.capital, ...(raw.market.capital ?? {}) },
+              ownModel: { ...fallbackMarket.ownModel, ...(raw.market.ownModel ?? {}) },
+              negotiation: { ...fallbackMarket.negotiation, ...(raw.market.negotiation ?? {}) },
+            }
+          : fallbackMarket;
+        pixelSfx.levelUp();
+        set({
+          ...base,
+          ...raw,
+          started: true,
+          activeView: 'world',
+          pendingWeeklyReportWeek: null,
+          activeCutsceneId: null,
+          claimedMailIds: raw.claimedMailIds ?? [],
+          giftInventory: raw.giftInventory ?? {},
+          giftedThisWeekIds: raw.giftedThisWeekIds ?? [],
+          answeredQuizIds: raw.answeredQuizIds ?? [],
+          claimedFestivalWeeks: raw.claimedFestivalWeeks ?? [],
+          seenCafeCrossoverIds: raw.seenCafeCrossoverIds ?? [],
+          market: mergedMarket,
+          latestToast: {
+            id: Date.now(),
+            text: `💾 已成功恢复第 ${raw.week} 周存档「${raw.companyName ?? base.companyName}」！`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '导入成功' };
       },
 
       setActiveView: (view) => {
@@ -1766,6 +1969,10 @@ export const useGameStore = create<GameState & GameActions>()(
           activeCutsceneId: null,
           claimedFestivalWeeks: p.claimedFestivalWeeks ?? [],
           seenCafeCrossoverIds: p.seenCafeCrossoverIds ?? [],
+          claimedMailIds: p.claimedMailIds ?? [],
+          giftInventory: p.giftInventory ?? {},
+          giftedThisWeekIds: p.giftedThisWeekIds ?? [],
+          answeredQuizIds: p.answeredQuizIds ?? [],
           market: mergedMarket,
         };
       },

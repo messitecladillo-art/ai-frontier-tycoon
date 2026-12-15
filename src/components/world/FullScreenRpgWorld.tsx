@@ -6,6 +6,7 @@ import {
   getPlazaVisitors,
   type CafeCrossoverScene,
 } from '@/engine/game/npcSchedule';
+import { getUnreadMailboxCount } from '@/engine/game/stardewLife';
 import { FOUNDER_STORIES } from '@/engine/game/storyData';
 import {
   COMPANY_SCENES,
@@ -83,6 +84,8 @@ interface FullScreenRpgWorldProps {
   onOpenWorkstation: () => void;
   onOpenMementos: () => void;
   onOpenMap: () => void;
+  onOpenMailbox: () => void;
+  onOpenCafeShop: () => void;
   onTalkToFounder: (companyId: CompanyId) => void;
   onOpenCafeCrossover: (crossover: CafeCrossoverScene) => void;
   onOpenFestivalStage: () => void;
@@ -110,6 +113,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   onOpenWorkstation,
   onOpenMementos,
   onOpenMap,
+  onOpenMailbox,
+  onOpenCafeShop,
   onTalkToFounder,
   onOpenCafeCrossover,
   onOpenFestivalStage,
@@ -340,10 +345,23 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             action: onOpenMarket,
           },
           {
+            id: 'mailbox',
+            x: 222,
+            y: 326,
+            rx: 42,
+            ry: 24,
+            label:
+              getUnreadMailboxCount(gs) > 0
+                ? `📬 拆开门口信箱 (${getUnreadMailboxCount(gs)} 封未读来信！)`
+                : '📬 查看门口信箱（小镇来信）',
+            accent: '#fbbf24',
+            action: onOpenMailbox,
+          },
+          {
             id: 'exit_town',
             x: 320,
             y: 332,
-            rx: 68,
+            rx: 56,
             ry: 24,
             label: '🚪 出门前往小镇（三区快轨 / 咖啡馆 / 喷泉广场）',
             accent: '#fbbf24',
@@ -421,6 +439,16 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       if (scene === 'starlight_cafe') {
         const crossovers = getActiveCafeCrossovers(gs.week, gs.timeOfDayMinutes);
         return [
+          {
+            id: 'cafe_barista',
+            x: 320,
+            y: 210,
+            rx: 76,
+            ry: 36,
+            label: '☕ 星光吧台（手冲美式提神 / 购入掌门人最爱礼物）',
+            accent: '#f59e0b',
+            action: onOpenCafeShop,
+          },
           ...crossovers.map((co, idx) => ({
             id: `cafe_table_${idx}`,
             x: idx === 0 ? 156 : 496,
@@ -545,7 +573,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       onEnterLab,
       onEnterScene,
       onOpenCafeCrossover,
+      onOpenCafeShop,
       onOpenFestivalStage,
+      onOpenMailbox,
       onOpenMap,
       onOpenMarket,
       onOpenMementos,
@@ -740,6 +770,12 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       // 2. Scene-Specific Dynamic Props / Tickers / Trophy Shelf
       if (gs.currentScene === 'home') {
         drawHomeDynamicOverlays(ctx, gs, now, hitSpot?.id ?? null);
+        // Stardew pulsing unread letter alert right beside the front doormat
+        const unreadMail = getUnreadMailboxCount(gs);
+        if (unreadMail > 0 && !blockedRef.current) {
+          const bob = Math.round(Math.sin(now / 260) * 3);
+          drawSpeechBubble(ctx, 222, 294 + bob, `📬 ${unreadMail} 封未读来信!`, '#fbbf24');
+        }
       } else if (onStreet) {
         const distKey =
           gs.currentScene === 'street_west'
@@ -799,6 +835,9 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
           });
         });
       } else if (gs.currentScene === 'starlight_cafe') {
+        if (!blockedRef.current) {
+          drawSpeechBubble(ctx, 320, 146, '☕ 吧台：手冲提神 / 购掌门人礼物', '#f59e0b');
+        }
         // Living Stardew Evening Cafe Crossover Duos seated right at the two candlelit tables!
         const crossovers = getActiveCafeCrossovers(gs.week, gs.timeOfDayMinutes);
         crossovers.forEach((co, idx) => {
