@@ -73,6 +73,9 @@ import { StackCrossSection } from './StackCrossSection';
 import { CafeBaristaShopModal, MailboxModal } from './StardewLifeModals';
 import { WeeklyReportModal } from './WeeklyReportModal';
 
+const AiEcosystemGraph = React.lazy(() =>
+  import('./AiEcosystemGraph').then((m) => ({ default: m.AiEcosystemGraph }))
+);
 const ArenaBattleModal = React.lazy(() =>
   import('./ArenaBattleModal').then((m) => ({ default: m.ArenaBattleModal }))
 );
@@ -117,6 +120,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
   const [decorOpen, setDecorOpen] = React.useState(false);
   const [tutorOpen, setTutorOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [mapViewMode, setMapViewMode] = React.useState<'grid' | 'graph'>('grid');
   const [questExpanded, setQuestExpanded] = React.useState(true);
 
   const preview = previewWeeklyEconomics(state);
@@ -916,10 +920,30 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
       {drawer === 'map' && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
           <div className="pixel-panel max-h-[88vh] w-full max-w-5xl overflow-y-auto p-4">
-            <div className="mb-3 flex items-center justify-between border-b border-slate-800 pb-2">
-              <div className="flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Compass className="h-4 w-4 text-cyan-400" />
-                <h3 className="text-sm font-black text-white">全球智算三区快轨地图（点击直达）</h3>
+                <h3 className="text-sm font-black text-white">全球智算三区快轨地图 &amp; AI 产业链星图</h3>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMapViewMode('grid')}
+                    className={`px-2 py-0.5 text-[11px] font-bold cursor-pointer ${
+                      mapViewMode === 'grid' ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+                    }`}
+                  >
+                    🗺️ 三区快轨
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMapViewMode('graph')}
+                    className={`px-2 py-0.5 text-[11px] font-bold cursor-pointer ${
+                      mapViewMode === 'graph' ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
+                    }`}
+                  >
+                    🕸️ 产业链星图
+                  </button>
+                </div>
               </div>
               <button
                 type="button"
@@ -1011,44 +1035,58 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
               </button>
             </div>
 
-            {[
-              { title: '西区 · 硅谷算力大道', list: WEST_COMPANIES, cls: 'text-sky-300' },
-              { title: '东区 · 东方智算大道', list: EAST_COMPANIES, cls: 'text-amber-300' },
-              { title: '先锋区 · 超算与多模态港', list: FRONTIER_COMPANIES, cls: 'text-teal-300' },
-            ].map((group) => (
-              <div key={group.title} className="mb-3">
-                <div className={`mb-1.5 text-xs font-black ${group.cls}`}>{group.title}</div>
-                <div className="grid gap-2 sm:grid-cols-5">
-                  {group.list.map((c) => {
-                    const done = state.completedAppTaskIds.includes(c.appTask.id);
-                    const hearts = state.friendship[c.id] ?? 0;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setDrawer('none');
-                          state.enterScene(c.id);
-                        }}
-                        className={`flex flex-col items-center p-2 text-center cursor-pointer ${
-                          done ? 'pixel-panel-emerald' : 'pixel-panel-dark hover:border-cyan-400'
-                        }`}
-                      >
-                        <PixelSpritePortrait character={c.npcSprite} size={46} animateWalk />
-                        <div className="mt-1 text-xs font-black text-white">{c.shortName}</div>
-                        <div className="text-[10px] text-slate-400">{c.npcName}</div>
-                        <div className="mt-0.5 text-[10px]">
-                          <span className={done ? 'text-emerald-300' : 'text-amber-300'}>
-                            {done ? '✓ 已通关' : '! 待委托'}
-                          </span>
-                          {hearts > 0 && <span className="ml-1 text-rose-400">{hearts}♥</span>}
-                        </div>
-                      </button>
-                    );
-                  })}
+            {mapViewMode === 'graph' ? (
+              <React.Suspense
+                fallback={<div className="py-12 text-center text-xs text-cyan-300">正在加载星图...</div>}
+              >
+                <AiEcosystemGraph
+                  gameState={state}
+                  onJumpScene={(s) => {
+                    setDrawer('none');
+                    state.enterScene(s);
+                  }}
+                />
+              </React.Suspense>
+            ) : (
+              [
+                { title: '西区 · 硅谷算力大道', list: WEST_COMPANIES, cls: 'text-sky-300' },
+                { title: '东区 · 东方智算大道', list: EAST_COMPANIES, cls: 'text-amber-300' },
+                { title: '先锋区 · 超算与多模态港', list: FRONTIER_COMPANIES, cls: 'text-teal-300' },
+              ].map((group) => (
+                <div key={group.title} className="mb-3">
+                  <div className={`mb-1.5 text-xs font-black ${group.cls}`}>{group.title}</div>
+                  <div className="grid gap-2 sm:grid-cols-5">
+                    {group.list.map((c) => {
+                      const done = state.completedAppTaskIds.includes(c.appTask.id);
+                      const hearts = state.friendship[c.id] ?? 0;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setDrawer('none');
+                            state.enterScene(c.id);
+                          }}
+                          className={`flex flex-col items-center p-2 text-center cursor-pointer ${
+                            done ? 'pixel-panel-emerald' : 'pixel-panel-dark hover:border-cyan-400'
+                          }`}
+                        >
+                          <PixelSpritePortrait character={c.npcSprite} size={46} animateWalk />
+                          <div className="mt-1 text-xs font-black text-white">{c.shortName}</div>
+                          <div className="text-[10px] text-slate-400">{c.npcName}</div>
+                          <div className="mt-0.5 text-[10px]">
+                            <span className={done ? 'text-emerald-300' : 'text-amber-300'}>
+                              {done ? '✓ 已通关' : '! 待委托'}
+                            </span>
+                            {hearts > 0 && <span className="ml-1 text-rose-400">{hearts}♥</span>}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}
