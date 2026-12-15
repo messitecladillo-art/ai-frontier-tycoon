@@ -1,6 +1,17 @@
 import React from 'react';
-import { ChevronDown, ChevronUp, Lightbulb } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Lightbulb } from 'lucide-react';
+import { pixelSfx } from '@/engine/audio/pixelSfx';
 import type { LabId } from '@/engine/game/types';
+import { useGameStore } from '@/store/gameStore';
+
+const LAB_COURSE_STEPS: Array<{ id: LabId; short: string }> = [
+  { id: 'lab0', short: 'Lab 0 采样' },
+  { id: 'lab1', short: 'Lab 1 分词微模' },
+  { id: 'lab2', short: 'Lab 2 语料RAG' },
+  { id: 'lab3', short: 'Lab 3 显存缩放' },
+  { id: 'lab4', short: 'Lab 4 对齐GRPO' },
+  { id: 'lab5', short: 'Lab 5 智能体' },
+];
 
 interface LabBridgeCopy {
   metaphorTitle: string;
@@ -56,10 +67,80 @@ const LAB_BRIDGE_DATA: Record<LabId, LabBridgeCopy> = {
 
 export const LabBeginnerBridge: React.FC<{ labId: LabId }> = ({ labId }) => {
   const [open, setOpen] = React.useState(true);
+  const completedLabs = useGameStore((s) => s.completedLabs);
+  const setActiveView = useGameStore((s) => s.setActiveView);
   const copy = LAB_BRIDGE_DATA[labId];
+  const currentIdx = LAB_COURSE_STEPS.findIndex((s) => s.id === labId);
+  const nextStep = currentIdx >= 0 && currentIdx < LAB_COURSE_STEPS.length - 1
+    ? LAB_COURSE_STEPS[currentIdx + 1]
+    : null;
+
+  // Wave 29: Press Escape (when not typing in inputs) to return to the pixel street cleanly!
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !(document.activeElement instanceof HTMLInputElement) &&
+        !(document.activeElement instanceof HTMLTextAreaElement)
+      ) {
+        setActiveView('world');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setActiveView]);
 
   return (
-    <div className="pixel-panel-cyan bg-[#0c1629]/95 px-4 py-2.5 text-xs">
+    <div className="space-y-2">
+      {/* Wave 29: Seamless 6-Lab Stanford CS336 Course Stepper */}
+      <div className="pixel-panel-dark flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {LAB_COURSE_STEPS.map((step) => {
+            const active = step.id === labId;
+            const done = completedLabs[step.id];
+            return (
+              <button
+                key={step.id}
+                type="button"
+                onClick={() => {
+                  if (!active) {
+                    pixelSfx.door();
+                    setActiveView(step.id);
+                  }
+                }}
+                className={`flex items-center gap-1 border px-2 py-1 font-bold transition cursor-pointer ${
+                  active
+                    ? 'border-amber-300 bg-amber-500/25 text-amber-200'
+                    : done
+                    ? 'border-emerald-500/45 bg-emerald-950/35 text-emerald-300 hover:border-emerald-300'
+                    : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-cyan-400'
+                }`}
+              >
+                {done && <CheckCircle2 className="h-3 w-3 text-emerald-400" />}
+                <span>{step.short}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-2">
+          {nextStep && (
+            <button
+              type="button"
+              onClick={() => {
+                pixelSfx.door();
+                setActiveView(nextStep.id);
+              }}
+              className="pixel-btn-cyan flex items-center gap-1 px-2.5 py-1 text-[10px] font-black cursor-pointer"
+            >
+              <span>下一课：{nextStep.short}</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
+          )}
+          <span className="hidden font-mono text-[10px] text-slate-500 sm:inline">ESC 返回街区</span>
+        </div>
+      </div>
+
+      <div className="pixel-panel-cyan bg-[#0c1629]/95 px-4 py-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -95,6 +176,7 @@ export const LabBeginnerBridge: React.FC<{ labId: LabId }> = ({ labId }) => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

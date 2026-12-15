@@ -1,5 +1,10 @@
 import React from 'react';
-import { ArrowLeft, CheckCircle2, Cpu, Flame, Gauge, Scale, TrendingDown } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Cpu, Flame, Gauge, Scale, TrendingDown, Zap } from 'lucide-react';
+import {
+  AI_WORKLOAD_ENERGY_SPECS,
+  calculateAiEnergyImpact,
+  type AiWorkloadKind,
+} from '@/engine/ai/aiEnergySim';
 import {
   calculateVramBreakdown,
   compareDenseVsMoe,
@@ -30,6 +35,12 @@ export const Lab3VramDeploy: React.FC = () => {
   const moeTotalExperts = 16;
   const [homeDeviceId, setHomeDeviceId] = React.useState(REAL_HOME_DEVICES[2].id);
   const [copiedCmd, setCopiedCmd] = React.useState<string | null>(null);
+  const [energyKind, setEnergyKind] = React.useState<AiWorkloadKind>('text_chat');
+  const [energyCount, setEnergyCount] = React.useState<number>(100);
+  const energyImpact = React.useMemo(
+    () => calculateAiEnergyImpact(energyKind, energyCount),
+    [energyKind, energyCount]
+  );
   const homeCompat = React.useMemo(
     () => evaluateHomeDeviceLocalModels(homeDeviceId),
     [homeDeviceId]
@@ -532,6 +543,96 @@ export const Lab3VramDeploy: React.FC = () => {
               </div>
             );
           })}
+        </div>
+      </div>
+
+      {/* Wave 29: Real-World AI Energy, Electricity Bill & Everyday Analogy Calculator */}
+      <div className="pixel-panel-emerald space-y-3 p-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="flex items-center gap-1.5 text-sm font-black text-emerald-200">
+              <Zap className="h-4 w-4 text-amber-300" />
+              ⚡ 算力能耗与电费真相换算器（问 AI 一次到底耗几度电？）
+            </h3>
+            <p className="mt-0.5 text-[11px] text-slate-300">
+              网传“问一次 AI 就喝干一瓶矿泉水”是真的吗？切场景拉次数，用手机充电、烧热水、吹空调算清真实耗电与家用电费！
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 font-mono">
+            {[1, 50, 100, 1000].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setEnergyCount(preset)}
+                className={`px-2 py-1 text-[11px] font-black cursor-pointer ${
+                  energyCount === preset ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
+                }`}
+              >
+                {preset} 次
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {AI_WORKLOAD_ENERGY_SPECS.map((spec) => {
+            const active = spec.id === energyKind;
+            return (
+              <button
+                key={spec.id}
+                type="button"
+                onClick={() => setEnergyKind(spec.id)}
+                className={`border-2 p-2.5 text-left transition cursor-pointer ${
+                  active
+                    ? 'border-amber-300 bg-slate-900'
+                    : 'border-slate-700 bg-slate-950/75 hover:border-emerald-400/50'
+                }`}
+              >
+                <div className="font-black text-white">{spec.name}</div>
+                <div className="mt-1 font-mono text-[10px] font-bold text-cyan-300">{spec.badge}</div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="pixel-panel-dark p-2.5 text-center">
+            <div className="text-[10px] text-slate-400">总耗电量 ({energyImpact.count} 次)</div>
+            <div className="font-mono mt-0.5 text-base font-black text-amber-300">
+              {energyImpact.totalWh >= 1000
+                ? `${energyImpact.totalKwh} 度 (kWh)`
+                : `${energyImpact.totalWh} Wh`}
+            </div>
+            <div className="text-[10px] text-emerald-300">
+              约合民用电费 ¥{energyImpact.homeElectricityBillRmb.toFixed(3)}
+            </div>
+          </div>
+          <div className="pixel-panel-dark p-2.5 text-center">
+            <div className="text-[10px] text-slate-400">📱 等效智能手机满充</div>
+            <div className="font-mono mt-0.5 text-base font-black text-cyan-300">
+              {energyImpact.phoneCharges} 次
+            </div>
+            <div className="text-[10px] text-slate-400">按 15 Wh / 台估算</div>
+          </div>
+          <div className="pixel-panel-dark p-2.5 text-center">
+            <div className="text-[10px] text-slate-400">🫖 等效烧开 300mL 热水</div>
+            <div className="font-mono mt-0.5 text-base font-black text-emerald-300">
+              {energyImpact.cupsWaterBoiled} 杯
+            </div>
+            <div className="text-[10px] text-slate-400">或空调运行 {energyImpact.acMinutes} 分钟</div>
+          </div>
+          <div className="pixel-panel-dark p-2.5 text-center">
+            <div className="text-[10px] text-slate-400">💧 机房冷却蒸发 &amp; 碳排</div>
+            <div className="font-mono mt-0.5 text-base font-black text-violet-300">
+              {energyImpact.waterBottles500ml} 瓶水
+            </div>
+            <div className="text-[10px] text-slate-400">碳排 ≈ {energyImpact.co2Grams} g CO₂</div>
+          </div>
+        </div>
+
+        <div className="border-l-2 border-emerald-400 bg-slate-950/70 px-3 py-1.5 text-[11px] text-emerald-100">
+          💡 <strong>科普真相：</strong>
+          {energyImpact.workload.plainNote}
         </div>
       </div>
     </div>
