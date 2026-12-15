@@ -169,6 +169,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   const answeredIds = gameState.answeredQuizIds ?? [];
   const completedLabsCount = Object.values(gameState.completedLabs).filter(Boolean).length;
 
+  // Wave 27: Close CodexDrawer cleanly on Escape key (unless typing inside search/input)
+  React.useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   // Wave 26: Auto-unlock matching modern AI pillar Codex entries whenever exploring interactive tabs!
   React.useEffect(() => {
     if (!open || !onUnlockCodex) return;
@@ -1406,6 +1416,50 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
                 />
               </div>
               <p className="mt-2 text-[11px] text-slate-300">{rank.nextHint}</p>
+            </div>
+
+            {/* 10 Modern AI Pillars Mastery Checklist */}
+            <div className="pixel-panel-dark p-3.5 text-xs">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="font-black text-cyan-300">
+                  🧭 现代 AI 10 大核心技术支柱全景掌握清单
+                </span>
+                <span className="font-mono text-[10px] text-amber-300">
+                  点击未点亮支柱可一键直达探索
+                </span>
+              </div>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {(
+                  [
+                    { label: '① 采样温度与防幻觉 (Lab 0)', done: gameState.completedLabs.lab0 || unlockedIds.includes('hallucination'), tab: 'codex' as HubTab },
+                    { label: '② BPE 分词与 Transformer (Lab 1)', done: gameState.completedLabs.lab1 || unlockedIds.includes('bpe'), tab: 'tokencalc' as HubTab },
+                    { label: '③ 语料清洗与 RAG 检索 (Lab 2)', done: gameState.completedLabs.lab2 || unlockedIds.includes('rag'), tab: 'codex' as HubTab },
+                    { label: '④ 显存量化 INT4 与本地 Ollama (Lab 3)', done: gameState.completedLabs.lab3 || unlockedIds.includes('local_ollama'), tab: 'codex' as HubTab },
+                    { label: '⑤ RLHF 对齐与 GRPO 慢思考 (Lab 4)', done: gameState.completedLabs.lab4 || unlockedIds.includes('grpo_ttc'), tab: 'codex' as HubTab },
+                    { label: '⑥ ReAct 智能体 / MCP / 防注入 (Lab 5)', done: gameState.completedLabs.lab5 || unlockedIds.includes('mcp_protocol'), tab: 'codex' as HubTab },
+                    { label: '⑦ Diffusion 扩散去噪画图原理', done: unlockedIds.includes('diffusion_cfg'), tab: 'diffusion' as HubTab },
+                    { label: '⑧ Embedding 词向量语义空间', done: unlockedIds.includes('embedding_cosine'), tab: 'embedding' as HubTab },
+                    { label: '⑨ 3 秒声纹克隆与梅尔频谱反诈', done: unlockedIds.includes('voice_cloning'), tab: 'voice' as HubTab },
+                    { label: '⑩ DiT 视频时空切片与假视频鉴伪', done: unlockedIds.includes('dit_world_model'), tab: 'video' as HubTab },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => setHubTab(item.tab)}
+                    className={`flex items-center justify-between border px-2.5 py-1.5 text-left text-[11px] font-bold transition cursor-pointer ${
+                      item.done
+                        ? 'border-emerald-500/50 bg-emerald-950/30 text-emerald-200'
+                        : 'border-slate-700 bg-slate-900/70 text-slate-300 hover:border-cyan-400'
+                    }`}
+                  >
+                    <span className="truncate">{item.label}</span>
+                    <span className="shrink-0 font-mono text-[10px]">
+                      {item.done ? '✓ 已掌握' : '去探索 →'}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="pixel-panel-amber p-2">

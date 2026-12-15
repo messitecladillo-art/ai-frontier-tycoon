@@ -114,6 +114,7 @@ const StudioDecorModal = React.lazy(() =>
 interface MainConsoleProps {
   onOpenCodex: () => void;
   onOpenPassport: () => void;
+  externalOverlayOpen?: boolean;
 }
 
 type OverlayDrawer = 'none' | 'workstation' | 'labs' | 'map' | 'mementos' | 'mission';
@@ -122,7 +123,11 @@ function isCompanyScene(scene: WorldSceneId): scene is CompanyId {
   return scene in COMPANY_SCENES;
 }
 
-export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPassport }) => {
+export const MainConsole: React.FC<MainConsoleProps> = ({
+  onOpenCodex,
+  onOpenPassport,
+  externalOverlayOpen = false,
+}) => {
   const state = useGameStore();
   const [drawer, setDrawer] = React.useState<OverlayDrawer>('none');
   const [talkingCompanyId, setTalkingCompanyId] = React.useState<CompanyId | null>(null);
@@ -215,6 +220,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
       : Moon;
 
   const anyOverlayOpen =
+    externalOverlayOpen ||
     drawer !== 'none' ||
     activeCrossover !== null ||
     festivalModalOpen ||

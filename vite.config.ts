@@ -35,7 +35,8 @@ export default defineConfig({
             id.includes('/src/engine/game/codexData') ||
             id.includes('/src/engine/game/npcSchedule') ||
             id.includes('/src/engine/game/scenarios') ||
-            id.includes('/src/engine/game/aiLiteracyQuiz')
+            id.includes('/src/engine/game/aiLiteracyQuiz') ||
+            id.includes('/src/engine/game/modelRadar')
           ) {
             return 'game-lore-data';
           }

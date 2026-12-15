@@ -152,6 +152,7 @@ export const App: React.FC = () => {
         <MainConsole
           onOpenCodex={() => setCodexOpen(true)}
           onOpenPassport={() => setPassportOpen(true)}
+          externalOverlayOpen={codexOpen || passportOpen}
         />
       )}
       {activeView !== 'world' && (

@@ -6,6 +6,9 @@ export type WardrobeOutfitId =
   | 'jensen_leather'
   | 'deepseek_scholar'
   | 'sam_visionary'
+  | 'elon_mars_jacket'
+  | 'kimi_moonshot_coat'
+  | 'dario_safety_blazer'
   | 'cyber_starlight';
 
 export interface WardrobeOutfitDef {
@@ -70,6 +73,39 @@ export const WARDROBE_OUTFITS: WardrobeOutfitDef[] = [
     isUnlocked: (gs) =>
       (gs.friendship.openai ?? 0) >= 3 ||
       gs.completedAppTaskIds.some((id) => id.includes('openai')),
+  },
+  {
+    id: 'elon_mars_jacket',
+    name: '超算飞行员战衣',
+    spriteId: 'npc_elon',
+    auraColor: '#f8fafc',
+    tagline: '第一性原理十万卡集群气场，自带星舰冷银光环。',
+    unlockHint: '解锁条件：马斯克好感 ≥ 3♥ 或完成 xAI 实战任务',
+    isUnlocked: (gs) =>
+      (gs.friendship.xai ?? 0) >= 3 ||
+      gs.completedAppTaskIds.some((id) => id.includes('xai')),
+  },
+  {
+    id: 'kimi_moonshot_coat',
+    name: '月之暗面长文风衣',
+    spriteId: 'npc_kimi',
+    auraColor: '#a855f7',
+    tagline: '两百万字超长上下文漫游范儿，自带星月紫光晕。',
+    unlockHint: '解锁条件：杨植麟好感 ≥ 3♥ 或完成 Kimi 实战任务',
+    isUnlocked: (gs) =>
+      (gs.friendship.kimi ?? 0) >= 3 ||
+      gs.completedAppTaskIds.some((id) => id.includes('kimi')),
+  },
+  {
+    id: 'dario_safety_blazer',
+    name: '宪法对齐极简西装',
+    spriteId: 'npc_dario',
+    auraColor: '#fb923c',
+    tagline: '代码与安全对齐双修学者穿搭，自带暖橘护栏光环。',
+    unlockHint: '解锁条件：达里奥好感 ≥ 3♥ 或完成 Anthropic 实战任务',
+    isUnlocked: (gs) =>
+      (gs.friendship.anthropic ?? 0) >= 3 ||
+      gs.completedAppTaskIds.some((id) => id.includes('anthropic')),
   },
   {
     id: 'cyber_starlight',
