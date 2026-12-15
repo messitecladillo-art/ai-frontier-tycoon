@@ -2,7 +2,7 @@ import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import type { QuantizationLevel } from '@/engine/ai/vramScaling';
 
 export type CareerRoute = 'grad' | 'enterprise';
-export type LabId = 'lab0' | 'lab1' | 'lab2' | 'lab3' | 'lab5';
+export type LabId = 'lab0' | 'lab1' | 'lab2' | 'lab3' | 'lab4' | 'lab5';
 export type ViewMode = 'world' | LabId;
 
 export type CompanyId =
@@ -15,9 +15,13 @@ export type CompanyId =
   | 'qwen'
   | 'kimi'
   | 'zhipu'
-  | 'doubao';
+  | 'doubao'
+  | 'xai'
+  | 'mistral'
+  | 'minimax'
+  | 'stepfun';
 
-export type WorldSceneId = 'home' | 'street_west' | 'street_east' | CompanyId;
+export type WorldSceneId = 'home' | 'street_west' | 'street_east' | 'street_frontier' | CompanyId;
 
 export type CharacterSpriteId =
   | 'founder'
@@ -32,7 +36,11 @@ export type CharacterSpriteId =
   | 'npc_qwen'
   | 'npc_kimi'
   | 'npc_zhipu'
-  | 'npc_doubao';
+  | 'npc_doubao'
+  | 'npc_elon'
+  | 'npc_mistral'
+  | 'npc_minimax'
+  | 'npc_stepfun';
 
 export interface ContractSpec {
   id: string;
@@ -74,6 +82,7 @@ export interface WeeklyFinancialReport {
   fixedOpsCostRmb: number;
   hallucinationPenaltyRmb: number;
   oomPenaltyRmb: number;
+  eventBonusRmb: number;
   netProfitRmb: number;
   cashAfterRmb: number;
   totalMillionTokens: number;
@@ -105,7 +114,7 @@ export interface AIStackState {
   isOom: boolean;
   estimatedTps: number;
 
-  // L2 Model & CS336 Basics
+  // L2 Model & CS336 Basics + Alignment (A5)
   temperature: number;
   topP: number;
   maxContextTokens: number;
@@ -114,7 +123,9 @@ export interface AIStackState {
   bpeMergesDone: number;
   miniModelLoss: number;
   miniModelTrainedSteps: number;
-  apiDiscountPct: number; // e.g., DeepSeek / Doubao / OpenGate perks
+  apiDiscountPct: number;
+  alignmentScore: number; // 0..100 from Lab 4 RLHF / GRPO
+  thinkingBudgetTokens: number; // GRPO Test-Time Compute budget
 
   // L3 Data & RAG
   cleanlinessScore: number;
@@ -137,17 +148,18 @@ export interface GameState {
   week: number;
   maxWeeks: number;
   cashRmb: number;
-  computeCredits: number; // 算力积分 / Token 券（做任务赚取，抵扣老黄买显卡或云 API 账单）
-  reputation: number; // 0..100
+  computeCredits: number;
+  reputation: number;
   fixedWeeklyOpsRmb: number;
   targetCashRmb: number;
 
   currentScene: WorldSceneId;
   visitedSceneIds: WorldSceneId[];
-  ownedOpenModels: string[]; // 从开源厂商免费领走的开源权重 ID
-  completedAppTaskIds: string[]; // 已完成的零门槛应用层任务
-  claimedPerkIds: string[]; // 免费新手额度/礼包防重复领取
-  gpuDiscountUnlocked: boolean; // Lab 3 通关解锁老黄 85 折
+  ownedOpenModels: string[];
+  completedAppTaskIds: string[];
+  claimedPerkIds: string[];
+  gpuDiscountUnlocked: boolean;
+  sfxMuted: boolean;
 
   stack: AIStackState;
   activeContractIds: string[];

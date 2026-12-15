@@ -17,53 +17,43 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({ onStart })
   return (
     <div className="bg-pixel-grid flex min-h-screen flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-5xl">
-        {/* Hero Pixel Banner */}
         <div className="pixel-panel mb-6 p-6 text-center">
           <div className="mb-3 inline-flex items-center gap-2 border border-cyan-500/40 bg-cyan-950/50 px-3 py-1 text-xs font-bold text-cyan-300">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>国内外 10 大前沿 AI 巨头像素漫游 × 应用层零门槛 + CS336 原理深潜</span>
+            <span>国内外 14 大前沿 AI 巨头三大像素街区 × 应用层零门槛 + 完整 CS336 A1~A5 真算深潜</span>
           </div>
 
           <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
             算力纪元：<span className="text-amber-400">AI 全球智算漫游记</span>
           </h1>
           <p className="font-pixel mt-1 text-xs text-cyan-400">
-            TOKEN &amp; SILICON PIXEL RPG // EXPLORE · EARN · MASTER REAL AI
+            TOKEN &amp; SILICON PIXEL RPG // 14 AI GIANTS · 17 PIXEL CAST · 6 REAL-COMPUTE LABS
           </p>
 
           {/* Animated Pixel All-Star Cast Parade */}
-          <div className="mt-5 flex flex-wrap items-end justify-center gap-6 border-y-2 border-[#252f52] bg-[#0e1326] py-4">
-            <div className="flex flex-col items-center">
-              <PixelSpritePortrait character="founder" size={64} animateWalk />
-              <span className="mt-1 text-[11px] font-bold text-cyan-300">你（主角）</span>
-            </div>
-            <div className="flex flex-col items-center">
-              <PixelSpritePortrait character="agent_bot" size={64} animateWalk />
-              <span className="mt-1 text-[11px] font-bold text-emerald-300">AI 伴侣精灵</span>
-            </div>
-            <div className="flex flex-col items-center">
-              <PixelSpritePortrait character="npc_jensen" size={64} animateWalk facing="left" />
-              <span className="mt-1 text-[11px] font-bold text-lime-400">皮衣老黄</span>
-            </div>
-            <div className="flex flex-col items-center">
-              <PixelSpritePortrait character="npc_sam" size={64} animateWalk facing="left" />
-              <span className="mt-1 text-[11px] font-bold text-slate-200">星门山姆</span>
-            </div>
-            <div className="flex flex-col items-center">
-              <PixelSpritePortrait character="npc_deepseek" size={64} animateWalk facing="left" />
-              <span className="mt-1 text-[11px] font-bold text-blue-400">量化梁总</span>
-            </div>
-            <div className="flex flex-col items-center">
-              <PixelSpritePortrait character="client_ceo" size={64} animateWalk facing="left" />
-              <span className="mt-1 text-[11px] font-bold text-amber-300">挑剔金主</span>
-            </div>
+          <div className="mt-5 flex flex-wrap items-end justify-center gap-5 border-y-2 border-[#252f52] bg-[#0e1326] py-4">
+            {[
+              { id: 'founder' as const, label: '你（主角）', cls: 'text-cyan-300', facing: 'right' as const },
+              { id: 'agent_bot' as const, label: 'AI 伴侣精灵', cls: 'text-emerald-300', facing: 'right' as const },
+              { id: 'npc_jensen' as const, label: '皮衣老黄', cls: 'text-lime-400', facing: 'left' as const },
+              { id: 'npc_sam' as const, label: '星门山姆', cls: 'text-slate-200', facing: 'left' as const },
+              { id: 'npc_deepseek' as const, label: '量化梁总', cls: 'text-blue-400', facing: 'left' as const },
+              { id: 'npc_elon' as const, label: '火箭马老板', cls: 'text-orange-300', facing: 'left' as const },
+              { id: 'npc_minimax' as const, label: '海螺闫总', cls: 'text-rose-300', facing: 'left' as const },
+            ].map((actor) => (
+              <div key={actor.id} className="flex flex-col items-center">
+                <PixelSpritePortrait character={actor.id} size={60} animateWalk facing={actor.facing} />
+                <span className={`mt-1 text-[11px] font-bold ${actor.cls}`}>{actor.label}</span>
+              </div>
+            ))}
           </div>
 
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-300">
-            告别枯燥科普！出门逛遍<strong className="text-sky-300">西区硅谷大道</strong>（英伟达/OpenAI/Anthropic/DeepMind/Meta）与
-            <strong className="text-amber-300">东区国产大道</strong>（DeepSeek/通义千问/Kimi/智谱/豆包），接生活单赚
-            <strong className="text-cyan-300"> 现金 + 算力积分 </strong>找皮衣老黄抵扣买显卡；好奇底层原理，随时推门进入浏览器本地真算的
-            <strong className="text-violet-300"> CS336 实验台</strong>！
+          <p className="mx-auto mt-4 max-w-3xl text-sm leading-relaxed text-slate-300">
+            出门逛遍<strong className="text-sky-300">西区硅谷大道</strong>（英伟达/OpenAI/Anthropic/DeepMind/Meta）、
+            <strong className="text-amber-300">东区国产大道</strong>（DeepSeek/通义千问/Kimi/智谱/豆包）与
+            <strong className="text-teal-300">先锋超算街</strong>（xAI/Mistral/MiniMax/阶跃星辰），做生活任务赚
+            <strong className="text-cyan-300"> 现金 + 算力积分 </strong>找皮衣老黄买显卡；好奇底层原理，随时推门进入
+            <strong className="text-violet-300"> 6 大 CS336 真计算实验台</strong>（含 RLHF 拍马屁翻车喜剧 &amp; GRPO 慢思考）！
           </p>
         </div>
 
@@ -148,7 +138,6 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({ onStart })
           })}
         </div>
 
-        {/* Name & Start Bar */}
         <div className="pixel-panel mt-5 flex flex-col items-center justify-between gap-4 p-4 sm:flex-row">
           <div className="flex w-full flex-1 items-center gap-3">
             <Terminal className="h-5 w-5 shrink-0 text-cyan-400" />
@@ -173,10 +162,10 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({ onStart })
 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-slate-500">
           <span className="flex items-center gap-1">
-            <Cpu className="h-3.5 w-3.5 text-cyan-500" /> 应用层零门槛上手 · 原理层纯本地真算 BPE &amp; 微型 Transformer
+            <Cpu className="h-3.5 w-3.5 text-cyan-500" /> 8-Bit 复古音效 · 浏览器真算微模型 · 22 条可导出 AI 笔记
           </span>
           <span>•</span>
-          <span>终局支持自选接入真实 OpenAI / DeepSeek / 通义千问 / Ollama API</span>
+          <span>支持自选接入真实 OpenAI / DeepSeek / 通义千问 / Ollama API</span>
         </div>
       </div>
     </div>

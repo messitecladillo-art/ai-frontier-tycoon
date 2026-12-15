@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Cpu,
@@ -7,13 +8,11 @@ import {
   Microscope,
   Sparkles,
   Zap,
-  AlertCircle,
 } from 'lucide-react';
 import { GPU_CLUSTERS } from '@/engine/ai/vramScaling';
-import {
-  calculateJensenGpuQuote,
-  COMPANY_SCENES,
-} from '@/engine/game/worldData';
+import { pixelSfx } from '@/engine/audio/pixelSfx';
+import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
+import { calculateJensenGpuQuote, COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, GameState, LabId, WorldSceneId } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
@@ -41,14 +40,15 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
   const taskDone = gameState.completedAppTaskIds.includes(task.id);
   const perkClaimed = company.perk ? gameState.claimedPerkIds.includes(company.perk.id) : true;
   const labDone = gameState.completedLabs[company.linkedLabId];
+  const weeklyEvt = pickWeeklyIndustryEvent(gameState.week);
+  const gpuMarketMult = weeklyEvt ? weeklyEvt.gpuShopMultiplier : 1.0;
 
   const [selectedOptId, setSelectedOptId] = React.useState<string | null>(null);
   const [wrongFeedback, setWrongFeedback] = React.useState<string | null>(null);
   const [creditsSlider, setCreditsSlider] = React.useState<number>(
-    Math.min(gameState.computeCredits, 400)
+    Math.min(gameState.computeCredits, 600)
   );
 
-  // Reset local selection when switching company scenes
   React.useEffect(() => {
     setSelectedOptId(null);
     setWrongFeedback(null);
@@ -64,22 +64,35 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
       setWrongFeedback(null);
       onCompleteAppTask(companyId);
     } else {
+      pixelSfx.error();
       setWrongFeedback(opt.feedback);
     }
   };
 
+  const effectiveCreditsSlider = Math.min(creditsSlider, gameState.computeCredits);
   const correctOption = task.options.find((o) => o.isCorrect);
+  const backStreet: WorldSceneId =
+    company.district === 'west'
+      ? 'street_west'
+      : company.district === 'east'
+      ? 'street_east'
+      : 'street_frontier';
+  const backLabel =
+    company.district === 'west'
+      ? '西区硅谷'
+      : company.district === 'east'
+      ? '东区国产'
+      : '先锋超算';
 
   return (
     <div className="grid gap-4 lg:grid-cols-12">
-      {/* ================= LEFT 7 COLS: APPLICATION LAYER (ZERO MATH, GENERAL PUBLIC) ================= */}
+      {/* LEFT 7 COLS: APPLICATION LAYER */}
       <div className="space-y-4 lg:col-span-7">
-        {/* NPC Header & Application Layer Dialogue */}
         <div className="pixel-panel p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span
-                className="font-pixel px-2 py-0.5 text-[10px] text-slate-950 font-bold"
+                className="font-pixel px-2 py-0.5 text-[10px] font-bold text-slate-950"
                 style={{ backgroundColor: company.accentColor }}
               >
                 应用层大厅 · APP LAYER
@@ -88,13 +101,11 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
             </div>
             <button
               type="button"
-              onClick={() =>
-                onExitToStreet(company.district === 'west' ? 'street_west' : 'street_east')
-              }
+              onClick={() => onExitToStreet(backStreet)}
               className="pixel-btn flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-slate-200 cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              返回{company.district === 'west' ? '西区硅谷' : '东区国产'}大街
+              返回{backLabel}大街
             </button>
           </div>
 
@@ -110,14 +121,15 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
                 </span>
               </div>
               <p className="mt-1 text-xs text-slate-400">{company.positioning}</p>
-              <div className="pixel-panel-dark mt-2 border-l-2 p-2.5 text-xs leading-relaxed text-slate-100"
-                   style={{ borderLeftColor: company.accentColor }}>
+              <div
+                className="pixel-panel-dark mt-2 border-l-2 p-2.5 text-xs leading-relaxed text-slate-100"
+                style={{ borderLeftColor: company.accentColor }}
+              >
                 「{company.npcGreeting}」
               </div>
             </div>
           </div>
 
-          {/* Company Ecosystem Perk / Free Open Weight Claim */}
           {company.perk && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-2 border-cyan-500/40 bg-cyan-950/25 p-3">
               <div className="flex items-start gap-2.5">
@@ -134,7 +146,7 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
                 disabled={perkClaimed}
                 onClick={() => onClaimPerk(companyId)}
                 className={`shrink-0 px-3 py-1.5 text-xs font-black cursor-pointer ${
-                  perkClaimed ? 'pixel-btn opacity-60 text-emerald-300' : 'pixel-btn-cyan'
+                  perkClaimed ? 'pixel-btn text-emerald-300 opacity-60' : 'pixel-btn-cyan'
                 }`}
               >
                 {perkClaimed ? '✓ 已领取入库' : '免费领取'}
@@ -143,7 +155,7 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
           )}
         </div>
 
-        {/* Special Section inside NVIDIA GreenCore Tower: Lao Huang's GPU Shop with Credits Offset! */}
+        {/* Lao Huang's GPU Shop */}
         {company.hasGpuShop && (
           <div className="pixel-panel-emerald p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -154,24 +166,34 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
                 </h3>
               </div>
               <span className="font-mono text-xs font-bold text-lime-300">
-                当前可用积分: {gameState.computeCredits}⚡ (1⚡ = ¥10，最高抵 50%)
+                当前积分: {gameState.computeCredits}⚡ (1⚡=¥10，最高抵 50%)
               </span>
             </div>
 
-            {gameState.gpuDiscountUnlocked && (
-              <div className="mb-3 bg-emerald-950/70 px-3 py-1.5 text-xs font-bold text-emerald-300">
-                ★ 已触发 Lab 3 架构师特权：皮衣老黄给你全场显卡再打 85 折！
-              </div>
-            )}
+            <div className="mb-3 flex flex-wrap gap-2">
+              {gameState.gpuDiscountUnlocked && (
+                <span className="bg-emerald-950/80 px-2.5 py-1 text-xs font-bold text-emerald-300">
+                  ★ Lab 3 特权生效：老黄全场再打 85 折！
+                </span>
+              )}
+              {gpuMarketMult !== 1.0 && (
+                <span
+                  className={`px-2.5 py-1 text-xs font-bold ${
+                    gpuMarketMult > 1 ? 'bg-rose-950 text-rose-300' : 'bg-cyan-950 text-cyan-300'
+                  }`}
+                >
+                  📰 本周行情：显卡现货价格 ×{gpuMarketMult}
+                </span>
+              )}
+            </div>
 
-            {/* Credits Offset Slider */}
             <div className="pixel-panel-dark mb-3 p-3">
               <div className="mb-1.5 flex items-center justify-between text-xs">
                 <span className="font-bold text-slate-200">
                   本次购卡动用算力积分：
-                  <strong className="font-mono ml-1 text-amber-300">{creditsSlider} ⚡</strong>
+                  <strong className="font-mono ml-1 text-amber-300">{effectiveCreditsSlider} ⚡</strong>
                   <span className="ml-2 text-emerald-400">
-                    (立减 ¥{(creditsSlider * 10).toLocaleString()})
+                    (最高抵减 ¥{(effectiveCreditsSlider * 10).toLocaleString()})
                   </span>
                 </span>
                 <button
@@ -185,11 +207,14 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
               <input
                 type="range"
                 min={0}
-                max={Math.max(100, gameState.computeCredits)}
+                max={Math.max(10, gameState.computeCredits)}
                 step={10}
-                value={Math.min(creditsSlider, gameState.computeCredits)}
-                onChange={(e) => setCreditsSlider(Number(e.target.value))}
-                className="lab-slider w-full"
+                disabled={gameState.computeCredits < 10}
+                value={effectiveCreditsSlider}
+                onChange={(e) =>
+                  setCreditsSlider(Math.min(gameState.computeCredits, Number(e.target.value)))
+                }
+                className="lab-slider w-full disabled:opacity-40"
               />
             </div>
 
@@ -202,7 +227,8 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
                 const quote = calculateJensenGpuQuote(
                   gpu.purchaseCostRmb,
                   Math.min(creditsSlider, gameState.computeCredits),
-                  gameState.gpuDiscountUnlocked
+                  gameState.gpuDiscountUnlocked,
+                  gpuMarketMult
                 );
 
                 return (
@@ -225,7 +251,7 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
                       {!owned && (
                         <div className="mt-2 font-mono text-xs">
                           <span className="text-slate-500 line-through">
-                            ¥{gpu.purchaseCostRmb.toLocaleString()}
+                            ¥{quote.marketPriceRmb.toLocaleString()}
                           </span>
                           <span className="ml-2 font-black text-amber-400">
                             实付 ¥{quote.finalCashRmb.toLocaleString()}
@@ -324,7 +350,7 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
             <div className="mt-3 space-y-1.5 border-2 border-emerald-500/60 bg-emerald-950/35 p-3 text-xs">
               <div className="flex items-center gap-1.5 font-black text-emerald-300">
                 <CheckCircle2 className="h-4 w-4" />
-                <span>实战过关！已发放现金与算力积分</span>
+                <span>实战过关！已盖章并发放现金与算力积分</span>
               </div>
               <p className="text-slate-200">{correctOption.feedback}</p>
               <p className="border-t border-emerald-800/70 pt-1.5 font-bold text-amber-200">
@@ -335,7 +361,7 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
         </div>
       </div>
 
-      {/* ================= RIGHT 5 COLS: PRINCIPLE LAYER DEEP DIVE PORTAL (OPTIONAL CS336) ================= */}
+      {/* RIGHT 5 COLS: OPTIONAL PRINCIPLE LAYER PORTAL */}
       <div className="space-y-4 lg:col-span-5">
         <div
           className={`p-5 ${
@@ -392,22 +418,27 @@ export const SceneInteractionDeck: React.FC<SceneInteractionDeckProps> = ({
           </button>
         </div>
 
-        {/* Owned Open-Source Weights & Current Compute Summary */}
         <div className="pixel-panel p-4">
           <h4 className="mb-2 text-xs font-black text-slate-200">我的生态背包（随时跨厂联动）</h4>
           <div className="space-y-2 text-xs">
-            <div className="pixel-panel-dark flex items-center justify-between p-2.5">
-              <span className="text-slate-400">已领取开源权重</span>
-              <span className="font-mono font-bold text-cyan-300">
+            <div className="pixel-panel-dark flex items-center justify-between gap-2 p-2.5">
+              <span className="shrink-0 text-slate-400">已领开源权重</span>
+              <span className="font-mono text-right font-bold text-cyan-300">
                 {gameState.ownedOpenModels.length > 0
                   ? gameState.ownedOpenModels.join(' · ')
-                  : '尚未领取（快去开源/深度求索/千问白嫖）'}
+                  : '尚未领取（快去开源/深度求索/千问/巴黎开源白嫖）'}
               </span>
             </div>
             <div className="pixel-panel-dark flex items-center justify-between p-2.5">
               <span className="text-slate-400">云端 API 累计折扣</span>
               <span className="font-mono font-bold text-emerald-300">
                 -{gameState.stack.apiDiscountPct}%
+              </span>
+            </div>
+            <div className="pixel-panel-dark flex items-center justify-between p-2.5">
+              <span className="text-slate-400">模型对齐 / 慢思考</span>
+              <span className="font-mono font-bold text-violet-300">
+                {gameState.stack.alignmentScore}分 · {gameState.stack.thinkingBudgetTokens} Tok草稿
               </span>
             </div>
             <div className="pixel-panel-dark flex items-center justify-between p-2.5">

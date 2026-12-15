@@ -2,21 +2,26 @@ import React from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   BookOpen,
   Briefcase,
   CheckCircle2,
   Coins,
   FastForward,
   Lock,
+  Newspaper,
   RotateCcw,
   ShieldAlert,
   TrendingUp,
   Trophy,
+  Volume2,
+  VolumeX,
   Zap,
 } from 'lucide-react';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
+import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from '@/engine/game/scenarios';
-import { COMPANY_SCENES } from '@/engine/game/worldData';
+import { ALL_COMPANIES, COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
 import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
@@ -26,16 +31,18 @@ import { StackCrossSection } from './StackCrossSection';
 
 interface MainConsoleProps {
   onOpenCodex: () => void;
+  onOpenPassport: () => void;
 }
 
 function isCompanyScene(scene: WorldSceneId): scene is CompanyId {
   return scene in COMPANY_SCENES;
 }
 
-export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
+export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPassport }) => {
   const state = useGameStore();
   const preview = previewWeeklyEconomics(state);
   const profile = ROUTE_PROFILES[state.route];
+  const weeklyNews = pickWeeklyIndustryEvent(state.week);
 
   const availableContracts = CONTRACT_CATALOG.filter(
     (c) => (c.routeFilter === 'both' || c.routeFilter === state.route) && c.minWeek <= state.week + 2
@@ -73,7 +80,10 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
               </span>
               <span>声誉 {state.reputation}/100</span>
               <span>
-                应用任务 <strong className="text-cyan-300">{state.completedAppTaskIds.length}/10</strong>
+                打卡{' '}
+                <strong className="text-cyan-300">
+                  {state.completedAppTaskIds.length}/{ALL_COMPANIES.length}
+                </strong>
               </span>
               <span>
                 目标 <strong className="text-emerald-400">{cashProgressPct}%</strong>
@@ -82,25 +92,25 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
           </div>
         </div>
 
-        {/* Dual Currency & Quick Actions */}
+        {/* Dual Currency & Global Actions */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="pixel-panel-dark px-3 py-1.5">
+          <div className="pixel-panel-dark px-2.5 py-1.5">
             <div className="text-[10px] text-slate-400">账面现金</div>
             <div className="font-mono flex items-center gap-1 text-sm font-black text-amber-400">
               <Coins className="h-3.5 w-3.5" />¥{state.cashRmb.toLocaleString()}
             </div>
           </div>
 
-          <div className="pixel-panel-dark px-3 py-1.5">
-            <div className="text-[10px] text-slate-400">算力积分 (可抵老黄显卡)</div>
+          <div className="pixel-panel-dark px-2.5 py-1.5">
+            <div className="text-[10px] text-slate-400">算力积分</div>
             <div className="font-mono flex items-center gap-1 text-sm font-black text-cyan-300">
               <Zap className="h-3.5 w-3.5" />
               {state.computeCredits.toLocaleString()}⚡
             </div>
           </div>
 
-          <div className="pixel-panel-dark px-3 py-1.5">
-            <div className="text-[10px] text-slate-400">预计本周净利</div>
+          <div className="pixel-panel-dark px-2.5 py-1.5">
+            <div className="text-[10px] text-slate-400">本周预计净利</div>
             <div
               className={`font-mono text-sm font-black ${
                 preview.netProfitRmb >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -112,21 +122,39 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
 
           <button
             type="button"
+            onClick={onOpenPassport}
+            className="pixel-btn flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold text-cyan-200 cursor-pointer"
+          >
+            <Award className="h-4 w-4 text-cyan-400" />
+            <span>护照 ({state.completedAppTaskIds.length}/14)</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onOpenCodex}
-            className="pixel-btn flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-amber-200 cursor-pointer"
+            className="pixel-btn flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold text-amber-200 cursor-pointer"
           >
             <BookOpen className="h-4 w-4 text-amber-400" />
-            <span>AI 图鉴 ({state.unlockedCodexIds.length})</span>
+            <span>图鉴 ({state.unlockedCodexIds.length})</span>
           </button>
 
           <button
             type="button"
             onClick={state.advanceWeek}
             disabled={state.gameOutcome !== 'playing'}
-            className="pixel-btn-amber flex items-center gap-1.5 px-4 py-2 text-xs font-black disabled:opacity-50 cursor-pointer"
+            className="pixel-btn-amber flex items-center gap-1.5 px-3.5 py-2 text-xs font-black disabled:opacity-50 cursor-pointer"
           >
             <FastForward className="h-4 w-4" />
             <span>结算下一周</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={state.toggleSfxMute}
+            title={state.sfxMuted ? '开启 8-bit 音效' : '静音 8-bit 音效'}
+            className="pixel-btn p-2 text-slate-300 hover:text-white cursor-pointer"
+          >
+            {state.sfxMuted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-emerald-400" />}
           </button>
 
           <button
@@ -139,6 +167,22 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
           </button>
         </div>
       </header>
+
+      {/* Weekly Dynamic Global AI Industry Black-Swan News Ticker */}
+      {weeklyNews && (
+        <div className="pixel-panel-cyan flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2.5">
+            <Newspaper className="h-4 w-4 shrink-0 text-cyan-300" />
+            <div>
+              <span className="mr-2 bg-cyan-950 px-1.5 py-0.5 text-[10px] font-black text-cyan-300">
+                WEEK {state.week} 行业头条 · {weeklyNews.tag}
+              </span>
+              <strong className="text-white">{weeklyNews.headline}</strong>
+              <span className="ml-2 text-slate-300">{weeklyNews.subline}</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Active Guidance Quest Banner */}
       {activeQuest && !insideCompany && (
@@ -178,16 +222,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         </div>
       )}
 
-      {/* Centerpiece: Dual-District 2D Open-Town Pixel World */}
+      {/* Centerpiece: 3-District 2D Open-Town Pixel World */}
       <PixelOpenWorld
         gameState={state}
         onEnterScene={state.enterScene}
         onEnterLab={state.setActiveView}
       />
 
-      {/* Context-Aware Lower Deck:
-          - Inside any of the 10 AI Giants -> Application-Layer NPC Deck + Optional CS336 Portal
-          - In Home / Streets -> Business Contracts + 5-Layer AI Stack + Unit Economics */}
       {insideCompany ? (
         <SceneInteractionDeck
           companyId={state.currentScene as CompanyId}
@@ -200,7 +241,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         />
       ) : (
         <div className="grid gap-4 lg:grid-cols-12">
-          {/* Left Column: 5-Layer Stack & Unit Economics */}
+          {/* Left Column */}
           <div className="space-y-4 lg:col-span-5">
             <StackCrossSection gameState={state} onEnterLab={state.setActiveView} />
 
@@ -220,15 +261,24 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
                   <span>+ 在途合同周营收 {state.completedLabs.lab5 ? '(Agent +25%)' : ''}</span>
                   <span>+¥{preview.revenueRmb.toLocaleString()}</span>
                 </div>
+                {preview.eventBonusRmb > 0 && (
+                  <div className="flex justify-between text-lime-300">
+                    <span>+ 本周行业红利加成</span>
+                    <span>+¥{preview.eventBonusRmb.toLocaleString()}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-cyan-300">
                   <span>
-                    - {state.stack.deployMode === 'local_gpu' ? '本地显卡电费与折旧' : `云 API 账单 (折扣-${state.stack.apiDiscountPct}%)`}
+                    -{' '}
+                    {state.stack.deployMode === 'local_gpu'
+                      ? '本地显卡电费与折旧'
+                      : `云 API 账单 (折扣-${state.stack.apiDiscountPct}%)`}
                   </span>
                   <span>-¥{preview.apiOrComputeCostRmb.toLocaleString()}</span>
                 </div>
                 {preview.creditsSavedRmb > 0 && (
                   <div className="flex justify-between text-[11px] text-sky-300">
-                    <span>  ↳ 算力积分已自动帮抵扣</span>
+                    <span> ↳ 算力积分已自动帮抵扣</span>
                     <span>省 ¥{preview.creditsSavedRmb.toLocaleString()}</span>
                   </div>
                 )}
@@ -283,7 +333,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
             </div>
           </div>
 
-          {/* Right Column: Commercial Contracts & Optional Principle Labs */}
+          {/* Right Column */}
           <div className="space-y-4 lg:col-span-7">
             <div className="pixel-panel p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -294,7 +344,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
                   </h3>
                 </div>
                 <span className="text-xs text-slate-400">
-                  在途 {state.activeContractIds.length} 份 · 去各大厂升级生态即可解锁高毛利大单
+                  在途 {state.activeContractIds.length} 份 · 去三大街区升级生态解锁高毛利大单
                 </span>
               </div>
 
@@ -309,7 +359,8 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
                     contract.requiresPrivateDeploy &&
                     (state.stack.deployMode !== 'local_gpu' || state.stack.isOom);
                   const lockedAgent = contract.requiresAgentPassed && !state.completedLabs.lab5;
-                  const isLocked = !isActive && (lockedApp || lockedClean || lockedPrivate || lockedAgent);
+                  const isLocked =
+                    !isActive && (lockedApp || lockedClean || lockedPrivate || lockedAgent);
 
                   return (
                     <div
@@ -345,7 +396,9 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
                                 lockedApp ? 'bg-rose-950 text-rose-300' : 'bg-emerald-950 text-emerald-300'
                               }`}
                             >
-                              需月之暗面任务
+                              {contract.requiresAppTaskId === 'app-minimax-alignment'
+                                ? '需海螺音影任务'
+                                : '需月之暗面任务'}
                             </span>
                           )}
                           {contract.requiresCleanData && (
@@ -385,7 +438,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
                           isActive
                             ? 'pixel-btn text-slate-200'
                             : isLocked
-                            ? 'pixel-btn opacity-75 text-rose-300'
+                            ? 'pixel-btn text-rose-300 opacity-75'
                             : 'pixel-btn-emerald'
                         }`}
                       >
@@ -409,27 +462,28 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
               </div>
             </div>
 
-            {/* Optional CS336 Principle Layer Quick Lab Dock */}
+            {/* Complete 6-Lab CS336 A1-A5 + Agent Mastery Dock */}
             <div className="pixel-panel p-4">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-black text-white">
-                    🔍 原理层深潜通道（选修 · Stanford CS336 真计算实验台）
+                    🔍 原理层深潜通道（选修 · 完整覆盖 Stanford CS336 A1~A5 + Agent）
                   </h3>
                   <p className="text-[11px] text-slate-400">
                     想彻底搞懂底层怎么算出来的？随时点进任意实验台动手实操，通关永久送强力商业 Buff！
                   </p>
                 </div>
                 <span className="font-mono text-xs text-violet-300">
-                  {Object.values(state.completedLabs).filter(Boolean).length} / 5 已通关
+                  {Object.values(state.completedLabs).filter(Boolean).length} / 6 已通关
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6">
                 {[
                   { id: 'lab0' as const, title: 'Lab 0', sub: '采样与记忆' },
                   { id: 'lab1' as const, title: 'Lab 1', sub: 'BPE与微模' },
                   { id: 'lab2' as const, title: 'Lab 2', sub: '语料排毒' },
-                  { id: 'lab3' as const, title: 'Lab 3', sub: '显存与量化' },
+                  { id: 'lab3' as const, title: 'Lab 3', sub: '显存与缩放' },
+                  { id: 'lab4' as const, title: 'Lab 4', sub: 'RLHF&GRPO' },
                   { id: 'lab5' as const, title: 'Lab 5', sub: 'Agent实战' },
                 ].map((item) => {
                   const done = state.completedLabs[item.id];
@@ -557,19 +611,19 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
               {state.gameOutcome === 'victory'
                 ? `你在 ${state.week} 周内把「${state.companyName}」做到现金 ¥${state.cashRmb.toLocaleString()}，走遍国内外 ${
                     state.visitedSceneIds.filter((s) => s in COMPANY_SCENES).length
-                  }/10 大前沿 AI 巨头，完成了 ${state.completedAppTaskIds.length} 项实战任务与 ${
+                  }/14 大前沿 AI 巨头，完成了 ${state.completedAppTaskIds.length} 项实战任务与 ${
                     Object.values(state.completedLabs).filter(Boolean).length
-                  } 个 CS336 原理深潜实验台！`
+                  }/6 个 CS336 原理深潜实验台！`
                 : `当前现金 ¥${state.cashRmb.toLocaleString()}。小技巧：开局先去星门/深度求索领免费积分与降本秘籍，攒积分找皮衣老黄抵扣买下 4090，利润瞬间翻正！`}
             </p>
 
-            <div className="mt-5 flex justify-center gap-3">
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={onOpenCodex}
                 className="pixel-btn px-4 py-2 text-xs font-bold text-amber-200 cursor-pointer"
               >
-                浏览解锁 AI 图鉴 ({state.unlockedCodexIds.length})
+                导出 AI 学习笔记 ({state.unlockedCodexIds.length})
               </button>
               <button
                 type="button"

@@ -1,5 +1,6 @@
 import { computeHallucinationRisk, computeSamplingDistribution, INFERENCE_SCENARIOS } from '@/engine/ai/inferenceSim';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS } from '@/engine/ai/vramScaling';
+import { pickWeeklyIndustryEvent } from './industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS, ROUTE_PROFILES } from './scenarios';
 import type { AIStackState, CareerRoute, GameState, WeeklyFinancialReport } from './types';
 
@@ -17,7 +18,6 @@ export function createInitialStack(): AIStackState {
     isOom: false,
     estimatedTps: 0,
 
-    // Starter settings: gentle enough to survive early weeks, noticeably improved by app perks & CS336 labs
     temperature: 1.25,
     topP: 0.96,
     maxContextTokens: 135,
@@ -27,6 +27,8 @@ export function createInitialStack(): AIStackState {
     miniModelLoss: 3.65,
     miniModelTrainedSteps: 0,
     apiDiscountPct: 0,
+    alignmentScore: 45,
+    thinkingBudgetTokens: 0,
 
     cleanlinessScore: 52,
     dedupScore: 30,
@@ -72,6 +74,7 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
     completedAppTaskIds: [],
     claimedPerkIds: [],
     gpuDiscountUnlocked: false,
+    sfxMuted: false,
 
     stack: createInitialStack(),
     activeContractIds: [...profile.startingContractIds],
@@ -80,6 +83,7 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
       lab1: false,
       lab2: false,
       lab3: false,
+      lab4: false,
       lab5: false,
     },
     resolvedQuestIds: [],
@@ -92,9 +96,11 @@ export function createInitialGameState(route: CareerRoute = 'grad', started = fa
   };
 }
 
-export function getEffectiveCloudApiPrice(stack: AIStackState): number {
+export function getEffectiveCloudApiPrice(stack: AIStackState, week = 1): number {
   const discount = Math.min(0.6, Math.max(0, stack.apiDiscountPct / 100));
-  return Number((BASE_CLOUD_API_PRICE_PER_1M_TOKENS_RMB * (1 - discount)).toFixed(2));
+  const evt = pickWeeklyIndustryEvent(week);
+  const evtMult = evt ? evt.apiPriceMultiplier : 1.0;
+  return Number((BASE_CLOUD_API_PRICE_PER_1M_TOKENS_RMB * (1 - discount) * evtMult).toFixed(2));
 }
 
 export function computeEffectiveHallucinationRate(stack: AIStackState): number {
@@ -105,28 +111,42 @@ export function computeEffectiveHallucinationRate(stack: AIStackState): number {
   const contextRisk = !stack.protectSystemPrompt || stack.maxContextTokens < 155 ? 0.065 : 0;
   const modelPenalty = Math.max(0, (stack.miniModelLoss - 1.4) * 0.028);
   const dataRisk = stack.dataHallucinationBase * (stack.ragEnabled ? 0.55 : 1.0);
+  // Lab 4 Alignment & GRPO thinking budget actively suppresses sycophancy & reasoning slips
+  const alignmentShield =
+    Math.max(0, (stack.alignmentScore - 50) / 100) * 0.065 +
+    (stack.thinkingBudgetTokens >= 128 ? 0.02 : 0);
   const agentShield =
     (stack.agentConfig.enableGuardrail ? 0.03 : 0) + stack.passedAgentCases.length * 0.015;
 
   const combined = Math.max(
-    0.015,
-    Math.min(0.5, samplingRisk * 0.42 + contextRisk + modelPenalty + dataRisk - agentShield)
+    0.012,
+    Math.min(
+      0.5,
+      samplingRisk * 0.42 + contextRisk + modelPenalty + dataRisk - agentShield - alignmentShield
+    )
   );
   return Number(combined.toFixed(4));
 }
 
 export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport {
   const activeContracts = CONTRACT_CATALOG.filter((c) => state.activeContractIds.includes(c.id));
+  const evt = pickWeeklyIndustryEvent(state.week);
+
   const agentBoostMultiplier = state.completedLabs.lab5 ? 1.25 : 1.0;
-  // App-layer exploration mastery softly boosts delivery efficiency too (+2% per completed app task)
-  const appKnowledgeBoost = 1 + Math.min(0.2, state.completedAppTaskIds.length * 0.02);
+  const appKnowledgeBoost = 1 + Math.min(0.28, state.completedAppTaskIds.length * 0.02);
+  const evtAgentBonus =
+    evt && evt.agentRevenueBonusPct > 0 && state.stack.agentConfig.enabledTools.length >= 2
+      ? 1 + evt.agentRevenueBonusPct / 100
+      : 1.0;
 
   let revenueRmb = 0;
   let totalTokens = 0;
   let weightedHalluSensitivity = 0;
 
   for (const contract of activeContracts) {
-    revenueRmb += Math.round(contract.weeklyRevenueRmb * agentBoostMultiplier * appKnowledgeBoost);
+    revenueRmb += Math.round(
+      contract.weeklyRevenueRmb * agentBoostMultiplier * appKnowledgeBoost * evtAgentBonus
+    );
     const avgTokensPerReq =
       Math.ceil(contract.avgCharsPerRequest / Math.max(0.8, state.stack.bpeCharsPerToken)) +
       Math.min(state.stack.maxContextTokens, 260) * 0.42 +
@@ -137,16 +157,21 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
 
   const totalMillionTokens = Number((totalTokens / 1_000_000).toFixed(2));
   const effectiveHallu = computeEffectiveHallucinationRate(state.stack);
-  const effectiveCloudPrice = getEffectiveCloudApiPrice(state.stack);
+  const effectiveCloudPrice = getEffectiveCloudApiPrice(state.stack, state.week);
 
   let apiOrComputeCostRmb = 0;
   let creditsSavedRmb = 0;
   let oomPenaltyRmb = 0;
+  let eventBonusRmb = 0;
   const events: string[] = [];
+
+  if (evt && evt.localGpuBonusRmb > 0 && state.stack.deployMode === 'local_gpu' && !state.stack.isOom) {
+    eventBonusRmb = evt.localGpuBonusRmb;
+    events.push(`📰 行业红利：本地显卡架构吃到本周头条红利 +¥${eventBonusRmb.toLocaleString()}！`);
+  }
 
   if (state.stack.deployMode === 'cloud_api') {
     const rawApiCost = Math.round(totalMillionTokens * effectiveCloudPrice);
-    // Up to 30% of cloud API bill can be automatically buffered by Compute Credits (10 credits = ¥50)
     const maxCreditBuffer = Math.round(rawApiCost * 0.3);
     const affordableBuffer = Math.floor(state.computeCredits / 10) * 50;
     creditsSavedRmb = Math.min(maxCreditBuffer, affordableBuffer);
@@ -172,8 +197,11 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     }
   }
 
+  const evtHalluMult = evt ? evt.hallucinationPenaltyMultiplier : 1.0;
   const excessHallu = Math.max(0, effectiveHallu - 0.06);
-  const hallucinationPenaltyRmb = Math.round(weightedHalluSensitivity * excessHallu * 0.85);
+  const hallucinationPenaltyRmb = Math.round(
+    weightedHalluSensitivity * excessHallu * 0.85 * evtHalluMult
+  );
   if (hallucinationPenaltyRmb > 400) {
     events.push(
       `🚨 模型幻觉率 ${(effectiveHallu * 100).toFixed(1)}%，客户退款扣款 ¥${hallucinationPenaltyRmb.toLocaleString()}`
@@ -184,7 +212,12 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
 
   const fixedOpsCostRmb = state.fixedWeeklyOpsRmb;
   const netProfitRmb =
-    revenueRmb - apiOrComputeCostRmb - fixedOpsCostRmb - hallucinationPenaltyRmb - oomPenaltyRmb;
+    revenueRmb +
+    eventBonusRmb -
+    apiOrComputeCostRmb -
+    fixedOpsCostRmb -
+    hallucinationPenaltyRmb -
+    oomPenaltyRmb;
 
   return {
     week: state.week,
@@ -194,6 +227,7 @@ export function previewWeeklyEconomics(state: GameState): WeeklyFinancialReport 
     fixedOpsCostRmb,
     hallucinationPenaltyRmb,
     oomPenaltyRmb,
+    eventBonusRmb,
     netProfitRmb,
     cashAfterRmb: state.cashRmb + netProfitRmb,
     totalMillionTokens,
@@ -207,7 +241,7 @@ export function advanceWeekPure(state: GameState): GameState {
 
   const report = previewWeeklyEconomics(state);
   const nextCash = report.cashAfterRmb;
-  const creditsSpentOnApi = Math.ceil(report.creditsSavedRmb / 5); // 10 credits = ¥50 => 1 credit = ¥5
+  const creditsSpentOnApi = Math.ceil(report.creditsSavedRmb / 5);
   const nextCredits = Math.max(0, state.computeCredits - creditsSpentOnApi);
   const nextWeek = state.week + 1;
 
@@ -215,13 +249,14 @@ export function advanceWeekPure(state: GameState): GameState {
   if (report.oomPenaltyRmb > 0) repDelta -= 7;
   else if (report.effectiveHallucinationPct > 18) repDelta -= 4;
   else if (report.effectiveHallucinationPct <= 9 && report.revenueRmb > 0) repDelta += 4;
+  if (state.completedLabs.lab4) repDelta += 1;
 
   const nextReputation = Math.max(0, Math.min(100, state.reputation + repDelta));
 
-  // Victory can be won either via full Agent mastery OR hitting cash target with >=5 explored AI giants + owned GPU
   const appMasteryVictory =
     nextCash >= state.targetCashRmb &&
-    (state.completedLabs.lab5 || (state.completedAppTaskIds.length >= 5 && state.stack.ownedGpuIds.length > 0));
+    (state.completedLabs.lab5 ||
+      (state.completedAppTaskIds.length >= 6 && state.stack.ownedGpuIds.length > 0));
 
   let gameOutcome: GameState['gameOutcome'] = 'playing';
   if (nextCash < -12000) {

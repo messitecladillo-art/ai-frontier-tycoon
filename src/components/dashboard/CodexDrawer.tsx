@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Cpu, Lock, Sparkles, TrendingUp, X } from 'lucide-react';
+import { BookOpen, Copy, Cpu, Download, Lock, Sparkles, TrendingUp, X } from 'lucide-react';
 import { CODEX_ENTRIES } from '@/engine/game/scenarios';
 
 interface CodexDrawerProps {
@@ -10,10 +10,44 @@ interface CodexDrawerProps {
 
 export const CodexDrawer: React.FC<CodexDrawerProps> = ({ open, unlockedIds, onClose }) => {
   const [filterTier, setFilterTier] = React.useState<'ALL' | '应用层必懂' | '原理层深潜'>('ALL');
+  const [copied, setCopied] = React.useState(false);
 
   if (!open) return null;
 
   const entries = CODEX_ENTRIES.filter((e) => filterTier === 'ALL' || e.tier === filterTier);
+
+  const buildMarkdownNotes = () => {
+    const unlocked = CODEX_ENTRIES.filter((e) => unlockedIds.includes(e.id));
+    const lines = [
+      '# 《算力纪元：AI 全球智算漫游记》个人 AI 学习笔记',
+      `> 已解锁 ${unlocked.length} / ${CODEX_ENTRIES.length} 个核心 AI 词条`,
+      '',
+      ...unlocked.flatMap((e) => [
+        `## ${e.term} (${e.enTerm}) · [${e.tier} | ${e.cs336Tag}]`,
+        `- **30秒人话**：${e.plainSummary}`,
+        `- **底层原理**：${e.deepPrinciple}`,
+        `- **赚钱与实战价值**：${e.businessImpact}`,
+        '',
+      ]),
+    ];
+    return lines.join('\n');
+  };
+
+  const handleCopyNotes = () => {
+    navigator.clipboard?.writeText(buildMarkdownNotes());
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const handleDownloadNotes = () => {
+    const blob = new Blob([buildMarkdownNotes()], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'my-ai-study-notes.md';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-xs">
@@ -37,24 +71,45 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({ open, unlockedIds, onC
           </button>
         </div>
 
-        {/* Tier filter tabs */}
-        <div className="flex flex-wrap gap-2 border-b border-slate-800 bg-[#12172b] px-4 py-2.5">
-          {(['ALL', '应用层必懂', '原理层深潜'] as const).map((tier) => (
+        {/* Tier filter tabs + Export Study Notes */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#12172b] px-4 py-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {(['ALL', '应用层必懂', '原理层深潜'] as const).map((tier) => (
+              <button
+                key={tier}
+                type="button"
+                onClick={() => setFilterTier(tier)}
+                className={`px-2.5 py-1 text-xs font-bold cursor-pointer ${
+                  filterTier === tier
+                    ? tier === '原理层深潜'
+                      ? 'bg-violet-600 text-white'
+                      : 'bg-cyan-600 text-white'
+                    : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {tier === 'ALL' ? '全部词条' : tier}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex gap-1.5">
             <button
-              key={tier}
               type="button"
-              onClick={() => setFilterTier(tier)}
-              className={`px-3 py-1 text-xs font-bold cursor-pointer ${
-                filterTier === tier
-                  ? tier === '原理层深潜'
-                    ? 'bg-violet-600 text-white'
-                    : 'bg-cyan-600 text-white'
-                  : 'bg-slate-800/80 text-slate-400 hover:text-slate-200'
-              }`}
+              onClick={handleCopyNotes}
+              className="pixel-btn flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-cyan-200 cursor-pointer"
             >
-              {tier === 'ALL' ? '全部词条' : tier}
+              <Copy className="h-3 w-3" />
+              <span>{copied ? '已复制' : '复制笔记'}</span>
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={handleDownloadNotes}
+              className="pixel-btn flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
+            >
+              <Download className="h-3 w-3" />
+              <span>导出 .md</span>
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4">

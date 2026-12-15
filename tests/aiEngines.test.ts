@@ -16,6 +16,7 @@ import {
 } from '@/engine/ai/inferenceSim';
 import { DEFAULT_MINI_CORPUS, MiniCausalTransformer } from '@/engine/ai/miniTransformer';
 import { RAW_CORPUS_DOCUMENTS, runDataPipeline } from '@/engine/ai/dataPipeline';
+import { evaluateAlignmentPolicy, runGrpoGroupRollout } from '@/engine/ai/rlhfEngine';
 import {
   calculateVramBreakdown,
   computeChinchillaLoss,
@@ -129,8 +130,8 @@ describe('Lab 2: CS336 Data Curation & Deduplication Pipeline', () => {
 
 describe('Lab 3: VRAM Breakdown & Chinchilla Scaling Law Engine', () => {
   it('triggers OOM for 14B FP16 on 24GB 4090 and resolves OOM under INT4 quantization', () => {
-    const gpu4090 = GPU_CLUSTERS[0]; // 24GB
-    const model14b = MODEL_SPECS[2]; // 14.8B
+    const gpu4090 = GPU_CLUSTERS[0];
+    const model14b = MODEL_SPECS[2];
 
     const fp16 = calculateVramBreakdown({
       model: model14b,
@@ -162,5 +163,52 @@ describe('Lab 3: VRAM Breakdown & Chinchilla Scaling Law Engine', () => {
     const optimal = points.filter((p) => p.isChinchillaOptimal);
     expect(optimal.length).toBe(1);
     expect(computeChinchillaLoss(7, 0.14)).toBeLessThan(computeChinchillaLoss(0.5, 0.01));
+  });
+});
+
+describe('Lab 4: CS336 A5 RLHF Reward Hacking & GRPO Reasoning Engine', () => {
+  it('detects base autocomplete, verbosity hacking, sycophancy hacking, and well-aligned equilibrium', () => {
+    const base = evaluateAlignmentPolicy(
+      false,
+      { lengthWeight: 20, flatteryWeight: 10, accuracyWeight: 90, safetyWeight: 90, klPenalty: 0.3 },
+      3
+    );
+    expect(base.mode).toBe('base_autocomplete');
+    expect(base.passed).toBe(false);
+
+    const verbose = evaluateAlignmentPolicy(
+      true,
+      { lengthWeight: 80, flatteryWeight: 20, accuracyWeight: 60, safetyWeight: 60, klPenalty: 0.1 },
+      2
+    );
+    expect(verbose.mode).toBe('verbose_hacker');
+    expect(verbose.tokenInflationMultiplier).toBeGreaterThan(2);
+
+    const syco = evaluateAlignmentPolicy(
+      true,
+      { lengthWeight: 20, flatteryWeight: 75, accuracyWeight: 50, safetyWeight: 50, klPenalty: 0.2 },
+      2
+    );
+    expect(syco.mode).toBe('sycophant_hacker');
+
+    const aligned = evaluateAlignmentPolicy(
+      true,
+      { lengthWeight: 20, flatteryWeight: 15, accuracyWeight: 90, safetyWeight: 85, klPenalty: 0.35 },
+      3
+    );
+    expect(aligned.mode).toBe('well_aligned');
+    expect(aligned.passed).toBe(true);
+  });
+
+  it('computes zero-mean GRPO group advantages and improves accuracy with Test-Time Compute', () => {
+    const fast = runGrpoGroupRollout(0);
+    const deep = runGrpoGroupRollout(256);
+
+    expect(deep.accuracyPct).toBeGreaterThan(fast.accuracyPct);
+    expect(deep.accuracyPct).toBeGreaterThanOrEqual(75);
+
+    const meanAdv =
+      deep.rollouts.reduce((acc, r) => acc + r.groupAdvantage, 0) / deep.rollouts.length;
+    expect(meanAdv).toBeCloseTo(0, 2);
   });
 });

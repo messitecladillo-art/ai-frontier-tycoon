@@ -1,8 +1,10 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
+import { pixelSfx, setSfxMuted } from '@/engine/audio/pixelSfx';
 import { advanceWeekPure, createInitialGameState, getEffectiveCloudApiPrice } from '@/engine/game/economyEngine';
+import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
 import { CONTRACT_CATALOG, CRISIS_QUESTS } from '@/engine/game/scenarios';
 import { calculateJensenGpuQuote, COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CareerRoute, CompanyId, GameState, LabId, ViewMode, WorldSceneId } from '@/engine/game/types';
@@ -10,12 +12,12 @@ import type { CareerRoute, CompanyId, GameState, LabId, ViewMode, WorldSceneId }
 interface GameActions {
   startRoute: (route: CareerRoute, customName?: string) => void;
   resetGame: () => void;
+  toggleSfxMute: () => void;
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
   dismissCrisisModal: () => void;
   advanceWeek: () => void;
 
-  // Application-layer open-world actions (100% accessible to general public!)
   completeAppTask: (companyId: CompanyId) => void;
   claimCompanyPerk: (companyId: CompanyId) => void;
   buyGpuAtJensenShop: (gpuId: string, creditsToSpend: number) => { ok: boolean; message: string };
@@ -24,7 +26,6 @@ interface GameActions {
   setDeployMode: (mode: 'cloud_api' | 'local_gpu') => void;
   unlockCodex: (ids: string[]) => void;
 
-  // Principle-layer deep-dive CS336 Lab write-backs (optional power-ups!)
   applyLab0Result: (params: {
     temperature: number;
     topP: number;
@@ -57,6 +58,12 @@ interface GameActions {
     isOom: boolean;
     estimatedTps: number;
     switchToLocal: boolean;
+  }) => void;
+
+  applyLab4Result: (params: {
+    alignmentScore: number;
+    thinkingBudgetTokens: number;
+    passed: boolean;
   }) => void;
 
   applyLab5Result: (params: {
@@ -97,6 +104,23 @@ function resolveMilestone(
   return patch;
 }
 
+const safeMemoryStorage: StateStorage = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+};
+
+function getSafeStorage(): StateStorage {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+  } catch {
+    // Fallback to memory storage
+  }
+  return safeMemoryStorage;
+}
+
 export const useGameStore = create<GameState & GameActions>()(
   persist(
     (set, get) => ({
@@ -108,17 +132,32 @@ export const useGameStore = create<GameState & GameActions>()(
           next.companyName = customName.trim();
         }
         next.activeCrisisModalId = 'quest-explore-first';
+        next.sfxMuted = get().sfxMuted;
+        setSfxMuted(next.sfxMuted);
+        pixelSfx.levelUp();
         set(next);
       },
 
       resetGame: () => {
-        set(createInitialGameState('grad', false));
+        const muted = get().sfxMuted;
+        set({ ...createInitialGameState('grad', false), sfxMuted: muted });
       },
 
-      setActiveView: (view) => set({ activeView: view }),
+      toggleSfxMute: () => {
+        const nextMuted = !get().sfxMuted;
+        setSfxMuted(nextMuted);
+        if (!nextMuted) pixelSfx.coin();
+        set({ sfxMuted: nextMuted });
+      },
+
+      setActiveView: (view) => {
+        pixelSfx.door();
+        set({ activeView: view });
+      },
 
       enterScene: (scene) => {
         const state = get();
+        if (state.currentScene !== scene) pixelSfx.door();
         set({
           activeView: 'world',
           currentScene: scene,
@@ -132,6 +171,10 @@ export const useGameStore = create<GameState & GameActions>()(
         const current = get();
         const next = advanceWeekPure(current);
         const lastReport = next.financialHistory[next.financialHistory.length - 1];
+        if (lastReport) {
+          if (lastReport.netProfitRmb >= 0) pixelSfx.coin();
+          else pixelSfx.error();
+        }
         set({
           ...next,
           latestToast: lastReport
@@ -153,18 +196,17 @@ export const useGameStore = create<GameState & GameActions>()(
         const task = company.appTask;
         if (state.completedAppTaskIds.includes(task.id)) return;
 
+        pixelSfx.coin();
         const nextCompleted = [...state.completedAppTaskIds, task.id];
         let milestonePatch: Partial<GameState> = {};
 
-        // Completing your first visit task at OpenAI / DeepSeek resolves Week 1 exploration milestone!
         if (
-          (companyId === 'openai' || companyId === 'deepseek') &&
+          (companyId === 'openai' || companyId === 'deepseek' || nextCompleted.length >= 2) &&
           !state.resolvedQuestIds.includes('quest-explore-first')
         ) {
           milestonePatch = resolveMilestone(state, 'quest-explore-first');
         }
 
-        // Application-layer completion also improves baseline stack quality naturally!
         const nextStack = { ...state.stack };
         if (companyId === 'openai' && nextStack.temperature > 0.7) {
           nextStack.temperature = 0.65;
@@ -175,6 +217,10 @@ export const useGameStore = create<GameState & GameActions>()(
         } else if (companyId === 'kimi') {
           nextStack.maxContextTokens = Math.max(nextStack.maxContextTokens, 200);
           nextStack.protectSystemPrompt = true;
+        } else if (companyId === 'minimax') {
+          nextStack.alignmentScore = Math.max(nextStack.alignmentScore, 65);
+        } else if (companyId === 'stepfun') {
+          nextStack.thinkingBudgetTokens = Math.max(nextStack.thinkingBudgetTokens, 128);
         }
 
         const baseCash = milestonePatch.cashRmb ?? state.cashRmb;
@@ -204,9 +250,11 @@ export const useGameStore = create<GameState & GameActions>()(
         const perk = company.perk;
         if (state.claimedPerkIds.includes(perk.id)) return;
 
+        pixelSfx.coin();
         const nextStack = { ...state.stack };
-        let nextCredits = state.computeCredits + (perk.creditsAmount ?? 0);
+        const nextCredits = state.computeCredits + (perk.creditsAmount ?? 0);
         let nextOpenModels = [...state.ownedOpenModels];
+        const extraCodex: string[] = [];
 
         if (perk.openWeightName) {
           nextOpenModels = mergeUnique(nextOpenModels, [perk.openWeightName]);
@@ -219,6 +267,7 @@ export const useGameStore = create<GameState & GameActions>()(
         }
         if (perk.kind === 'safety_shield') {
           nextStack.dataHallucinationBase = Math.max(0.07, nextStack.dataHallucinationBase - 0.04);
+          extraCodex.push('mcp_protocol');
         }
         if (perk.kind === 'agent_boost') {
           nextStack.agentConfig = {
@@ -235,10 +284,11 @@ export const useGameStore = create<GameState & GameActions>()(
           computeCredits: nextCredits,
           ownedOpenModels: nextOpenModels,
           claimedPerkIds: [...state.claimedPerkIds, perk.id],
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, extraCodex),
           stack: nextStack,
           latestToast: {
             id: Date.now(),
-            text: `已领取「${company.shortName}」专属生态福利：${perk.label}`,
+            text: `已领取「${company.shortName}」专属福利：${perk.label}`,
             tone: 'cyan',
           },
         });
@@ -249,7 +299,6 @@ export const useGameStore = create<GameState & GameActions>()(
         const gpu = GPU_CLUSTERS.find((g) => g.id === gpuId);
         if (!gpu) return { ok: false, message: '未找到该型号显卡' };
 
-        // Already owned: just activate & auto-configure smart INT4 so non-technical players don't instantly OOM!
         if (state.stack.ownedGpuIds.includes(gpuId)) {
           const model = MODEL_SPECS.find((m) => m.id === state.stack.activeModelSpecId) ?? MODEL_SPECS[1];
           const check = calculateVramBreakdown({
@@ -258,9 +307,10 @@ export const useGameStore = create<GameState & GameActions>()(
             quantization: state.stack.quantization,
             contextLength: state.stack.deployContextLength,
             batchSize: state.stack.deployBatchSize,
-            cloudApiPricePer1MTokensRmb: getEffectiveCloudApiPrice(state.stack),
+            cloudApiPricePer1MTokensRmb: getEffectiveCloudApiPrice(state.stack, state.week),
             weeklyMillionTokens: 40,
           });
+          pixelSfx.door();
           set({
             stack: {
               ...state.stack,
@@ -274,25 +324,27 @@ export const useGameStore = create<GameState & GameActions>()(
           return { ok: true, message: '已切换显卡' };
         }
 
+        const evt = pickWeeklyIndustryEvent(state.week);
         const safeCredits = Math.min(state.computeCredits, Math.max(0, creditsToSpend));
         const quote = calculateJensenGpuQuote(
           gpu.purchaseCostRmb,
           safeCredits,
-          state.gpuDiscountUnlocked
+          state.gpuDiscountUnlocked,
+          evt ? evt.gpuShopMultiplier : 1.0
         );
 
         if (state.cashRmb < quote.finalCashRmb) {
+          pixelSfx.error();
           set({
             latestToast: {
               id: Date.now(),
-              text: `现金还差 ¥${(quote.finalCashRmb - state.cashRmb).toLocaleString()}！去其他大厂做任务赚现金和算力积分吧！`,
+              text: `现金还差 ¥${(quote.finalCashRmb - state.cashRmb).toLocaleString()}！去三大街区做任务赚现金和算力积分吧！`,
               tone: 'rose',
             },
           });
           return { ok: false, message: '现金不足' };
         }
 
-        // Auto-apply INT4 quantization on fresh 24GB 4090 purchase for smooth App-layer playability
         const nextQuant: QuantizationLevel =
           gpu.vramGB <= 24 && state.stack.quantization === 'FP16' ? 'INT4' : state.stack.quantization;
         const model = MODEL_SPECS.find((m) => m.id === state.stack.activeModelSpecId) ?? MODEL_SPECS[1];
@@ -302,10 +354,11 @@ export const useGameStore = create<GameState & GameActions>()(
           quantization: nextQuant,
           contextLength: state.stack.deployContextLength,
           batchSize: state.stack.deployBatchSize,
-          cloudApiPricePer1MTokensRmb: getEffectiveCloudApiPrice(state.stack),
+          cloudApiPricePer1MTokensRmb: getEffectiveCloudApiPrice(state.stack, state.week),
           weeklyMillionTokens: 50,
         });
 
+        pixelSfx.levelUp();
         const milestonePatch = resolveMilestone(state, 'quest-buy-gpu');
         const cashBase = milestonePatch.cashRmb ?? state.cashRmb;
         const creditBase = milestonePatch.computeCredits ?? state.computeCredits;
@@ -347,16 +400,22 @@ export const useGameStore = create<GameState & GameActions>()(
         }
 
         if (contract.requiresAppTaskId && !state.completedAppTaskIds.includes(contract.requiresAppTaskId)) {
+          pixelSfx.error();
+          const needName =
+            contract.requiresAppTaskId === 'app-minimax-alignment'
+              ? '先锋区「海螺音影梦工坊」'
+              : '东区「月之暗面咖啡馆」';
           set({
             latestToast: {
               id: Date.now(),
-              text: '签约受阻：请先去「月之暗面咖啡馆」完成长文档速读应用任务！',
+              text: `签约受阻：请先去${needName}完成对应应用层实战任务！`,
               tone: 'rose',
             },
           });
           return;
         }
         if (contract.requiresCleanData && !state.completedLabs.lab2) {
+          pixelSfx.error();
           set({
             latestToast: {
               id: Date.now(),
@@ -367,6 +426,7 @@ export const useGameStore = create<GameState & GameActions>()(
           return;
         }
         if (contract.requiresPrivateDeploy && (state.stack.deployMode !== 'local_gpu' || state.stack.isOom)) {
+          pixelSfx.error();
           set({
             latestToast: {
               id: Date.now(),
@@ -377,6 +437,7 @@ export const useGameStore = create<GameState & GameActions>()(
           return;
         }
         if (contract.requiresAgentPassed && !state.completedLabs.lab5) {
+          pixelSfx.error();
           set({
             latestToast: {
               id: Date.now(),
@@ -387,6 +448,7 @@ export const useGameStore = create<GameState & GameActions>()(
           return;
         }
 
+        pixelSfx.coin();
         set({
           activeContractIds: [...state.activeContractIds, contractId],
           latestToast: {
@@ -400,6 +462,7 @@ export const useGameStore = create<GameState & GameActions>()(
       setDeployMode: (mode) => {
         const state = get();
         if (mode === 'local_gpu' && state.stack.ownedGpuIds.length === 0) {
+          pixelSfx.error();
           set({
             latestToast: {
               id: Date.now(),
@@ -409,6 +472,7 @@ export const useGameStore = create<GameState & GameActions>()(
           });
           return;
         }
+        pixelSfx.door();
         set({
           stack: {
             ...state.stack,
@@ -433,6 +497,7 @@ export const useGameStore = create<GameState & GameActions>()(
         const state = get();
         const passed = hallucinationRisk <= 0.08 && protectSystemPrompt && maxContextTokens >= 150;
         const firstPass = passed && !state.completedLabs.lab0;
+        if (passed) pixelSfx.levelUp();
 
         set({
           cashRmb: state.cashRmb + (firstPass ? 6000 : 0),
@@ -464,6 +529,7 @@ export const useGameStore = create<GameState & GameActions>()(
         const state = get();
         const passed = bpeMergesDone >= 12 && miniModelLoss < 1.8 && miniModelTrainedSteps >= 25;
         const firstPass = passed && !state.completedLabs.lab1;
+        if (passed) pixelSfx.levelUp();
 
         set({
           cashRmb: state.cashRmb + (firstPass ? 12000 : 0),
@@ -480,8 +546,8 @@ export const useGameStore = create<GameState & GameActions>()(
           latestToast: {
             id: Date.now(),
             text: firstPass
-              ? `🔍 Lab 1 原理通关！词表 ${bpeCharsPerToken}字/Tok 永久省钱（奖励 +¥12,000 · +450⚡积分）`
-              : '微模型与 BPE 词表已更新（达成 ≥12步合并 & Loss<1.8 可领首通奖金）',
+              ? `🔍 Lab 1 原理通关！词表 ${bpeCharsPerToken}字/Tok 永久省钱（+¥12,000 · +450⚡）`
+              : '微模型与 BPE 词表已更新（≥12步合并 & Loss<1.8 可领首通奖金）',
             tone: passed ? 'emerald' : 'amber',
           },
         });
@@ -497,6 +563,7 @@ export const useGameStore = create<GameState & GameActions>()(
         const state = get();
         const passed = poisonLeakCount === 0 && cleanlinessScore >= 85;
         const firstPass = passed && !state.completedLabs.lab2;
+        if (passed) pixelSfx.levelUp();
 
         set({
           cashRmb: state.cashRmb + (firstPass ? 16000 : 0),
@@ -518,7 +585,7 @@ export const useGameStore = create<GameState & GameActions>()(
           latestToast: {
             id: Date.now(),
             text: firstPass
-              ? '🔍 Lab 2 原理通关！毒化清零 + RAG 激活（奖励 +¥16,000 · +450⚡积分）'
+              ? '🔍 Lab 2 原理通关！毒化清零 + RAG 激活（+¥16,000 · +450⚡）'
               : '语料清洗配置已同步（毒化=0且干净度≥85可领首通奖金）',
             tone: passed ? 'emerald' : 'amber',
           },
@@ -539,6 +606,7 @@ export const useGameStore = create<GameState & GameActions>()(
         const passed = !isOom && estimatedTps >= 20;
         const firstPass = passed && !state.completedLabs.lab3;
         const hasOwnedGpu = state.stack.ownedGpuIds.length > 0;
+        if (passed) pixelSfx.levelUp();
 
         set({
           cashRmb: state.cashRmb + (firstPass ? 10000 : 0),
@@ -564,7 +632,7 @@ export const useGameStore = create<GameState & GameActions>()(
           latestToast: {
             id: Date.now(),
             text: firstPass
-              ? '🔍 Lab 3 原理通关！皮衣老黄给你永久开通全场显卡 85 折 + 500⚡积分！'
+              ? '🔍 Lab 3 原理通关！皮衣老黄永久开通全场显卡 85 折 + 500⚡积分！'
               : passed
               ? `显存部署架构已同步（${quantization} · ${estimatedTps} tok/s）`
               : '当前配置仍会 OOM 爆显存，建议切到 INT4 量化！',
@@ -573,9 +641,40 @@ export const useGameStore = create<GameState & GameActions>()(
         });
       },
 
+      applyLab4Result: ({ alignmentScore, thinkingBudgetTokens, passed }) => {
+        const state = get();
+        const firstPass = passed && !state.completedLabs.lab4;
+        if (passed) pixelSfx.levelUp();
+
+        set({
+          cashRmb: state.cashRmb + (firstPass ? 15000 : 0),
+          computeCredits: state.computeCredits + (firstPass ? 500 : 0),
+          reputation: Math.min(100, state.reputation + (firstPass ? 10 : 0)),
+          completedLabs: passed ? { ...state.completedLabs, lab4: true } : state.completedLabs,
+          stack: {
+            ...state.stack,
+            alignmentScore: Math.max(state.stack.alignmentScore, alignmentScore),
+            thinkingBudgetTokens,
+          },
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, [
+            'sft_rlhf',
+            'reward_hacking',
+            'grpo_ttc',
+          ]),
+          latestToast: {
+            id: Date.now(),
+            text: firstPass
+              ? '🔍 Lab 4 (CS336 A5) 对齐与 GRPO 通关！完美防拍马屁护盾上线（+¥15,000 · +500⚡）'
+              : '对齐与慢思考配置已同步（需消除 Reward Hacking 并完成 ≥2 轮标注达标）',
+            tone: passed ? 'emerald' : 'amber',
+          },
+        });
+      },
+
       applyLab5Result: ({ agentConfig, passedCaseIds, useLiveApi, liveApiCreds }) => {
         const state = get();
         const passedAll = passedCaseIds.length >= 3;
+        if (passedAll) pixelSfx.levelUp();
         const milestonePatch = passedAll ? resolveMilestone(state, 'quest-agent-empire', 'lab5') : {};
 
         set({
@@ -587,7 +686,11 @@ export const useGameStore = create<GameState & GameActions>()(
             useLiveApi,
             liveApiCreds,
           },
-          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, ['react_agent', 'prompt_injection']),
+          unlockedCodexIds: mergeUnique(state.unlockedCodexIds, [
+            'react_agent',
+            'prompt_injection',
+            'mcp_protocol',
+          ]),
           latestToast: {
             id: Date.now(),
             text: passedAll
@@ -599,7 +702,8 @@ export const useGameStore = create<GameState & GameActions>()(
       },
     }),
     {
-      name: 'ai-frontier-tycoon-v3-save',
+      name: 'ai-frontier-tycoon-v4-save',
+      storage: createJSONStorage(() => getSafeStorage()),
     }
   )
 );

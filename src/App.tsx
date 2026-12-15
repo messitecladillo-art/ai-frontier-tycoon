@@ -1,18 +1,48 @@
-import React from 'react';
+import React, { Suspense } from 'react';
+import { setSfxMuted } from '@/engine/audio/pixelSfx';
 import { useGameStore } from '@/store/gameStore';
 import { CodexDrawer } from '@/components/dashboard/CodexDrawer';
 import { MainConsole } from '@/components/dashboard/MainConsole';
+import { PassportModal } from '@/components/dashboard/PassportModal';
 import { RouteSelectScreen } from '@/components/dashboard/RouteSelectScreen';
-import { Lab0Inference } from '@/components/labs/Lab0Inference';
-import { Lab1Basics } from '@/components/labs/Lab1Basics';
-import { Lab2DataPipeline } from '@/components/labs/Lab2DataPipeline';
-import { Lab3VramDeploy } from '@/components/labs/Lab3VramDeploy';
-import { Lab5AgentSandbox } from '@/components/labs/Lab5AgentSandbox';
+
+const Lab0Inference = React.lazy(() =>
+  import('@/components/labs/Lab0Inference').then((m) => ({ default: m.Lab0Inference }))
+);
+const Lab1Basics = React.lazy(() =>
+  import('@/components/labs/Lab1Basics').then((m) => ({ default: m.Lab1Basics }))
+);
+const Lab2DataPipeline = React.lazy(() =>
+  import('@/components/labs/Lab2DataPipeline').then((m) => ({ default: m.Lab2DataPipeline }))
+);
+const Lab3VramDeploy = React.lazy(() =>
+  import('@/components/labs/Lab3VramDeploy').then((m) => ({ default: m.Lab3VramDeploy }))
+);
+const Lab4Alignment = React.lazy(() =>
+  import('@/components/labs/Lab4Alignment').then((m) => ({ default: m.Lab4Alignment }))
+);
+const Lab5AgentSandbox = React.lazy(() =>
+  import('@/components/labs/Lab5AgentSandbox').then((m) => ({ default: m.Lab5AgentSandbox }))
+);
+
+const LabLoadingFallback: React.FC = () => (
+  <div className="flex min-h-[60vh] items-center justify-center">
+    <div className="pixel-panel px-6 py-4 text-xs font-bold text-cyan-300">
+      正在启动 CS336 原理实验台...
+    </div>
+  </div>
+);
 
 export const App: React.FC = () => {
-  const { started, activeView, startRoute, unlockedCodexIds, latestToast } = useGameStore();
+  const state = useGameStore();
+  const { started, activeView, startRoute, unlockedCodexIds, latestToast, sfxMuted } = state;
   const [codexOpen, setCodexOpen] = React.useState(false);
+  const [passportOpen, setPassportOpen] = React.useState(false);
   const [visibleToastId, setVisibleToastId] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    setSfxMuted(sfxMuted);
+  }, [sfxMuted]);
 
   React.useEffect(() => {
     if (!latestToast) return;
@@ -36,12 +66,22 @@ export const App: React.FC = () => {
 
   return (
     <div className="bg-pixel-grid min-h-screen pb-10">
-      {activeView === 'world' && <MainConsole onOpenCodex={() => setCodexOpen(true)} />}
-      {activeView === 'lab0' && <Lab0Inference />}
-      {activeView === 'lab1' && <Lab1Basics />}
-      {activeView === 'lab2' && <Lab2DataPipeline />}
-      {activeView === 'lab3' && <Lab3VramDeploy />}
-      {activeView === 'lab5' && <Lab5AgentSandbox />}
+      {activeView === 'world' && (
+        <MainConsole
+          onOpenCodex={() => setCodexOpen(true)}
+          onOpenPassport={() => setPassportOpen(true)}
+        />
+      )}
+      {activeView !== 'world' && (
+        <Suspense fallback={<LabLoadingFallback />}>
+          {activeView === 'lab0' && <Lab0Inference />}
+          {activeView === 'lab1' && <Lab1Basics />}
+          {activeView === 'lab2' && <Lab2DataPipeline />}
+          {activeView === 'lab3' && <Lab3VramDeploy />}
+          {activeView === 'lab4' && <Lab4Alignment />}
+          {activeView === 'lab5' && <Lab5AgentSandbox />}
+        </Suspense>
+      )}
 
       <CodexDrawer
         open={codexOpen}
@@ -49,7 +89,14 @@ export const App: React.FC = () => {
         onClose={() => setCodexOpen(false)}
       />
 
-      {/* Crisp Pixel Toast Notification */}
+      <PassportModal
+        open={passportOpen}
+        gameState={state}
+        onClose={() => setPassportOpen(false)}
+        onJumpScene={state.enterScene}
+        onJumpLab={state.setActiveView}
+      />
+
       {latestToast && visibleToastId === latestToast.id && (
         <div className="pointer-events-none fixed right-4 bottom-4 z-50 max-w-md">
           <div className={`px-4 py-3 text-xs font-bold shadow-2xl ${toastTone[latestToast.tone]}`}>

@@ -13,6 +13,7 @@ import {
   MiniCausalTransformer,
   type AttentionSnapshot,
 } from '@/engine/ai/miniTransformer';
+import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { useGameStore } from '@/store/gameStore';
 
 export const Lab1Basics: React.FC = () => {
@@ -63,6 +64,7 @@ export const Lab1Basics: React.FC = () => {
       remaining -= batch;
 
       if (latest) {
+        if (latest.step % 6 === 0) pixelSfx.trainPulse();
         setStepsDone(latest.step);
         setLossHistory((prev) => [...prev, ...addedLosses].slice(-120));
         setSampleOutput(latest.sampleOutput);

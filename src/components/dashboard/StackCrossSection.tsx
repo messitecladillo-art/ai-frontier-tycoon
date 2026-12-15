@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Cpu, Database, DollarSign, Layers, Brain } from 'lucide-react';
+import { Bot, Brain, Cpu, Database, DollarSign, Layers } from 'lucide-react';
 import { GPU_CLUSTERS } from '@/engine/ai/vramScaling';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import type { GameState, LabId } from '@/engine/game/types';
@@ -36,7 +36,7 @@ export const StackCrossSection: React.FC<StackCrossSectionProps> = ({ gameState,
     },
     {
       code: 'L4',
-      name: 'Agent 编排与安全护栏层',
+      name: 'Agent 编排与 MCP 护栏层',
       icon: <Bot className="h-4 w-4 text-pink-400" />,
       status: completedLabs.lab5 ? 'good' : stack.passedAgentCases.length > 0 ? 'warn' : 'danger',
       metric: `${stack.passedAgentCases.length}/3 考题通过`,
@@ -66,15 +66,13 @@ export const StackCrossSection: React.FC<StackCrossSectionProps> = ({ gameState,
     },
     {
       code: 'L2',
-      name: '模型原理与微训练核心层',
+      name: '模型训练、对齐与慢思考层',
       icon: <Brain className="h-4 w-4 text-violet-400" />,
-      status: completedLabs.lab1 && completedLabs.lab0 ? 'good' : 'warn',
-      metric: `BPE ${stack.bpeCharsPerToken}字/Tok · Loss ${stack.miniModelLoss.toFixed(2)}`,
-      detail: `T=${stack.temperature.toFixed(2)} · Top-P=${stack.topP.toFixed(2)} · 规则保护 ${
-        stack.protectSystemPrompt ? '开' : '关'
-      }`,
-      targetLab: completedLabs.lab0 ? 'lab1' : 'lab0',
-      btnText: completedLabs.lab0 ? '炼丹/BPE' : '调采样器',
+      status: completedLabs.lab1 && completedLabs.lab4 ? 'good' : 'warn',
+      metric: `BPE ${stack.bpeCharsPerToken} · Loss ${stack.miniModelLoss.toFixed(2)} · 对齐 ${stack.alignmentScore}分`,
+      detail: `T=${stack.temperature.toFixed(2)} · 慢思考草稿 ${stack.thinkingBudgetTokens} Tok`,
+      targetLab: completedLabs.lab1 ? 'lab4' : 'lab1',
+      btnText: completedLabs.lab1 ? 'RLHF/GRPO' : '炼丹/BPE',
     },
     {
       code: 'L1',
@@ -89,7 +87,7 @@ export const StackCrossSection: React.FC<StackCrossSectionProps> = ({ gameState,
         ? '🔥 显存爆格 OOM！快去 Lab 3 做 INT4 量化'
         : stack.deployMode === 'local_gpu'
         ? `吞吐 ${stack.estimatedTps} tok/s · 数据不出内网`
-        : `周消耗 ${preview.totalMillionTokens}M Tokens · 可购卡转私有化`,
+        : `周消耗 ${preview.totalMillionTokens}M Tokens · 折扣 -${stack.apiDiscountPct}%`,
       targetLab: 'lab3',
       btnText: '算力机柜',
     },

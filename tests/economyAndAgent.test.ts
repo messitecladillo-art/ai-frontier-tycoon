@@ -11,18 +11,21 @@ import {
   createInitialGameState,
   previewWeeklyEconomics,
 } from '@/engine/game/economyEngine';
+import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
 import {
   ALL_COMPANIES,
   calculateJensenGpuQuote,
   EAST_COMPANIES,
+  FRONTIER_COMPANIES,
   WEST_COMPANIES,
 } from '@/engine/game/worldData';
 
-describe('V3 Global + China AI Giants World Data & Jensen GPU Shop', () => {
-  it('defines 10 frontier global & domestic AI companies (5 West + 5 East) with valid tasks', () => {
+describe('V4 3-District 14 Global & China AI Giants World Data & Jensen GPU Shop', () => {
+  it('defines 14 frontier global & domestic AI companies (5 West + 5 East + 4 Frontier) with valid tasks', () => {
     expect(WEST_COMPANIES.length).toBe(5);
     expect(EAST_COMPANIES.length).toBe(5);
-    expect(ALL_COMPANIES.length).toBe(10);
+    expect(FRONTIER_COMPANIES.length).toBe(4);
+    expect(ALL_COMPANIES.length).toBe(14);
 
     for (const c of ALL_COMPANIES) {
       const correctOpts = c.appTask.options.filter((o) => o.isCorrect);
@@ -32,16 +35,24 @@ describe('V3 Global + China AI Giants World Data & Jensen GPU Shop', () => {
     }
   });
 
-  it('applies Lab 3 15% discount and Compute Credits up to 50% cap at Lao Huang GPU Shop', () => {
-    const regular = calculateJensenGpuQuote(16000, 300, false);
+  it('applies Lab 3 15% discount, weekly market multiplier, and Compute Credits up to 50% cap', () => {
+    const regular = calculateJensenGpuQuote(16000, 300, false, 1.0);
     expect(regular.creditsOffsetRmb).toBe(3000);
     expect(regular.finalCashRmb).toBe(13000);
 
-    // Credits cap at 50% of discounted price (16000 * 0.85 = 13600 -> max offset 6800)
-    const maxOffset = calculateJensenGpuQuote(16000, 9999, true);
+    const maxOffset = calculateJensenGpuQuote(16000, 9999, true, 1.0);
     expect(maxOffset.priceAfterLabDiscount).toBe(13600);
     expect(maxOffset.creditsOffsetRmb).toBe(6800);
     expect(maxOffset.finalCashRmb).toBe(6800);
+
+    const surge = calculateJensenGpuQuote(16000, 0, false, 1.12);
+    expect(surge.marketPriceRmb).toBe(17920);
+  });
+
+  it('produces dynamic weekly industry events starting Week 2', () => {
+    expect(pickWeeklyIndustryEvent(1)).toBeNull();
+    expect(pickWeeklyIndustryEvent(2)?.id).toBe('evt-price-war');
+    expect(pickWeeklyIndustryEvent(3)?.id).toBe('evt-mcp-boom');
   });
 });
 
@@ -56,11 +67,12 @@ describe('Game Economy & Dual Career Routes (Fresh Grad vs AI Enterprise)', () =
     expect(grad.targetCashRmb).toBeLessThan(ent.targetCashRmb);
   });
 
-  it('strictly conserves Unit Economics and rewards both app perks and CS336 lab optimizations', () => {
+  it('strictly conserves Unit Economics and rewards Lab 0~4 optimizations with lower hallucination and higher profit', () => {
     const raw = createInitialGameState('enterprise', true);
     const rawPreview = previewWeeklyEconomics(raw);
     expect(rawPreview.netProfitRmb).toBe(
-      rawPreview.revenueRmb -
+      rawPreview.revenueRmb +
+        rawPreview.eventBonusRmb -
         rawPreview.apiOrComputeCostRmb -
         rawPreview.fixedOpsCostRmb -
         rawPreview.hallucinationPenaltyRmb -
@@ -77,6 +89,8 @@ describe('Game Economy & Dual Career Routes (Fresh Grad vs AI Enterprise)', () =
     optimized.stack.dataHallucinationBase = 0.04;
     optimized.stack.ragEnabled = true;
     optimized.stack.apiDiscountPct = 25;
+    optimized.stack.alignmentScore = 94;
+    optimized.stack.thinkingBudgetTokens = 256;
 
     const optPreview = previewWeeklyEconomics(optimized);
     expect(computeEffectiveHallucinationRate(optimized.stack)).toBeLessThan(
