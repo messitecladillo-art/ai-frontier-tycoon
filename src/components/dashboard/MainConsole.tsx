@@ -59,8 +59,6 @@ import {
 } from '@/engine/game/virtualMarket';
 import { COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, WorldSceneId } from '@/engine/game/types';
-import { HQ_EXHIBITS } from '@/engine/world/companyInteriorData';
-import { HQ_ATMOSPHERE_PROFILES } from '@/engine/world/hqAtmosphereRenderer';
 import { capturePolaroidPostcardDataUrl } from '@/engine/world/polaroidSnapshot';
 import { formatGameClock, getGameSeason, getTimePeriod } from '@/engine/world/rpgSceneRenderer';
 import { useGameStore } from '@/store/gameStore';
@@ -126,6 +124,11 @@ const QaDebugConsole = React.lazy(() =>
 const DungeonAndGearHubModal = React.lazy(() =>
   import('@/components/combat/DungeonAndGearHubModal').then((m) => ({
     default: m.DungeonAndGearHubModal,
+  }))
+);
+const HqProductShowroomModal = React.lazy(() =>
+  import('@/components/world/HqProductShowroomModal').then((m) => ({
+    default: m.HqProductShowroomModal,
   }))
 );
 
@@ -201,6 +204,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
   const [coolingGameOpen, setCoolingGameOpen] = React.useState(false);
   const [dungeonHubOpen, setDungeonHubOpen] = React.useState(false);
   const [exhibitCompanyId, setExhibitCompanyId] = React.useState<CompanyId | null>(null);
+  const claimedShowroomDemosRef = React.useRef<Set<CompanyId>>(new Set());
   const [qaConsoleOpen, setQaConsoleOpen] = React.useState(() => {
     try {
       return new URLSearchParams(window.location.search).get('debug') === '1';
@@ -621,6 +625,25 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
             </>
           )}
         </div>
+
+        {/* Direct 1-Click 14-Giant HQ Flagship Product Showroom Entry Pill */}
+        {insideCompany && (
+          <button
+            type="button"
+            onClick={() => {
+              const cid = state.currentScene as CompanyId;
+              pixelSfx.coin();
+              state.inspectHqExhibit(cid);
+              setExhibitCompanyId(cid);
+            }}
+            className="pixel-btn-amber pointer-events-auto inline-flex w-fit items-center gap-1.5 rounded-xs px-2.5 py-1 text-[11px] font-black shadow-md cursor-pointer"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>
+              🏛️ {COMPANY_SCENES[state.currentScene as CompanyId].shortName} · 产品展厅 &amp; 实机体验
+            </span>
+          </button>
+        )}
 
         {/* Live Stardew Town Festival Ribbon */}
         {activeFestival && !festivalClaimed && (
@@ -1402,88 +1425,39 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         </div>
       )}
 
-      {/* ================= BESPOKE HQ LANDMARK EXHIBIT PLAQUE ================= */}
-      {exhibitCompanyId && (() => {
-        const exhibit = HQ_EXHIBITS[exhibitCompanyId];
-        const comp = COMPANY_SCENES[exhibitCompanyId];
-        const atmo = HQ_ATMOSPHERE_PROFILES[exhibitCompanyId];
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs">
-            <div
-              role="dialog"
-              aria-label="全球 AI 总部馆藏展品铭牌"
-              className="pixel-panel-amber w-full max-w-xl space-y-3.5 p-5"
-            >
-              <div className="flex items-start justify-between gap-3 border-b border-amber-500/30 pb-2.5">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 font-pixel text-[10px] text-amber-300">
-                    <span>
-                      {comp.name} · {exhibit.cityTag}
-                    </span>
-                    <span className="bg-cyan-950/70 px-1.5 py-0.5 text-[9px] text-cyan-200">
-                      ✨ {atmo.themeLabel}
-                    </span>
-                  </div>
-                  <h3 className="mt-1 text-base font-black text-white">{exhibit.title}</h3>
-                  <p className="text-xs text-amber-200/90">{exhibit.subtitle}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setExhibitCompanyId(null)}
-                  className="pixel-btn p-1.5 text-slate-200 cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="pixel-panel-dark space-y-2.5 p-3.5 text-xs leading-relaxed text-slate-200">
-                <div>
-                  <span className="font-black text-cyan-300">🔍 展馆揭秘：</span>
-                  {exhibit.trivia}
-                </div>
-                <div className="border-t border-slate-800 pt-2">
-                  <span className="font-black text-emerald-300">💡 普通人现实锦囊：</span>
-                  {exhibit.realWorldTakeaway}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="font-mono text-amber-300">
-                  已打卡馆藏：{(state.inspectedExhibitIds ?? []).length} / 14 座全球 AI 总部
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExhibitCompanyId(null);
-                      onOpenCodex();
-                    }}
-                    className="pixel-btn px-2.5 py-1.5 text-xs font-bold text-cyan-200 cursor-pointer"
-                  >
-                    📖 查阅关联百科
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const targetLab = comp.linkedLabId;
-                      setExhibitCompanyId(null);
-                      state.setActiveView(targetLab);
-                    }}
-                    className="pixel-btn-cyan px-3 py-1.5 text-xs font-black cursor-pointer"
-                  >
-                    🔬 进 {comp.linkedLabId.toUpperCase()} 原理台
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setExhibitCompanyId(null)}
-                    className="pixel-btn-amber px-4 py-1.5 text-xs font-black cursor-pointer"
-                  >
-                    收下启发 · 继续探索
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {/* ================= 14-GIANT HQ FULL PRODUCT SHOWROOM & INTERACTIVE DEMO ================= */}
+      {exhibitCompanyId && (
+        <ErrorBoundary
+          scope="panel"
+          title="总部产品展厅局部保护"
+          onRecover={() => setExhibitCompanyId(null)}
+        >
+          <React.Suspense fallback={null}>
+            <HqProductShowroomModal
+              companyId={exhibitCompanyId}
+              inspectedExhibitCount={(state.inspectedExhibitIds ?? []).length}
+              onClose={() => setExhibitCompanyId(null)}
+              onOpenCodex={() => {
+                setExhibitCompanyId(null);
+                onOpenCodex();
+              }}
+              onEnterLab={(lab) => {
+                setExhibitCompanyId(null);
+                state.setActiveView(lab);
+              }}
+              onClaimDemoBonus={(cid) => {
+                if (claimedShowroomDemosRef.current.has(cid)) return;
+                claimedShowroomDemosRef.current.add(cid);
+                const compName = COMPANY_SCENES[cid].shortName;
+                useGameStore.setState((gs) => ({
+                  computeCredits: gs.computeCredits + 35,
+                  toastMessage: `🧪 完成「${compName}」专属实机体验！获得 +35⚡ 算力研学补贴`,
+                }));
+              }}
+            />
+          </React.Suspense>
+        </ErrorBoundary>
+      )}
 
       {/* ================= QA DEVELOPER DEBUG CONSOLE (?debug=1 / F9) ================= */}
       {qaConsoleOpen && (

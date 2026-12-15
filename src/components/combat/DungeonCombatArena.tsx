@@ -1,11 +1,12 @@
 import React from 'react';
-import { Award, Shield, Sparkles, Swords, X } from 'lucide-react';
+import { ArrowRight, Award, Radio, Shield, Sparkles, Swords, X } from 'lucide-react';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { getActiveOutfitId, getOutfitDef } from '@/engine/game/playerWardrobe';
 import type { CharacterSpriteId } from '@/engine/game/types';
 import { getCachedImageAsset, preloadImageAsset } from '@/engine/world/assetPreloader';
 import { RPG_H, RPG_W } from '@/engine/world/rpgSceneRenderer';
 import {
+  advanceToNextRoomIfReady,
   collectNearbyLoot,
   createCombatSession,
   renderCombatArenaFrame,
@@ -14,8 +15,10 @@ import {
   triggerClassSkill,
   triggerDodgeDash,
   triggerEquippedGearSkill,
+  triggerFactionAllyStrike,
   type CombatArtAssets,
   type CombatSessionState,
+  type StyleRank,
 } from '@/engine/combat/actionCombatEngine';
 import { EQUIPMENT_BY_ID, GEAR_RARITY_META, type OwnedGearItem } from '@/engine/combat/equipmentCatalog';
 import {
@@ -70,11 +73,15 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
     maxMp: profile.maxMp,
     shield: 0,
     phase: 'fighting' as 'fighting' | 'victory' | 'defeat',
-    wave: 1,
+    room: 1,
+    totalRooms: stage.waves.length + 1,
+    goGateOpen: false,
+    styleRank: 'D' as StyleRank,
+    neutralProvoked: false,
     kills: 0,
     maxCombo: 0,
     lootCount: 0,
-    cds: { U: 0, I: 0, O: 0, L: 0, K: 0, H: 0 },
+    cds: { U: 0, I: 0, O: 0, L: 0, K: 0, H: 0, R: 0 },
   });
   const [resultLoot, setResultLoot] = React.useState<OwnedGearItem[]>([]);
   const [repDeltaSummary, setRepDeltaSummary] = React.useState(0);
@@ -94,9 +101,16 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
 
     const artEntries: Array<[keyof CombatArtAssets, string]> = [
       ['bg', '/combat/dungeon_bg_abyss.png'],
+      ['bg_mine', '/combat/dungeon_bg_mine.png'],
+      ['bg_library', '/combat/dungeon_bg_library.png'],
+      ['bg_abyss', '/combat/dungeon_bg_abyss.png'],
+      ['bg_tower', '/combat/dungeon_bg_abyss.png'],
       ['mob_miner_mech', '/combat/mob_miner_mech.png'],
       ['mob_hallucination_mage', '/combat/mob_hallucination_mage.png'],
       ['mob_neutral_drone', '/combat/mob_neutral_drone.png'],
+      ['boss_oom_behemoth', '/combat/boss_oom_behemoth.png'],
+      ['boss_hallucination_lord', '/combat/boss_hallucination_lord.png'],
+      ['boss_paperclip_god', '/combat/boss_paperclip_god.png'],
       ['boss_singularity_mecha', '/combat/boss_singularity_mecha.png'],
     ];
     artEntries.forEach(([slot, path]) => {
@@ -144,10 +158,23 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
         e.preventDefault();
         const fired = triggerEquippedGearSkill(sessionRef.current);
         if (fired) pixelSfx.coin();
+      } else if (k === 'r') {
+        e.preventDefault();
+        const fired = triggerFactionAllyStrike(sessionRef.current);
+        if (fired) pixelSfx.levelUp();
+      } else if (k === 'f') {
+        if (sessionRef.current.goGateOpen) {
+          e.preventDefault();
+          if (advanceToNextRoomIfReady(sessionRef.current)) pixelSfx.door();
+        }
       } else if (k === 'e') {
         e.preventDefault();
         const picked = collectNearbyLoot(sessionRef.current, 160);
-        if (picked > 0) pixelSfx.coin();
+        if (picked > 0) {
+          pixelSfx.coin();
+        } else if (sessionRef.current.goGateOpen && sessionRef.current.lootBeacons.length === 0) {
+          if (advanceToNextRoomIfReady(sessionRef.current)) pixelSfx.door();
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -228,7 +255,11 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
           maxMp: s.maxMp,
           shield: Math.round(s.shield),
           phase: s.phase,
-          wave: Math.min(stage.waves.length + 1, s.waveIndex + 1),
+          room: Math.min(stage.waves.length + 1, s.roomIndex + 1),
+          totalRooms: stage.waves.length + 1,
+          goGateOpen: s.goGateOpen,
+          styleRank: s.styleRank,
+          neutralProvoked: s.neutralProvokedCount > 0,
           kills: s.kills,
           maxCombo: s.maxCombo,
           lootCount: s.collectedLoot.length,
@@ -239,6 +270,7 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
             L: Number(s.skillCds.L.toFixed(1)),
             K: Number(s.dashCd.toFixed(1)),
             H: Number(s.gearSkillCd.toFixed(1)),
+            R: Number(s.allyStrikeCd.toFixed(1)),
           },
         });
       }
@@ -303,12 +335,18 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-xs border border-slate-700 bg-slate-900/80 px-2 py-1 font-mono text-[11px] text-amber-200">
-            波次 {hud.wave}/{stage.waves.length + 1} · 击杀 {hud.kills} · 掉落 {hud.lootCount}
+            {hud.room >= hud.totalRooms ? 'BOSS 房' : `房间 ${hud.room}/${hud.totalRooms}`} · 评价{' '}
+            <b className="text-rose-300">{hud.styleRank}</b> · 击杀 {hud.kills} · 掉落 {hud.lootCount}
           </span>
+          {profile.activeSetBonuses.length > 0 && (
+            <span className="hidden rounded-xs border border-emerald-400/40 bg-emerald-950/45 px-2 py-1 text-[10px] font-bold text-emerald-200 lg:inline">
+              套装激活：{profile.activeSetBonuses.map((b) => b.setName).join(' · ')}
+            </span>
+          )}
           <span className="hidden rounded-xs border border-amber-400/35 bg-amber-950/35 px-2 py-1 text-[10px] text-amber-200 md:inline">
-            中立阵营：{NEUTRAL_FACTIONS[stage.neutralFaction].name} ({standing.label})
+            中立：{NEUTRAL_FACTIONS[stage.neutralFaction].name} ({standing.label})
           </span>
           <button
             type="button"
@@ -329,6 +367,20 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
           height={RPG_H}
           className="pixelated mx-auto block h-full w-full object-contain"
         />
+
+        {/* DNF Room Clear GO ➔ Quick Transition Pill (also walkable via right portal!) */}
+        {hud.phase === 'fighting' && hud.goGateOpen && (
+          <button
+            type="button"
+            onClick={() => {
+              if (advanceToNextRoomIfReady(sessionRef.current)) pixelSfx.door();
+            }}
+            className="pixel-btn-amber absolute top-1/2 right-4 z-10 flex -translate-y-1/2 items-center gap-1.5 px-3.5 py-2 text-xs font-black shadow-2xl animate-pulse cursor-pointer"
+          >
+            <span>{hud.room + 1 >= hud.totalRooms ? '决战 BOSS 房' : 'GO · 下一房间'} [F]</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        )}
 
         {/* Victory / Defeat Overlay */}
         {hud.phase !== 'fighting' && (
@@ -467,7 +519,9 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
         {profile.activeGearSkill && (
           <button
             type="button"
-            onClick={() => triggerEquippedGearSkill(sessionRef.current)}
+            onClick={() => {
+              if (triggerEquippedGearSkill(sessionRef.current)) pixelSfx.coin();
+            }}
             disabled={hud.cds.H > 0}
             className="flex flex-col items-center rounded-xs border border-emerald-400/80 bg-emerald-950/60 px-3 py-1 text-xs hover:border-emerald-200 disabled:opacity-55 cursor-pointer"
           >
@@ -478,8 +532,28 @@ export const DungeonCombatArena: React.FC<DungeonCombatArenaProps> = ({
           </button>
         )}
 
+        <button
+          type="button"
+          onClick={() => {
+            if (triggerFactionAllyStrike(sessionRef.current)) pixelSfx.levelUp();
+          }}
+          disabled={hud.cds.R > 0 || hud.neutralProvoked}
+          title={
+            hud.neutralProvoked
+              ? '已激怒中立阵营，无法呼叫轨道援军'
+              : `召唤「${NEUTRAL_FACTIONS[stage.neutralFaction].name}」3架轨道无人机轰炸+群体回血`
+          }
+          className="flex flex-col items-center rounded-xs border border-amber-400/80 bg-amber-950/55 px-3 py-1 text-xs hover:border-amber-200 disabled:opacity-45 cursor-pointer"
+        >
+          <span className="flex items-center gap-1 font-mono text-[10px] text-amber-300">
+            <Radio className="h-3 w-3" />
+            [R 援军] {hud.neutralProvoked ? '已反目' : hud.cds.R > 0 ? `${hud.cds.R}s` : '就绪'}
+          </span>
+          <span className="font-black text-amber-100">阵营轨道支援</span>
+        </button>
+
         <div className="hidden pl-2 font-mono text-[10px] text-slate-400 xl:block">
-          [WASD] 走位躲红圈 · [E] 一键吸装备 · 勿误伤黄色中立单位
+          [WASD] 走位 · [J] 4段连击 · [K] 闪避 · [U/I/O/L] 技能 · [R] 援军 · [E] 吸装
         </div>
       </div>
     </div>

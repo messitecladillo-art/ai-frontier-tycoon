@@ -166,11 +166,12 @@ export const DungeonAndGearHubModal: React.FC<DungeonAndGearHubModalProps> = ({
                     </span>
                   </div>
                   <div className="mt-0.5 text-[11px] text-slate-300">
-                    操作：<kbd className="rounded bg-slate-800 px-1">WASD</kbd> 走位躲 Boss 红圈 ·{' '}
-                    <kbd className="rounded bg-slate-800 px-1">J</kbd> 三连击 ·{' '}
-                    <kbd className="rounded bg-slate-800 px-1">K</kbd> 极限无敌闪避 ·{' '}
+                    操作：<kbd className="rounded bg-slate-800 px-1">WASD</kbd> 走位躲红圈/激光 ·{' '}
+                    <kbd className="rounded bg-slate-800 px-1">J</kbd> 四连击浮空 ·{' '}
+                    <kbd className="rounded bg-slate-800 px-1">K</kbd> 无敌闪避 ·{' '}
                     <kbd className="rounded bg-slate-800 px-1">U I O L</kbd> 职业技能/奥义 ·{' '}
-                    <kbd className="rounded bg-slate-800 px-1">H</kbd> 装备主动技
+                    <kbd className="rounded bg-slate-800 px-1">H</kbd> 装备技 ·{' '}
+                    <kbd className="rounded bg-slate-800 px-1">R</kbd> 阵营援军
                   </div>
                 </div>
               </div>

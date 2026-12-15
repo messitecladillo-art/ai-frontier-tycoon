@@ -696,7 +696,7 @@ export function drawInteriorDynamicOverlays(
     drawTag(
       exX,
       exhibit.y - 34 + exBob,
-      `${inspected ? '✓ ' : '✦ '}馆藏展品`,
+      `${inspected ? '✓ ' : '✦ '}产品展厅`,
       'inspect_exhibit',
       inspected ? '#34d399' : '#fbbf24'
     );

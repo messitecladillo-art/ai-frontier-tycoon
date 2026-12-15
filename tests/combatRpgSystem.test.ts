@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  advanceToNextRoomIfReady,
+  computeStyleRank,
   createCombatSession,
   stepCombatSimulation,
   triggerBasicAttack,
   triggerClassSkill,
   triggerDodgeDash,
   triggerEquippedGearSkill,
+  triggerFactionAllyStrike,
 } from '@/engine/combat/actionCombatEngine';
 import {
   COMPANY_SET_BONUSES,
@@ -117,5 +120,55 @@ describe('DNF × Dragon Fighter Action-RPG: 4 Classes, 14-Giant Gear, Factions &
     }
     expect(Number.isFinite(session.hp)).toBe(true);
     expect(RPG_CLASSES.compute_blademaster.skills.length).toBe(4);
+  });
+
+  it('supports DNF 3-room GO gate progression, 4-hit combo + Style Rank D..SSS, Boss Phase-2 enrage, and [R] neutral ally strike', () => {
+    const profile = computeHeroCombatProfile(useRpgCombatStore.getState());
+    const session = createCombatSession(DUNGEON_STAGES[0], profile, true);
+
+    expect(session.roomIndex).toBe(0);
+    expect(session.goGateOpen).toBe(false);
+    expect(computeStyleRank(0).rank).toBe('D');
+    expect(computeStyleRank(700).rank).toBe('SSS');
+
+    // Trigger [R] Neutral Faction Ally Reinforcement Strike before provoking neutrals
+    session.hp = Math.round(session.maxHp * 0.6);
+    expect(triggerFactionAllyStrike(session)).toBe(true);
+    expect(session.allyStrikeCd).toBeGreaterThan(0);
+    expect(session.hp).toBeGreaterThan(Math.round(session.maxHp * 0.6));
+
+    // Clear Room 1 hostiles -> GO gate opens -> transition to Room 2 -> clear Room 2 -> enter Boss Room 3!
+    for (const u of session.units) {
+      if (u.allegiance === 'hostile') u.hp = 0;
+    }
+    for (let i = 0; i < 4; i++) {
+      stepCombatSimulation(session, 0.05, { left: false, right: false, up: false, down: false });
+    }
+    expect(session.goGateOpen).toBe(true);
+    expect(advanceToNextRoomIfReady(session)).toBe(true);
+    expect(session.roomIndex).toBe(1);
+
+    for (const u of session.units) {
+      if (u.allegiance === 'hostile') u.hp = 0;
+    }
+    for (let i = 0; i < 4; i++) {
+      stepCombatSimulation(session, 0.05, { left: false, right: false, up: false, down: false });
+    }
+    expect(session.goGateOpen).toBe(true);
+    expect(advanceToNextRoomIfReady(session)).toBe(true);
+    expect(session.roomIndex).toBe(2);
+
+    // Boss spawns in Room 3 with Stagger bar & transitions to Phase 2 Enrage when struck below 50% HP
+    const boss = session.units.find((u) => u.kind === 'boss')!;
+    expect(boss).toBeDefined();
+    expect(boss.bossMaxStagger).toBeGreaterThan(0);
+    boss.hp = Math.round(boss.maxHp * 0.45);
+    session.px = boss.x - 42;
+    session.py = boss.y;
+    session.facing = 0;
+    session.basicCd = 0;
+    triggerBasicAttack(session);
+    expect(boss.bossStagger ?? 0).toBeGreaterThan(0);
+    expect(boss.bossPhase).toBe(2);
   });
 });

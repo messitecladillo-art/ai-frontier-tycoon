@@ -70,13 +70,28 @@ export interface MapBuildingEntity {
   nightLights?: Array<{ dx: number; dy: number; radius: number; color: string }>;
 }
 
+export type MapPropKind =
+  | 'lamp'
+  | 'bench'
+  | 'signpost'
+  | 'flowerbox'
+  | 'flowerbed'
+  | 'bulletin'
+  | 'arena_board'
+  | 'cafe_table'
+  | 'vending'
+  | 'fence'
+  | 'crates';
+
 export interface MapBenchOrLamp {
   id: string;
-  kind: 'lamp' | 'bench' | 'signpost' | 'flowerbox' | 'bulletin' | 'arena_board';
+  kind: MapPropKind;
   x: number;
   footY: number;
   label?: string;
   accent?: string;
+  /** Optional visual style variant (e.g., umbrella color, fence orientation, flower palette) */
+  variant?: number;
   collider?: CollisionRect;
 }
 
