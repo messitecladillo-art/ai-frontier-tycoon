@@ -7,6 +7,7 @@ import {
 } from '@/engine/ai/dataPipeline';
 import { MiniCausalTransformer } from '@/engine/ai/miniTransformer';
 import { useGameStore } from '@/store/gameStore';
+import { LabBeginnerBridge } from './LabBeginnerBridge';
 
 export const Lab2DataPipeline: React.FC = () => {
   const { applyLab2Result, setActiveView } = useGameStore();
@@ -105,6 +106,8 @@ export const Lab2DataPipeline: React.FC = () => {
       </div>
 
       {/* Live KPI Row */}
+      <LabBeginnerBridge labId="lab2" />
+
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className={`p-3 text-xs ${result.cleanlinessScore >= 85 ? 'pixel-panel-emerald' : 'pixel-panel-amber'}`}>
           <div className="text-slate-400">语料干净度 (目标 ≥85)</div>

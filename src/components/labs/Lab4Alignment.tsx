@@ -17,6 +17,7 @@ import {
 } from '@/engine/ai/rlhfEngine';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { useGameStore } from '@/store/gameStore';
+import { LabBeginnerBridge } from './LabBeginnerBridge';
 
 export const Lab4Alignment: React.FC = () => {
   const { stack, applyLab4Result, setActiveView } = useGameStore();
@@ -121,6 +122,8 @@ export const Lab4Alignment: React.FC = () => {
       </div>
 
       {/* Mode Switch + Checklist */}
+      <LabBeginnerBridge labId="lab4" />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           <button

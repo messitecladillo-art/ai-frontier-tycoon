@@ -8,6 +8,7 @@ import {
   simulateContextTruncation,
 } from '@/engine/ai/inferenceSim';
 import { useGameStore } from '@/store/gameStore';
+import { LabBeginnerBridge } from './LabBeginnerBridge';
 
 export const Lab0Inference: React.FC = () => {
   const { stack, applyLab0Result, setActiveView } = useGameStore();
@@ -101,6 +102,8 @@ export const Lab0Inference: React.FC = () => {
       </div>
 
       {/* Checklist Bar */}
+      <LabBeginnerBridge labId="lab0" />
+
       <div className="grid gap-2.5 sm:grid-cols-3">
         <div className={`p-3 text-xs ${hallucinationRisk <= 0.08 ? 'pixel-panel-emerald' : 'pixel-panel-crimson'}`}>
           <div className="font-bold text-slate-300">目标 1：幻觉风险 ≤ 8.0%</div>

@@ -15,6 +15,7 @@ import {
 } from '@/engine/ai/miniTransformer';
 import { pixelSfx } from '@/engine/audio/pixelSfx';
 import { useGameStore } from '@/store/gameStore';
+import { LabBeginnerBridge } from './LabBeginnerBridge';
 
 export const Lab1Basics: React.FC = () => {
   const { applyLab1Result, setActiveView } = useGameStore();
@@ -159,6 +160,8 @@ export const Lab1Basics: React.FC = () => {
       </div>
 
       {/* Mode Switch + Milestone Progress */}
+      <LabBeginnerBridge labId="lab1" />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           <button

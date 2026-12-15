@@ -9,6 +9,7 @@ import {
 } from '@/engine/ai/vramScaling';
 import { getEffectiveCloudApiPrice, previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import { useGameStore } from '@/store/gameStore';
+import { LabBeginnerBridge } from './LabBeginnerBridge';
 
 export const Lab3VramDeploy: React.FC = () => {
   const state = useGameStore();
@@ -119,6 +120,8 @@ export const Lab3VramDeploy: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <LabBeginnerBridge labId="lab3" />
 
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Left 7 Cols: VRAM Block Stacker & Cloud vs Self-Host Breakeven */}

@@ -146,6 +146,8 @@ export const App: React.FC = () => {
       <CodexDrawer
         open={codexOpen}
         unlockedIds={unlockedCodexIds}
+        gameState={state}
+        onAnswerQuiz={state.recordQuizAnswer}
         onClose={() => setCodexOpen(false)}
       />
 
