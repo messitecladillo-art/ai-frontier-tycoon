@@ -1,8 +1,12 @@
 import React from 'react';
-import { Briefcase, CheckCircle2, Lock, TrendingUp, X } from 'lucide-react';
+import { Briefcase, CheckCircle2, Lock, TrendingUp, Workflow, X } from 'lucide-react';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import { CONTRACT_CATALOG, ROUTE_PROFILES } from '@/engine/game/scenarios';
 import type { GameState } from '@/engine/game/types';
+
+const WorkflowBuilderPanel = React.lazy(() =>
+  import('./WorkflowBuilderPanel').then((m) => ({ default: m.WorkflowBuilderPanel }))
+);
 
 interface WorkstationModalProps {
   open: boolean;
@@ -19,6 +23,8 @@ export const WorkstationModal: React.FC<WorkstationModalProps> = ({
   onToggleContract,
   onOpenCoolingGame,
 }) => {
+  const [deskTab, setDeskTab] = React.useState<'contracts' | 'workflow'>('contracts');
+
   if (!open) return null;
 
   const profile = ROUTE_PROFILES[gameState.route];
@@ -34,8 +40,29 @@ export const WorkstationModal: React.FC<WorkstationModalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <Briefcase className="h-4 w-4 text-amber-400" />
             <h3 className="text-sm font-black text-white">
-              {profile.title} · 电脑工作台（商业订单与本周单位经济）
+              {profile.title} · 电脑工作台
             </h3>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setDeskTab('contracts')}
+                className={`px-2.5 py-1 text-[11px] font-black cursor-pointer ${
+                  deskTab === 'contracts' ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
+                }`}
+              >
+                💼 商业订单与收支
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeskTab('workflow')}
+                className={`flex items-center gap-1 px-2.5 py-1 text-[11px] font-black cursor-pointer ${
+                  deskTab === 'workflow' ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
+                }`}
+              >
+                <Workflow className="h-3.5 w-3.5" />
+                <span>🧩 无代码 AI 工作流积木台</span>
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -56,6 +83,13 @@ export const WorkstationModal: React.FC<WorkstationModalProps> = ({
           </button>
         </div>
 
+        {deskTab === 'workflow' ? (
+          <React.Suspense
+            fallback={<div className="p-8 text-center text-xs text-cyan-300">正在加载无代码 AI 工作流积木台...</div>}
+          >
+            <WorkflowBuilderPanel />
+          </React.Suspense>
+        ) : (
         <div className="grid gap-4 lg:grid-cols-12">
           <div className="pixel-panel-dark space-y-2 p-4 font-mono text-xs lg:col-span-5">
             <div className="mb-2 flex items-center justify-between font-sans">
@@ -163,6 +197,7 @@ export const WorkstationModal: React.FC<WorkstationModalProps> = ({
             })}
           </div>
         </div>
+        )}
       </div>
     </div>
   );
