@@ -1,8 +1,9 @@
-# 算力纪元：AI 全球智算漫游记 (v22.0 Stardew × To the Moon Complete Flagship)
+# 算力纪元：AI 全球智算漫游记 (v23.0 Stardew × To the Moon Complete Flagship)
 
 一款面向大众的 **《星露谷物语》×《去月球》级 2D 写实像素开放世界 RPG + 全真虚拟智算市场 + Stanford CS336 原理实验台 + AI 认知反诈普及平台** Web 游戏。严格区分 **应用层（零公式起步）**、**虚拟市场层（金融与算力博弈）** 与 **原理层（6 大浏览器真算实验台 + 30 秒大白话导读）**，按三阶段成长曲线渐进解锁。
 
-## v22.0 旗舰亮点总览
+## v23.0 旗舰亮点总览
+- **⚡ 60 秒 AI 极速闪电赛 (`Lightning Quiz Sprint`) + 👁️ 全局适老/护眼大字阅读模式 (`+12%`)**：竞技场新增限时 5 题连击抢答赛（最高 `×3` 连击倍率与本地最高分纪录榜）；系统设置一键开启适老护眼大字模式，真正服务包括银发长辈在内的全年龄大众！
 - **🍅 治愈系 Lo-Fi 像素伴学番茄钟 + 第 6 轨隐藏彩蛋曲「🌌 算力奇点·星河八音盒」**：在音乐盒中支持 `25/15/5 分钟` 专注计时、柔和风铃结束提醒与雨夜白噪音混音，把游戏开在副屏就是最懂 AI 的桌面伴学桌搭！
 - **📱 PWA 原生桌面/手机安装支持 + 专属像素 GPU 芯片 SVG Favicon + 单文件零依赖离线纪念网页 (`.html`) 一键导出**！
 - **🔍 口袋 AI 百科极速搜索 + 30 秒互动闪卡翻牌自测 + 20 题全民反诈防坑 + 8 大 AI 底层原理解密闭环**：覆盖 `Tokenizer → Embedding 词向量空间 → Self-Attention → Scaling/MoE/VRAM/Ollama 速查 → RAG 检索 → RLHF/GRPO 慢思考 → ReAct/MCP/红队/Python 代码导出 → DDPM Diffusion 生图去噪`，零基础也能随搜随玩随学！
@@ -82,7 +83,7 @@
 ```bash
 npm install
 npm run dev       # 启动本地开发服务 (默认 http://localhost:5173)
-npm run test      # 运行 Vitest 全量自动化测试 (30 suites / 86 tests，含完整 12 周 E2E 战役压测与全生态总检)
+npm run test      # 运行 Vitest 全量自动化测试 (31 suites / 87 tests，含完整 12 周 E2E 战役压测与全生态总检)
 npm run typecheck # TypeScript 严格类型校验
 npm run build     # 生产级代码分割打包 (0 警告)
 ```

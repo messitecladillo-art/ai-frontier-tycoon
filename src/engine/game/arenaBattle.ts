@@ -1,3 +1,5 @@
+import { AI_LITERACY_QUIZ, type AiQuizQuestion } from './aiLiteracyQuiz';
+
 export type FlawTypeId =
   | 'hallucination'
   | 'sycophancy'
@@ -186,3 +188,19 @@ export const ARENA_BATTLE_CASES: ArenaBattleCase[] = [
     rewardCredits: 80,
   },
 ];
+
+export function drawLightningSprintQuestions(count = 5, seed?: number): AiQuizQuestion[] {
+  const pool = [...AI_LITERACY_QUIZ];
+  let s = seed ?? Date.now();
+  for (let i = pool.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.min(count, pool.length));
+}
+
+export function computeSprintAnswerScore(nextCombo: number, secondsLeft: number): number {
+  const mult = Math.min(3, Math.max(1, nextCombo));
+  return 100 * mult + Math.max(0, Math.round(secondsLeft * 2));
+}
