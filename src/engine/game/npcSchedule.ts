@@ -119,6 +119,42 @@ export const CAFE_CROSSOVERS: CafeCrossoverScene[] = [
     insightTakeaway: '云端极致规模效应与本地端侧小钢炮并非零和博弈，而是互补的混合推理架构。',
     rewardCredits: 120,
   },
+  {
+    id: 'cafe-demis-zuck',
+    title: '诺奖科学探索 × 全球开源底座：AI 的终极礼物',
+    participants: ['deepmind', 'meta_hf'],
+    tablePos: { x: 205, y: 248 },
+    dialogueLines: [
+      {
+        speakerId: 'deepmind',
+        text: '扎克，人们总以为 AI 只会写周报和聊天，但当我们用 AlphaFold 解开上亿个蛋白质三维结构时，人类攻克罕见病的进度一下快了几十年。',
+      },
+      {
+        speakerId: 'meta_hf',
+        text: '没错！所以我们把基座权重开源给全世界的大学和小实验室——只有当每个普通研究生也能在自家显卡上微调模型，科学奇迹才会遍地开花。',
+      },
+    ],
+    insightTakeaway: 'AI 的终极价值不仅是商业效率，更是通过开源把科研与医疗突破的火种递给全人类。',
+    rewardCredits: 120,
+  },
+  {
+    id: 'cafe-qwen-stepfun',
+    title: '全尺寸开源家族 × 多模态世界模型：看见与听懂世界',
+    participants: ['qwen', 'stepfun'],
+    tablePos: { x: 435, y: 252 },
+    dialogueLines: [
+      {
+        speakerId: 'qwen',
+        text: '姜博士，从能塞进手机的 1.5B 到企业集群的 72B，我们把每个尺寸都开源，就是为了让大家按需选车——买菜用小车，拉货才上重卡。',
+      },
+      {
+        speakerId: 'stepfun',
+        text: '太赞同了！下一步再把文字、音频频谱、图像和视频时空切片融进同一个多模态大脑，AI 就能真正看懂真实物理世界的规律与温度。',
+      },
+    ],
+    insightTakeaway: '全尺寸开源模型按需选型 + 原生多模态统一理解，正让 AI 从屏幕文字走向真实物理世界。',
+    rewardCredits: 120,
+  },
 ];
 
 export const TOWN_FESTIVALS: TownFestivalDef[] = [

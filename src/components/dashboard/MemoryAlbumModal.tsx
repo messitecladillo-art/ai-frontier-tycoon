@@ -13,6 +13,7 @@ import {
 } from '@/engine/audio/pixelSfx';
 import { computeAiLiteracyRank } from '@/engine/game/aiLiteracyQuiz';
 import { HEART5_BONDS } from '@/engine/game/bondsAndDecor';
+import { CAFE_CROSSOVERS } from '@/engine/game/npcSchedule';
 import { FOUNDER_STORIES, OFFICE_MEMENTOS, STORY_CUTSCENES } from '@/engine/game/storyData';
 import { ALL_COMPANIES } from '@/engine/game/worldData';
 import type { CompanyId, GameState, WorldSceneId } from '@/engine/game/types';
@@ -109,7 +110,7 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
     },
     {
       badge: '小镇温情',
-      title: `咖啡馆夜谈 ${gameState.seenCafeCrossoverIds.length}/5 · 广场盛典 ${gameState.claimedFestivalWeeks.length} 次`,
+      title: `咖啡馆夜谈 ${gameState.seenCafeCrossoverIds.length}/${CAFE_CROSSOVERS.length} · 广场盛典 ${gameState.claimedFestivalWeeks.length} 次`,
       detail: `${(gameState.ownedDecorIds ?? []).includes('orange_cat_turing') ? '已收养像素橘猫「图灵」趴在地毯打呼噜！' : '去基地装潢可以收养橘猫「图灵」哦！'} 伴侣已进化至 V${gameState.botEvolutionTier ?? 1}。`,
       done: gameState.seenCafeCrossoverIds.length > 0 || gameState.claimedFestivalWeeks.length > 0,
     },

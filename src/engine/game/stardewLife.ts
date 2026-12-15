@@ -297,6 +297,36 @@ export const MAILBOX_LETTERS: MailboxLetter[] = [
     rewardCredits: 500,
     condition: (gs) => gs.market.ownModel.launched,
   },
+  {
+    id: 'mail-parents-antiscam',
+    senderName: '爸爸和妈妈',
+    senderRole: '家庭反诈守护来信',
+    senderEmoji: '🛡️',
+    subject: '昨晚真接到陌生“你”的电话，多亏家庭暗语没上当！',
+    body: [
+      '孩子，今天必须好好夸夸你！昨晚有个陌生号打来，声音跟你一模一样说撞了人急要转三万块。',
+      '幸好妈记得你教的「3 秒声音克隆」和咱们提前约好的家庭暗语——问他咱家第一只小狗叫什么，对面立刻心虚挂断了！',
+      '爸妈把省下来的钱分一点给你买杯热咖啡，谢谢你把这么有用的 AI 知识讲给我们听！',
+    ],
+    rewardCashRmb: 880,
+    rewardCredits: 120,
+    condition: (gs) =>
+      (gs.answeredQuizIds ?? []).length >= 6 || gs.unlockedCodexIds.includes('voice_cloning'),
+  },
+  {
+    id: 'mail-cs336-alumni',
+    senderName: 'CS336 开源助教团',
+    senderRole: '斯坦福算力原理共读社',
+    senderEmoji: '🎓',
+    subject: '祝贺你打通 ≥ 4 座底层原理实验台！',
+    body: [
+      '从分词 BPE、反向传播、语料排毒、显存量化到 GRPO 慢思考与 MCP 智能体，绝大多数人终其一生只停留在聊天框表面，而你亲手拧开了引擎盖！',
+      '送上 350⚡ 算力开源奖学金与预印本手稿本，期待你在 Chatbot Arena 见证属于自己的星辰！',
+    ],
+    rewardCredits: 350,
+    rewardGiftId: 'preprint_notebook',
+    condition: (gs) => Object.values(gs.completedLabs).filter(Boolean).length >= 4,
+  },
 ];
 
 export function getUnlockedMailboxLetters(gs: GameState): MailboxLetter[] {
