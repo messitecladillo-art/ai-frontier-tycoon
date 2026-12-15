@@ -1,11 +1,12 @@
 import React from 'react';
-import { CloudRain, Disc3, Film, Heart, History, Sparkles, X } from 'lucide-react';
+import { CloudRain, Disc3, Film, Heart, History, Pause, Play, RotateCcw, Sparkles, Timer, X } from 'lucide-react';
 import {
   ensureAudioUnlocked,
   getCurrentBgmTrack,
   getJukeboxOverride,
   getRainOverride,
   isRainAmbienceActive,
+  pixelSfx,
   setJukeboxOverride,
   setRainOverride,
   type BgmTrackId,
@@ -36,6 +37,7 @@ const JUKEBOX_TRACKS: Array<{
   { id: 'cafe', emoji: '☕', title: '星光咖啡馆夜航（Lo-Fi 爵士七和弦）', mood: '慵懒治愈 · 极佳写代码/学习伴侣' },
   { id: 'festival', emoji: '🎉', title: '喷泉广场狂欢（季度盛典进行曲）', mood: '欢快振奋 · 庆祝里程碑与突破' },
   { id: 'lab', emoji: '🔬', title: 'CS336 脉冲核心（低保真合成器）', mood: '专注沉浸 · 实验与交易思考专用' },
+  { id: 'stargaze', emoji: '🌌', title: '算力奇点·星河八音盒（隐藏彩蛋曲）', mood: '晶莹空灵 · 深夜自习与放空疗愈神器' },
 ];
 
 export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
@@ -48,6 +50,26 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
   const [tab, setTab] = React.useState<'mementos' | 'jukebox' | 'timeline'>('mementos');
   const [lockedTrack, setLockedTrack] = React.useState<BgmTrackId | null>(() => getJukeboxOverride());
   const [rainLock, setRainLock] = React.useState<boolean | null>(() => getRainOverride());
+  const [pomoPresetMin, setPomoPresetMin] = React.useState<25 | 15 | 5>(25);
+  const [pomoSecondsLeft, setPomoSecondsLeft] = React.useState(25 * 60);
+  const [pomoRunning, setPomoRunning] = React.useState(false);
+  const [pomoSessionsDone, setPomoSessionsDone] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!pomoRunning) return;
+    const t = window.setInterval(() => {
+      setPomoSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setPomoRunning(false);
+          setPomoSessionsDone((n) => n + 1);
+          pixelSfx.focusBell();
+          return pomoPresetMin * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(t);
+  }, [pomoRunning, pomoPresetMin]);
 
   if (!open) return null;
 
@@ -291,7 +313,7 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
             <div className="pixel-panel-cyan flex flex-wrap items-center justify-between gap-3 p-3.5">
               <div>
                 <div className="text-sm font-black text-white">
-                  🎵 5 轨混响合成点唱机 · 自由点播模式
+                  🎵 6 轨混响合成点唱机 · 治愈系 AI 伴学桌搭
                 </div>
                 <p className="mt-0.5 text-[11px] text-cyan-100/90">
                   点选任意曲目锁定循环播放，搭配柔和雨声白噪音，让游戏变成你写代码或学习 AI 时的桌面治愈伴侣！
@@ -358,6 +380,77 @@ export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Spirit-City-Style Lo-Fi Pixel Pomodoro Study Companion */}
+            <div className="pixel-panel-dark space-y-3 border-amber-500/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Timer className="h-4 w-4 text-amber-400" />
+                  <span className="text-sm font-black text-amber-200">
+                    🍅 Lo-Fi 像素伴学番茄钟（把游戏放副屏陪你学习 / 写代码！）
+                  </span>
+                </div>
+                <span className="font-mono text-xs font-bold text-emerald-300">
+                  本次已完成专注：{pomoSessionsDone} 轮
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-[#070b17] p-3">
+                <div className="font-mono text-3xl font-black tracking-widest text-cyan-300">
+                  {String(Math.floor(pomoSecondsLeft / 60)).padStart(2, '0')}:
+                  {String(pomoSecondsLeft % 60).padStart(2, '0')}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {([25, 15, 5] as const).map((min) => (
+                    <button
+                      key={min}
+                      type="button"
+                      onClick={() => {
+                        setPomoRunning(false);
+                        setPomoPresetMin(min);
+                        setPomoSecondsLeft(min * 60);
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                        pomoPresetMin === min ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+                      }`}
+                    >
+                      {min === 5 ? '☕ 5分小憩' : `🍅 ${min}分专注`}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      ensureAudioUnlocked();
+                      setPomoRunning((r) => !r);
+                    }}
+                    className={`flex items-center gap-1 px-4 py-1.5 text-xs font-black cursor-pointer ${
+                      pomoRunning ? 'pixel-btn-amber' : 'pixel-btn-emerald'
+                    }`}
+                  >
+                    {pomoRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                    <span>{pomoRunning ? '暂停专注' : '开始专注'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPomoRunning(false);
+                      setPomoSecondsLeft(pomoPresetMin * 60);
+                    }}
+                    className="pixel-btn p-1.5 text-slate-300 cursor-pointer"
+                    title="重置计时器"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                💡 推荐搭配：「🌌 算力奇点·星河八音盒」或「☕ 星光咖啡馆夜航」+ 开启柔和雨夜白噪音，倒计时结束会响起温柔风铃提示！
+              </p>
             </div>
           </div>
         )}

@@ -1,10 +1,10 @@
-# 算力纪元：AI 全球智算漫游记 (v21.0 Stardew × To the Moon Complete Flagship)
+# 算力纪元：AI 全球智算漫游记 (v22.0 Stardew × To the Moon Complete Flagship)
 
 一款面向大众的 **《星露谷物语》×《去月球》级 2D 写实像素开放世界 RPG + 全真虚拟智算市场 + Stanford CS336 原理实验台 + AI 认知反诈普及平台** Web 游戏。严格区分 **应用层（零公式起步）**、**虚拟市场层（金融与算力博弈）** 与 **原理层（6 大浏览器真算实验台 + 30 秒大白话导读）**，按三阶段成长曲线渐进解锁。
 
-## v21.0 旗舰亮点总览
-- **📱 PWA 原生桌面/手机安装支持 + 专属像素 GPU 芯片 SVG Favicon**：支持浏览器一键「添加到主屏幕」以独立窗口沉浸游玩！
-- **🌐 单文件零依赖《算力纪元》离线纪念网页 (`.html`) 一键导出**：在护照总控台一键导出带 8 维完美度进度条、AI 认知段位、估值与 14 巨头挚友圈的复古像素单文件网页（严格 XSS 转义），双击即可永久离线珍藏与分享！
+## v22.0 旗舰亮点总览
+- **🍅 治愈系 Lo-Fi 像素伴学番茄钟 + 第 6 轨隐藏彩蛋曲「🌌 算力奇点·星河八音盒」**：在音乐盒中支持 `25/15/5 分钟` 专注计时、柔和风铃结束提醒与雨夜白噪音混音，把游戏开在副屏就是最懂 AI 的桌面伴学桌搭！
+- **📱 PWA 原生桌面/手机安装支持 + 专属像素 GPU 芯片 SVG Favicon + 单文件零依赖离线纪念网页 (`.html`) 一键导出**！
 - **🔍 口袋 AI 百科极速搜索 + 30 秒互动闪卡翻牌自测 + 20 题全民反诈防坑 + 8 大 AI 底层原理解密闭环**：覆盖 `Tokenizer → Embedding 词向量空间 → Self-Attention → Scaling/MoE/VRAM/Ollama 速查 → RAG 检索 → RLHF/GRPO 慢思考 → ReAct/MCP/红队/Python 代码导出 → DDPM Diffusion 生图去噪`，零基础也能随搜随玩随学！
 - **🎵 顶部 BGM 动态像素均衡器律动条 + 100% 无损 3 槽位/JSON 存档快照 + 28 套全链路自动化验收测试（83 Tests）**！
 - **📊 虚拟智算交易所「华尔街总资产配置与风险敞口透视条」+ 4 大 AI 主题 ETF 篮子 + 14 大厂门前证券快车道 + 第 15 巨头现场试聊 Playground**！
@@ -82,7 +82,7 @@
 ```bash
 npm install
 npm run dev       # 启动本地开发服务 (默认 http://localhost:5173)
-npm run test      # 运行 Vitest 全量自动化测试 (29 suites / 85 tests，含完整 12 周 E2E 战役压测与 v20 全生态总检)
+npm run test      # 运行 Vitest 全量自动化测试 (30 suites / 86 tests，含完整 12 周 E2E 战役压测与全生态总检)
 npm run typecheck # TypeScript 严格类型校验
 npm run build     # 生产级代码分割打包 (0 警告)
 ```

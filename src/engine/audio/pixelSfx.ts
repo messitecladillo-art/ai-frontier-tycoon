@@ -9,7 +9,7 @@
 // - Procedural gentle rain ambience (low-passed soft pink noise with smooth gain fade)
 // - Rich 8-bit/16-bit interactive SFX + independent master BGM/SFX volume controls
 
-export type BgmTrackId = 'none' | 'piano' | 'town' | 'cafe' | 'festival' | 'lab';
+export type BgmTrackId = 'none' | 'piano' | 'town' | 'cafe' | 'festival' | 'lab' | 'stargaze';
 
 let audioCtx: AudioContext | null = null;
 let bgmBus: GainNode | null = null;
@@ -323,6 +323,14 @@ const LAB_MELODY = [
   220.0, 261.63, 329.63, 440.0, 329.63, 261.63, 246.94, 329.63,
 ];
 
+// 6. Celestial Music-Box lullaby for late-night AI study sessions (G major / E minor)
+const STARGAZE_MELODY = [
+  783.99, 987.77, 1174.66, 987.77,
+  659.25, 987.77, 1174.66, 0,
+  739.99, 880.0, 1174.66, 880.0,
+  659.25, 783.99, 987.77, 0,
+];
+
 function stopBgmLoop() {
   if (bgmTimer !== null && typeof window !== 'undefined') {
     window.clearInterval(bgmTimer);
@@ -337,6 +345,8 @@ function startBgmLoop() {
   const stepMs =
     currentTrack === 'piano'
       ? 430
+      : currentTrack === 'stargaze'
+      ? 460
       : currentTrack === 'cafe'
       ? 480
       : currentTrack === 'festival'
@@ -390,6 +400,13 @@ function startBgmLoop() {
     } else if (currentTrack === 'lab') {
       const idx = bgmStep % LAB_MELODY.length;
       playBgmNote(LAB_MELODY[idx], 0.52, 'sine', 0.022, 1100, true);
+    } else if (currentTrack === 'stargaze') {
+      const idx = bgmStep % STARGAZE_MELODY.length;
+      const note = STARGAZE_MELODY[idx];
+      if (note > 0) {
+        playBgmNote(note, 1.65, 'sine', 0.024, 2400, true);
+        playBgmNote(note * 0.5, 1.9, 'triangle', 0.012, 820, true);
+      }
     }
 
     bgmStep += 1;
@@ -484,5 +501,10 @@ export const pixelSfx = {
   },
   voiceBlip(pitchHz = 440) {
     playTone(pitchHz, 0.035, 'triangle', 0.026, 0, pitchHz * 1.04);
+  },
+  focusBell() {
+    playTone(880.0, 0.35, 'sine', 0.06, 0);
+    playTone(1318.51, 0.45, 'sine', 0.055, 0.14);
+    playTone(1760.0, 0.65, 'triangle', 0.045, 0.28);
   },
 };
