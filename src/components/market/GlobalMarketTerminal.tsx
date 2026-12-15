@@ -325,6 +325,55 @@ export const GlobalMarketTerminal: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Wall-Street Portfolio Asset Allocation & Risk Exposure Bar */}
+        {(() => {
+          const buckets = [
+            { label: '现金储备', val: Math.max(0, cashRmb), color: '#fbbf24' },
+            { label: '多头股票/ETF', val: Math.max(0, portfolio.totalMarketValueRmb), color: '#34d399' },
+            { label: '空单保证金', val: Math.max(0, portfolio.shortCollateralRmb), color: '#fb7185' },
+            { label: 'GPU 期货保证金', val: Math.max(0, portfolio.futuresMarginRmb), color: '#38bdf8' },
+            { label: '自有算力硬件', val: Math.max(0, valuation.hardwareNavRmb), color: '#a78bfa' },
+          ];
+          const totalGross = Math.max(1, buckets.reduce((s, b) => s + b.val, 0));
+          const cashPct = Math.round((buckets[0].val / totalGross) * 100);
+          return (
+            <div className="mt-3 border-t border-slate-800/80 pt-2.5">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                <span className="font-bold text-slate-300">
+                  📊 总资产配置透视（总敞口 ¥{Math.round(totalGross).toLocaleString()}）
+                </span>
+                <span className={cashPct < 15 ? 'font-bold text-rose-400' : 'text-emerald-300'}>
+                  现金安全垫 {cashPct}% {cashPct < 15 ? '⚠️ 仓位过重注意流动性！' : '· 流动性健康'}
+                </span>
+              </div>
+              <div className="flex h-2.5 w-full overflow-hidden border border-slate-700 bg-slate-950">
+                {buckets.map((b) => {
+                  const pct = (b.val / totalGross) * 100;
+                  if (pct < 0.5) return null;
+                  return (
+                    <div
+                      key={b.label}
+                      title={`${b.label}: ¥${Math.round(b.val).toLocaleString()} (${pct.toFixed(1)}%)`}
+                      style={{ width: `${pct}%`, backgroundColor: b.color }}
+                      className="h-full transition-all"
+                    />
+                  );
+                })}
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-3 font-mono text-[10px] text-slate-400">
+                {buckets.map((b) => (
+                  <span key={b.label} className="flex items-center gap-1">
+                    <span className="inline-block h-2 w-2" style={{ backgroundColor: b.color }} />
+                    <span>
+                      {b.label} {Math.round((b.val / totalGross) * 100)}%
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </section>
 
       {/* 6 Navigation Tabs */}

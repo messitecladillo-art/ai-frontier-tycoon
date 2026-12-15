@@ -163,20 +163,20 @@ export function renderJourneyPosterToCanvas(canvas: HTMLCanvasElement, data: Jou
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 15px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = 'bold 15px "FusionPixelZH", "Noto Sans SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(`★ 旗舰成果：${data.ownModelLine}`, 64, 326);
 
   ctx.fillStyle = '#a7f3d0';
-  ctx.font = 'bold 13px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = 'bold 13px "FusionPixelZH", "Noto Sans SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(
-    `🔬 14 大厂实战：${data.completedAppsCount}/14 关  |  Stanford CS336 实验台通关：${data.completedLabsCount}/6 座`,
+    `◆ 14 大厂实战：${data.completedAppsCount}/14 关  |  Stanford CS336 实验台通关：${data.completedLabsCount}/6 座`,
     64,
     360
   );
 
   ctx.fillStyle = '#7dd3fc';
   ctx.fillText(
-    `🤖 伴侣进化：「${data.botName}」LV.${data.botTier}  |  认知头衔：${data.literacyTitle}`,
+    `◆ 伴侣进化：「${data.botName}」LV.${data.botTier}  |  认知头衔：${data.literacyTitle}`,
     64,
     394
   );

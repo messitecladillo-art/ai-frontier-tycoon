@@ -15,8 +15,8 @@ export function buildPolaroidMeta(gs: GameState): PolaroidPostcardMeta {
   const clock = formatGameClock(gs.timeOfDayMinutes);
   return {
     locationTitle,
-    stampText: `${season.emoji} W${gs.week} · ${season.label} ${clock}`,
-    captionLine: `${gs.companyName} × ${gs.botCustomName || '小像素 Bot'} · 算力纪元实景留念`,
+    stampText: `[W${gs.week}] ${season.label} ${clock}`,
+    captionLine: `${gs.companyName} x ${gs.botCustomName || '小像素 Bot'} · 算力纪元实景留念`,
     filename: `ai-frontier-postcard-w${gs.week}-${gs.currentScene}.png`,
   };
 }
@@ -51,15 +51,15 @@ export function capturePolaroidPostcardDataUrl(
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(sourceCanvas, 0, 0, sourceCanvas.width, sourceCanvas.height, 60, 26, 640, 360);
 
-  // Bottom Polaroid handwritten-style caption & postal stamp
+  // Bottom Polaroid handwritten-style caption & postal stamp (zero-tofu crisp symbols!)
   ctx.fillStyle = '#1e293b';
-  ctx.font = 'bold 18px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = 'bold 17px "FusionPixelZH", "Noto Sans SC", "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`📍 ${meta.locationTitle}`, 60, 418);
+  ctx.fillText(`◆ ${meta.locationTitle}`, 60, 418);
 
   ctx.fillStyle = '#475569';
-  ctx.font = 'bold 12px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = 'bold 12px "FusionPixelZH", "Noto Sans SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(meta.captionLine, 60, 448);
 
   // Right-side vintage airmail stamp badge
@@ -68,9 +68,9 @@ export function capturePolaroidPostcardDataUrl(
   ctx.rotate(-0.06);
   ctx.strokeStyle = '#dc2626';
   ctx.lineWidth = 2;
-  ctx.strokeRect(-74, -22, 148, 44);
+  ctx.strokeRect(-78, -22, 156, 44);
   ctx.fillStyle = '#b91c1c';
-  ctx.font = 'bold 11px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.font = 'bold 11px "FusionPixelZH", "Noto Sans SC", "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText(meta.stampText, 0, -5);
   ctx.font = 'bold 9px monospace';

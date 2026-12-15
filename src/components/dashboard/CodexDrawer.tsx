@@ -140,6 +140,10 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
   const [copiedPromptId, setCopiedPromptId] = React.useState<string | null>(null);
   const [pickedByQ, setPickedByQ] = React.useState<Record<string, number>>({});
   const [personaId, setPersonaId] = React.useState<RealWorldPersonaId>('student');
+  const [flashcardMode, setFlashcardMode] = React.useState(false);
+  const [flashIdx, setFlashIdx] = React.useState(0);
+  const [flashFlipped, setFlashFlipped] = React.useState(false);
+  const [masteredFlashIds, setMasteredFlashIds] = React.useState<string[]>([]);
   const [copiedBlueprint, setCopiedBlueprint] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const diplomaCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -461,7 +465,19 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
                 ))}
               </div>
 
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFlashcardMode((v) => !v);
+                    setFlashFlipped(false);
+                  }}
+                  className={`px-2.5 py-1 text-[11px] font-black cursor-pointer ${
+                    flashcardMode ? 'pixel-btn-amber' : 'pixel-btn-emerald'
+                  }`}
+                >
+                  {flashcardMode ? '📖 返回词典列表' : '🃏 30秒闪卡自测'}
+                </button>
                 <button
                   type="button"
                   onClick={handleCopyNotes}
@@ -481,6 +497,97 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
               </div>
             </div>
 
+            {flashcardMode ? (() => {
+              const pool = entries.filter((e) => unlockedIds.includes(e.id));
+              const activePool = pool.length > 0 ? pool : entries.slice(0, 4);
+              const card = activePool[flashIdx % activePool.length];
+              const isMastered = masteredFlashIds.includes(card.id);
+              return (
+                <div className="flex flex-1 flex-col justify-center space-y-4 overflow-y-auto p-6">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span>
+                      🃏 闪卡进度：第 {(flashIdx % activePool.length) + 1} / {activePool.length} 张
+                    </span>
+                    <span className="font-mono font-bold text-emerald-300">
+                      本次已牢记：{masteredFlashIds.length} / {activePool.length}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pixelSfx.door();
+                      setFlashFlipped((f) => !f);
+                    }}
+                    className={`min-h-[250px] w-full p-6 text-left transition-all cursor-pointer ${
+                      flashFlipped ? 'pixel-panel-emerald' : 'pixel-panel-cyan'
+                    }`}
+                  >
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="font-pixel bg-black/40 px-2 py-0.5 text-[10px] text-amber-300">
+                        {flashFlipped ? '背面 · 答案揭晓' : '正面 · 点击卡片翻转自测'}
+                      </span>
+                      <span className="text-[11px] text-slate-300">{card.cs336Tag}</span>
+                    </div>
+
+                    {!flashFlipped ? (
+                      <div className="flex flex-col items-center justify-center py-8 text-center">
+                        <div className="text-2xl font-black text-white">{card.term}</div>
+                        <div className="mt-1 font-mono text-sm text-cyan-300">{card.enTerm}</div>
+                        <p className="mt-5 text-xs text-slate-400">
+                          考考自己：能用一句大白话向朋友解释「{card.term}」吗？点此翻转核对！
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5 text-xs leading-relaxed">
+                        <div className="text-base font-black text-white">
+                          {card.term} <span className="font-mono text-xs text-cyan-300">({card.enTerm})</span>
+                        </div>
+                        <div className="border-l-2 border-cyan-400 pl-2.5 text-slate-100">
+                          <strong className="text-cyan-300">30秒人话：</strong>
+                          {card.plainSummary}
+                        </div>
+                        <div className="border-l-2 border-violet-400 pl-2.5 text-slate-200">
+                          <strong className="text-violet-300">底层原理：</strong>
+                          {card.deepPrinciple}
+                        </div>
+                        <div className="border-l-2 border-amber-400 pl-2.5 text-amber-100">
+                          <strong className="text-amber-300">实战价值：</strong>
+                          {card.businessImpact}
+                        </div>
+                      </div>
+                    )}
+                  </button>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFlashFlipped(false);
+                        setFlashIdx((i) => i + 1);
+                      }}
+                      className="pixel-btn px-4 py-2 text-xs font-bold text-slate-200 cursor-pointer"
+                    >
+                      先跳过 · 下一张 →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pixelSfx.coin();
+                        if (!isMastered) {
+                          setMasteredFlashIds((prev) => [...prev, card.id]);
+                        }
+                        setFlashFlipped(false);
+                        setFlashIdx((i) => i + 1);
+                      }}
+                      className="pixel-btn-emerald px-5 py-2 text-xs font-black cursor-pointer"
+                    >
+                      {isMastered ? '✓ 已牢记 · 下一张 →' : '✅ 记住了！标记掌握并换下一张'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })() : (
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {entries.map((entry) => {
                 const unlocked = unlockedIds.includes(entry.id);
@@ -547,6 +654,7 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
                 );
               })}
             </div>
+            )}
           </>
         )}
 
