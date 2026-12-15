@@ -48,6 +48,7 @@ import type { CompanyId, WorldSceneId } from '@/engine/game/types';
 import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { EndgameArenaAndNegotiation } from './EndgameArenaAndNegotiation';
+import { TradeLedgerAlertsPanel } from './TradeLedgerAlertsPanel';
 
 type MarketTab = 'equities' | 'futures' | 'capital' | 'regions' | 'tokens' | 'advisor' | 'endgame';
 
@@ -375,6 +376,9 @@ export const GlobalMarketTerminal: React.FC = () => {
           );
         })()}
       </section>
+
+      {/* Wave 23: Personal Trade Execution Ledger & Target Price Alert Radar */}
+      <TradeLedgerAlertsPanel market={market} week={week} onJumpCompany={jumpToCompany} />
 
       {/* 6 Navigation Tabs */}
       <div className="flex flex-wrap gap-2">

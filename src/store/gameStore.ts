@@ -30,11 +30,12 @@ import {
   previewWeeklyEconomics,
 } from '@/engine/game/economyEngine';
 import { pickWeeklyIndustryEvent } from '@/engine/game/industryEvents';
+import { sanitizeRestoredGameState, validateSavePayload } from '@/engine/game/saveSanitizer';
 import { CONTRACT_CATALOG, CRISIS_QUESTS } from '@/engine/game/scenarios';
+import { appendTradeLedgerEntry } from '@/engine/game/tradeLedger';
 import { calculateJensenGpuQuote, COMPANY_SCENES } from '@/engine/game/worldData';
 import {
   computePlayerValuation,
-  createInitialVirtualMarket,
   evaluateOwnModelPerformance,
   FUNDING_ROUNDS,
   getMidLateUnlockStatus,
@@ -870,49 +871,22 @@ export const useGameStore = create<GameState & GameActions>()(
       },
 
       importSaveState: (raw) => {
-        if (!raw || typeof raw !== 'object' || typeof raw.week !== 'number' || typeof raw.cashRmb !== 'number') {
-          return { ok: false, message: '存档 JSON 格式无效（缺少核心字段）' };
+        const check = validateSavePayload(raw);
+        if (!check.ok) {
+          return { ok: false, message: check.reason ?? '存档 JSON 格式无效（缺少核心字段）' };
         }
         const base = createInitialGameState(raw.route === 'enterprise' ? 'enterprise' : 'grad', true);
-        const fallbackMarket = createInitialVirtualMarket();
-        const mergedMarket = raw.market?.companies
-          ? {
-              ...fallbackMarket,
-              ...raw.market,
-              shortPositions: raw.market.shortPositions ?? {},
-              gpuFutures: raw.market.gpuFutures ?? [],
-              datacenterRegion: raw.market.datacenterRegion ?? 'east',
-              capital: { ...fallbackMarket.capital, ...(raw.market.capital ?? {}) },
-              ownModel: { ...fallbackMarket.ownModel, ...(raw.market.ownModel ?? {}) },
-              negotiation: { ...fallbackMarket.negotiation, ...(raw.market.negotiation ?? {}) },
-            }
-          : fallbackMarket;
+        const clean = sanitizeRestoredGameState(raw, base);
         pixelSfx.levelUp();
         set({
-          ...base,
-          ...raw,
+          ...clean,
           started: true,
           activeView: 'world',
           pendingWeeklyReportWeek: null,
           activeCutsceneId: null,
-          claimedMailIds: raw.claimedMailIds ?? [],
-          giftInventory: raw.giftInventory ?? {},
-          giftedThisWeekIds: raw.giftedThisWeekIds ?? [],
-          answeredQuizIds: raw.answeredQuizIds ?? [],
-          completedBulletinIds: raw.completedBulletinIds ?? [],
-          ownedDecorIds: raw.ownedDecorIds ?? [],
-          botEvolutionTier: raw.botEvolutionTier ?? 1,
-          botCustomName: raw.botCustomName ?? '小像素 Bot',
-          pettedCatToday: false,
-          unlockedAchievementIds: raw.unlockedAchievementIds ?? [],
-          resolvedDilemmaIds: raw.resolvedDilemmaIds ?? [],
-          solvedArenaIds: raw.solvedArenaIds ?? [],
-          claimedFestivalWeeks: raw.claimedFestivalWeeks ?? [],
-          seenCafeCrossoverIds: raw.seenCafeCrossoverIds ?? [],
-          market: mergedMarket,
           latestToast: {
             id: Date.now(),
-            text: `💾 已成功恢复第 ${raw.week} 周存档「${raw.companyName ?? base.companyName}」！`,
+            text: `💾 已成功恢复第 ${clean.week} 周存档「${clean.companyName}」！`,
             tone: 'emerald',
           },
         });
@@ -1382,6 +1356,15 @@ export const useGameStore = create<GameState & GameActions>()(
           ((prevHolding.shares * prevHolding.avgCostRmb + totalCost) / nextShares).toFixed(2)
         );
         pixelSfx.coin();
+        appendTradeLedgerEntry({
+          week: state.week,
+          action: 'BUY',
+          ticker: asset.ticker,
+          label: asset.name,
+          shares: qty,
+          priceRmb: asset.sharePriceRmb,
+          totalAmountRmb: totalCost,
+        });
         set({
           cashRmb: state.cashRmb - totalCost,
           market: {
@@ -1420,6 +1403,16 @@ export const useGameStore = create<GameState & GameActions>()(
           nextPortfolio[companyId] = { ...prevHolding, shares: remainingShares };
         }
         pixelSfx.coin();
+        appendTradeLedgerEntry({
+          week: state.week,
+          action: 'SELL',
+          ticker: asset.ticker,
+          label: asset.name,
+          shares: qty,
+          priceRmb: asset.sharePriceRmb,
+          totalAmountRmb: netProceeds,
+          realizedPnlRmb: realizedPnl,
+        });
         set({
           cashRmb: state.cashRmb + netProceeds,
           market: {
@@ -1462,6 +1455,15 @@ export const useGameStore = create<GameState & GameActions>()(
           };
         }
         pixelSfx.levelUp();
+        appendTradeLedgerEntry({
+          week: state.week,
+          action: 'ETF',
+          ticker: plan.etf.ticker,
+          label: plan.etf.name,
+          shares: plan.totalShares,
+          priceRmb: Math.round(plan.totalCostRmb / Math.max(1, plan.totalShares)),
+          totalAmountRmb: plan.totalCostRmb,
+        });
         set({
           cashRmb: state.cashRmb - plan.totalCostRmb,
           market: {
@@ -1501,6 +1503,15 @@ export const useGameStore = create<GameState & GameActions>()(
         const nextCollateral = (prev?.collateralRmb ?? 0) + collateralNeeded;
         const nextEntry = Number((nextCollateral / nextShares).toFixed(2));
         pixelSfx.door();
+        appendTradeLedgerEntry({
+          week: state.week,
+          action: 'SHORT',
+          ticker: asset.ticker,
+          label: `${asset.name} (做空)`,
+          shares: qty,
+          priceRmb: asset.sharePriceRmb,
+          totalAmountRmb: totalRequired,
+        });
         set({
           cashRmb: state.cashRmb - totalRequired,
           market: {
@@ -1550,6 +1561,16 @@ export const useGameStore = create<GameState & GameActions>()(
           };
         }
         pixelSfx.coin();
+        appendTradeLedgerEntry({
+          week: state.week,
+          action: 'COVER',
+          ticker: asset.ticker,
+          label: `${asset.name} (平空)`,
+          shares: qty,
+          priceRmb: asset.sharePriceRmb,
+          totalAmountRmb: payout,
+          realizedPnlRmb: netPnl,
+        });
         set({
           cashRmb: state.cashRmb + payout,
           market: {
@@ -2280,58 +2301,10 @@ export const useGameStore = create<GameState & GameActions>()(
       storage: createJSONStorage(() => getSafeStorage()),
       merge: (persistedState, currentState) => {
         const p = (persistedState as Partial<GameState>) ?? {};
-        const fallbackMarket = createInitialVirtualMarket();
-        const mergedMarket = p.market?.companies
-          ? {
-              ...fallbackMarket,
-              ...p.market,
-              shortPositions: p.market.shortPositions ?? {},
-              gpuFutures: p.market.gpuFutures ?? [],
-              datacenterRegion: p.market.datacenterRegion ?? 'east',
-              capital: {
-                ...fallbackMarket.capital,
-                ...(p.market.capital ?? {}),
-              },
-              ownModel: {
-                ...fallbackMarket.ownModel,
-                ...(p.market.ownModel ?? {}),
-              },
-              negotiation: {
-                ...fallbackMarket.negotiation,
-                ...(p.market.negotiation ?? {}),
-              },
-            }
-          : fallbackMarket;
+        const clean = sanitizeRestoredGameState(p, currentState);
         return {
           ...currentState,
-          ...p,
-          endlessMode: p.endlessMode ?? false,
-          pendingWeeklyReportWeek: null,
-          bgmMuted: p.bgmMuted ?? false,
-          timeOfDayMinutes: p.timeOfDayMinutes ?? 510,
-          stamina: p.stamina ?? 100,
-          wateredPlantToday: p.wateredPlantToday ?? false,
-          pettedBotToday: p.pettedBotToday ?? false,
-          friendship: p.friendship ?? {},
-          chattedThisWeekIds: p.chattedThisWeekIds ?? [],
-          unlockedMementos: p.unlockedMementos ?? [],
-          seenCutsceneIds: p.seenCutsceneIds ?? [],
-          activeCutsceneId: null,
-          claimedFestivalWeeks: p.claimedFestivalWeeks ?? [],
-          seenCafeCrossoverIds: p.seenCafeCrossoverIds ?? [],
-          claimedMailIds: p.claimedMailIds ?? [],
-          giftInventory: p.giftInventory ?? {},
-          giftedThisWeekIds: p.giftedThisWeekIds ?? [],
-          answeredQuizIds: p.answeredQuizIds ?? [],
-          completedBulletinIds: p.completedBulletinIds ?? [],
-          ownedDecorIds: p.ownedDecorIds ?? [],
-          botEvolutionTier: p.botEvolutionTier ?? 1,
-          botCustomName: p.botCustomName ?? '小像素 Bot',
-          pettedCatToday: p.pettedCatToday ?? false,
-          unlockedAchievementIds: p.unlockedAchievementIds ?? [],
-          resolvedDilemmaIds: p.resolvedDilemmaIds ?? [],
-          solvedArenaIds: p.solvedArenaIds ?? [],
-          market: mergedMarket,
+          ...clean,
         };
       },
     }

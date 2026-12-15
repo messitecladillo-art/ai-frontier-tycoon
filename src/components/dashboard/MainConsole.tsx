@@ -459,7 +459,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
       </div>
 
       {/* ================= ULTRA-CLEAN TOP-RIGHT UTILITY STRIP (UNOBSTRUCTED SKY!) ================= */}
-      <div className="pointer-events-auto absolute top-3 right-3 z-20 flex items-center gap-1.5">
+      <div className="pointer-events-auto absolute top-3 right-3 z-20 flex max-w-[54vw] flex-wrap items-center justify-end gap-1.5 sm:max-w-none sm:flex-nowrap">
         <button
           type="button"
           onClick={() => setTutorOpen(true)}
@@ -503,7 +503,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
         <button
           type="button"
           onClick={state.toggleBgmMute}
-          title={state.bgmMuted ? '开启 5 轨混响 BGM' : '静音背景音乐'}
+          title={state.bgmMuted ? '开启 6 轨混响 BGM' : '静音背景音乐'}
           className="pixel-btn flex items-center gap-1 bg-[#0e1326]/90 p-1.5 text-slate-300 hover:text-white cursor-pointer"
         >
           <Music className={`h-4 w-4 ${state.bgmMuted ? 'text-slate-600' : 'text-amber-300'}`} />
