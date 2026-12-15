@@ -4,6 +4,7 @@ import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
 import { findNewlyUnlockedAchievements } from '@/engine/game/achievements';
+import { AI_TERM_PUZZLES, scoreTermChallengeReward } from '@/engine/game/aiTermChallenge';
 import { ARENA_BATTLE_CASES } from '@/engine/game/arenaBattle';
 import {
   BOT_EVOLUTION_TIERS,
@@ -77,6 +78,10 @@ interface GameActions {
   ) => { ok: boolean; tier?: 'loved' | 'liked'; reactionLine: string; heartsAfter: number };
   recordQuizAnswer: (questionId: string, rewardCredits: number) => { firstTime: boolean };
   completeBulletinCommission: (commissionId: string) => { ok: boolean; message: string };
+  claimTermPuzzleReward: (
+    puzzleId: string,
+    cluesRevealed: 1 | 2 | 3
+  ) => { ok: boolean; message: string };
   buyStudioDecor: (decorId: StudioDecorItem['id']) => { ok: boolean; message: string };
   evolveCompanionBot: () => { ok: boolean; message: string };
   renameCompanionBot: (name: string) => void;
@@ -620,6 +625,30 @@ export const useGameStore = create<GameState & GameActions>()(
           },
         });
         return { ok: true, message: '交付成功' };
+      },
+
+      claimTermPuzzleReward: (puzzleId, cluesRevealed) => {
+        const state = get();
+        const puzzle = AI_TERM_PUZZLES.find((p) => p.id === puzzleId);
+        if (!puzzle) return { ok: false, message: '未找到谜题' };
+        const key = `term:${state.week}:${puzzleId}`;
+        if ((state.completedBulletinIds ?? []).includes(key)) {
+          return { ok: false, message: '本周已破解过该术语谜题' };
+        }
+        const reward = scoreTermChallengeReward(cluesRevealed);
+        pixelSfx.levelUp();
+        set({
+          cashRmb: state.cashRmb + reward.cashRmb,
+          computeCredits: state.computeCredits + reward.credits,
+          reputation: Math.min(100, state.reputation + 1),
+          completedBulletinIds: [...(state.completedBulletinIds ?? []), key],
+          latestToast: {
+            id: Date.now(),
+            text: `🧩 猜中「${puzzle.answer}」！${reward.rankLabel} +¥${reward.cashRmb} · +${reward.credits}⚡`,
+            tone: 'amber',
+          },
+        });
+        return { ok: true, message: '破谜领奖成功' };
       },
 
       buyStudioDecor: (decorId) => {

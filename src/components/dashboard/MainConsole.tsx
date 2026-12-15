@@ -1325,6 +1325,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPas
             gameState={state}
             onClose={() => setBulletinOpen(false)}
             onCompleteCommission={state.completeBulletinCommission}
+            onClaimTermPuzzle={state.claimTermPuzzleReward}
           />
         )}
 
