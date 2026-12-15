@@ -468,10 +468,39 @@ export function drawStreetDynamicOverlays(
     }
   });
 
-  // Additive warm streetlamp light pools at sunset/night!
+  // Additive warm building window lights + streetlamp light pools at sunset/night!
   if (isLit) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+
+    // Warm glowing upper office windows & storefront spill over each company facade
+    companies.forEach((c, idx) => {
+      const sx = Math.round(STREET_DOOR_X[c.id] - camX);
+      if (sx < -90 || sx > RPG_W + 90) return;
+      const flicker = 0.22 + ((Math.sin(now / 1500 + idx * 1.7) + 1) / 2) * 0.16;
+
+      // Two rows of cozy pixel office window panes on the building upper facade
+      [-28, -10, 8, 26].forEach((ox, wi) => {
+        const litUpper = (idx + wi) % 3 !== 0;
+        if (litUpper) {
+          ctx.fillStyle = `rgba(254, 240, 138, ${(flicker * 0.92).toFixed(2)})`;
+          ctx.fillRect(sx + ox - 4, 82, 9, 11);
+        }
+        ctx.fillStyle = `rgba(253, 186, 116, ${(flicker * 0.78).toFixed(2)})`;
+        ctx.fillRect(sx + ox - 4, 102, 9, 10);
+      });
+
+      // Soft warm doorway glow spilling onto the pavement
+      const doorGlow = ctx.createRadialGradient(sx, 206, 4, sx, 224, 42);
+      doorGlow.addColorStop(0, `rgba(253, 224, 71, ${(flicker * 0.95).toFixed(2)})`);
+      doorGlow.addColorStop(0.55, 'rgba(251, 146, 60, 0.10)');
+      doorGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = doorGlow;
+      ctx.beginPath();
+      ctx.arc(sx, 214, 42, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
     [80, 240, 410, 580, 760, 920].forEach((wx) => {
       const lx = wx - camX;
       if (lx < -60 || lx > RPG_W + 60) return;
@@ -762,6 +791,46 @@ export function drawStreetMinimapRadar(
   ctx.fillRect(px - 2, railY + 2, 5, 5);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(px - 1, railY + 3, 3, 3);
+
+  // Sleek Live AI Market News Ticker crawl directly underneath the minimap radar (y = 35..49)
+  const tickerY = by + barH + 3;
+  const tickerH = 14;
+  ctx.fillStyle = 'rgba(7, 10, 22, 0.84)';
+  ctx.fillRect(bx, tickerY, barW, tickerH);
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.38)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx, tickerY, barW, tickerH);
+
+  const marketAssets = Object.values(gs.market?.companies ?? {});
+  const sorted = [...marketAssets].sort((a, b) => b.weeklyChangePct - a.weeklyChangePct);
+  const top = sorted[0];
+  const bot = sorted[sorted.length - 1];
+  const gpuSpot = Math.round((gs.market?.gpuSpotMultiplier ?? 1) * 100);
+  const latestHeadline = gs.market?.chronicle?.[gs.market.chronicle.length - 1]?.headline;
+  const computeIdx = Math.round(gs.market?.globalComputeIndex ?? 100);
+  const crawlText = [
+    top ? `领涨 ${top.ticker} ${top.weeklyChangePct >= 0 ? '+' : ''}${top.weeklyChangePct}%` : null,
+    bot ? `回调 ${bot.ticker} ${bot.weeklyChangePct >= 0 ? '+' : ''}${bot.weeklyChangePct}%` : null,
+    `GPU现货 ${gpuSpot}%`,
+    `算力指数 ${computeIdx}`,
+    latestHeadline ? `快讯: ${latestHeadline}` : null,
+  ]
+    .filter(Boolean)
+    .join('   ◆   ');
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bx + 2, tickerY + 1, barW - 4, tickerH - 2);
+  ctx.clip();
+  ctx.font = 'bold 9px "FusionPixelZH", "Noto Sans SC", monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const textW = Math.ceil(ctx.measureText(crawlText).width) + 36;
+  const offset = Math.floor((now / 36) % textW);
+  ctx.fillStyle = '#fde68a';
+  ctx.fillText(crawlText, bx + 4 - offset, tickerY + tickerH / 2 + 0.5);
+  ctx.fillText(crawlText, bx + 4 - offset + textW, tickerY + tickerH / 2 + 0.5);
+  ctx.restore();
 }
 
 export function drawBotEvolutionAura(

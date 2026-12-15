@@ -1,5 +1,5 @@
 import React from 'react';
-import { Building2, Cpu, GraduationCap, Rocket, Sparkles, Terminal, Upload } from 'lucide-react';
+import { Building2, Cpu, GraduationCap, Play, Rocket, Save, Sparkles, Terminal, Upload } from 'lucide-react';
 import { ROUTE_PROFILES } from '@/engine/game/scenarios';
 import type { CareerRoute, CharacterSpriteId, GameState } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
@@ -34,6 +34,35 @@ const ALL_STAR_CAST: Array<{
   { id: 'npc_stepfun', label: '姜大昕', sub: 'StepFun', cls: 'text-teal-300', facing: 'left' },
 ];
 
+const SLOT_KEYS = ['ai-frontier-slot-1', 'ai-frontier-slot-2', 'ai-frontier-slot-3'] as const;
+
+interface SavedSlotSummary {
+  idx: number;
+  savedAt: string;
+  companyName: string;
+  week: number;
+  cashRmb: number;
+  snapshot: Partial<GameState>;
+}
+
+function readLocalSlots(): SavedSlotSummary[] {
+  const found: SavedSlotSummary[] = [];
+  if (typeof window === 'undefined') return found;
+  SLOT_KEYS.forEach((key, idx) => {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Omit<SavedSlotSummary, 'idx'>;
+      if (parsed && parsed.snapshot && parsed.companyName) {
+        found.push({ idx, ...parsed });
+      }
+    } catch {
+      // ignore corrupted slot
+    }
+  });
+  return found;
+}
+
 export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
   onStart,
   onImportSave,
@@ -41,6 +70,7 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
   const [selectedRoute, setSelectedRoute] = React.useState<CareerRoute>('grad');
   const [customName, setCustomName] = React.useState('');
   const [importError, setImportError] = React.useState<string | null>(null);
+  const [localSlots] = React.useState<SavedSlotSummary[]>(() => readLocalSlots());
   const fileRef = React.useRef<HTMLInputElement | null>(null);
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -239,6 +269,46 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
             </>
           )}
         </div>
+        {onImportSave && localSlots.length > 0 && (
+          <div className="pixel-panel-dark mt-3 border-emerald-500/40 p-3">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 font-bold text-emerald-300">
+                <Save className="h-3.5 w-3.5" />
+                <span>一键读取本地槽位继续漫游</span>
+              </span>
+              <span className="font-mono text-[10px] text-slate-500">
+                已发现 {localSlots.length} 个本地手动存档
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {localSlots.map((slot) => (
+                <button
+                  key={slot.idx}
+                  type="button"
+                  onClick={() => {
+                    const res = onImportSave(slot.snapshot);
+                    if (!res.ok) setImportError(res.message);
+                  }}
+                  className="pixel-panel flex cursor-pointer items-center justify-between gap-2 p-2 text-left transition-colors hover:border-emerald-400"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-black text-white">
+                      槽位 {slot.idx + 1} · {slot.companyName}
+                    </div>
+                    <div className="font-mono text-[10px] text-amber-300">
+                      W{slot.week} · ¥{Math.round(slot.cashRmb).toLocaleString()}
+                    </div>
+                    <div className="truncate font-mono text-[9px] text-slate-500">{slot.savedAt}</div>
+                  </div>
+                  <span className="pixel-btn-emerald shrink-0 px-2 py-1 text-[10px] font-bold">
+                    <Play className="h-3 w-3" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {importError && (
           <div className="mt-2 text-center text-xs font-bold text-rose-400">{importError}</div>
         )}
