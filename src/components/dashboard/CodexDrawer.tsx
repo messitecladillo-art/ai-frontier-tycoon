@@ -11,6 +11,7 @@ import {
   Download,
   History,
   Lock,
+  Palette,
   Sparkles,
   TrendingUp,
   X,
@@ -52,6 +53,10 @@ import { ALL_COMPANIES, COMPANY_SCENES } from '@/engine/game/worldData';
 import type { CompanyId, GameState, WorldSceneId } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
+const DiffusionLabPanel = React.lazy(() =>
+  import('./DiffusionLabPanel').then((m) => ({ default: m.DiffusionLabPanel }))
+);
+
 interface CodexDrawerProps {
   open: boolean;
   unlockedIds: string[];
@@ -61,7 +66,7 @@ interface CodexDrawerProps {
   onClose: () => void;
 }
 
-type HubTab = 'codex' | 'quiz' | 'selector' | 'tokencalc' | 'prompts' | 'museum' | 'diploma';
+type HubTab = 'codex' | 'quiz' | 'selector' | 'tokencalc' | 'prompts' | 'museum' | 'diffusion' | 'diploma';
 
 const DEMO_BPE_MERGES = runBpeSteps(createBpeTrainer(DEFAULT_BPE_CORPUS), 24).merges;
 
@@ -387,6 +392,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
             >
               <History className="h-3.5 w-3.5" />
               <span>AI 简史馆 (1950→2026)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('diffusion')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'diffusion' ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <Palette className="h-3.5 w-3.5" />
+              <span>AI 画图原理 (Diffusion)</span>
             </button>
             <button
               type="button"
@@ -1123,7 +1138,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
           </>
         )}
 
-        {/* ================= TAB 7: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
+        {/* ================= TAB 7: LIVE DDPM DIFFUSION MICROSCOPE ================= */}
+        {hubTab === 'diffusion' && (
+          <React.Suspense
+            fallback={<div className="p-8 text-center text-xs text-cyan-300">正在加载扩散去噪显微镜...</div>}
+          >
+            <DiffusionLabPanel />
+          </React.Suspense>
+        )}
+
+        {/* ================= TAB 8: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
         {hubTab === 'diploma' && (
           <div className="flex-1 space-y-4 overflow-y-auto p-4">
             <div className="pixel-panel-dark p-3.5 text-xs">
