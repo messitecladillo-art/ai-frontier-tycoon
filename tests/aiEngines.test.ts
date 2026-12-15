@@ -19,6 +19,7 @@ import { RAW_CORPUS_DOCUMENTS, runDataPipeline } from '@/engine/ai/dataPipeline'
 import { evaluateAlignmentPolicy, runGrpoGroupRollout } from '@/engine/ai/rlhfEngine';
 import {
   calculateVramBreakdown,
+  compareDenseVsMoe,
   computeChinchillaLoss,
   generateIsoFlopFrontier,
   GPU_CLUSTERS,
@@ -210,5 +211,12 @@ describe('Lab 4: CS336 A5 RLHF Reward Hacking & GRPO Reasoning Engine', () => {
     const meanAdv =
       deep.rollouts.reduce((acc, r) => acc + r.groupAdvantage, 0) / deep.rollouts.length;
     expect(meanAdv).toBeCloseTo(0, 2);
+  });
+
+  it('calculates MoE sparse-activation FLOPs speedup & API cost savings accurately vs Dense', () => {
+    const moe = compareDenseVsMoe(70.6, 2, 16);
+    expect(moe.activeParamsB).toBeLessThan(20);
+    expect(moe.speedupRatio).toBeGreaterThan(3.5);
+    expect(moe.apiCostReductionPct).toBeGreaterThan(70);
   });
 });

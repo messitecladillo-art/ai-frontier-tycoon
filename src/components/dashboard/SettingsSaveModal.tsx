@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Keyboard, Music, Save, Settings, Upload, Volume2, X } from 'lucide-react';
+import { Download, Keyboard, Music, Save, Settings, Trash2, Upload, Volume2, X } from 'lucide-react';
 import {
   getBgmVolume,
   getSfxVolume,
@@ -16,6 +16,16 @@ interface SettingsSaveModalProps {
   onImportSave: (raw: Partial<GameState>) => { ok: boolean; message: string };
 }
 
+interface SlotRecord {
+  savedAt: string;
+  companyName: string;
+  week: number;
+  cashRmb: number;
+  snapshot: Partial<GameState>;
+}
+
+const SLOT_KEYS = ['ai-frontier-slot-1', 'ai-frontier-slot-2', 'ai-frontier-slot-3'] as const;
+
 const HOTKEYS: Array<{ key: string; desc: string }> = [
   { key: 'WASD / 方向键', desc: '四方向自由散步（支持鼠标点击寻路）' },
   { key: 'Space / E', desc: '与靠近的掌门人、信箱、吧台、公告栏或门面互动' },
@@ -24,6 +34,63 @@ const HOTKEYS: Array<{ key: string; desc: string }> = [
   { key: 'M / J / C / K', desc: '快轨地图 / 门口信箱 / AI 普及中心 / 虚拟交易所' },
   { key: 'H / ESC', desc: '瞬间传送回家 / 关闭当前任意弹窗' },
 ];
+
+function buildFullSnapshot(gameState: GameState): Partial<GameState> {
+  return {
+    started: gameState.started,
+    route: gameState.route,
+    companyName: gameState.companyName,
+    week: gameState.week,
+    maxWeeks: gameState.maxWeeks,
+    cashRmb: gameState.cashRmb,
+    computeCredits: gameState.computeCredits,
+    reputation: gameState.reputation,
+    fixedWeeklyOpsRmb: gameState.fixedWeeklyOpsRmb,
+    targetCashRmb: gameState.targetCashRmb,
+    currentScene: gameState.currentScene,
+    visitedSceneIds: gameState.visitedSceneIds,
+    ownedOpenModels: gameState.ownedOpenModels,
+    completedAppTaskIds: gameState.completedAppTaskIds,
+    claimedPerkIds: gameState.claimedPerkIds,
+    gpuDiscountUnlocked: gameState.gpuDiscountUnlocked,
+    timeOfDayMinutes: gameState.timeOfDayMinutes,
+    stamina: gameState.stamina,
+    friendship: gameState.friendship,
+    unlockedMementos: gameState.unlockedMementos,
+    seenCutsceneIds: gameState.seenCutsceneIds,
+    claimedFestivalWeeks: gameState.claimedFestivalWeeks,
+    seenCafeCrossoverIds: gameState.seenCafeCrossoverIds,
+    claimedMailIds: gameState.claimedMailIds,
+    giftInventory: gameState.giftInventory,
+    answeredQuizIds: gameState.answeredQuizIds,
+    completedBulletinIds: gameState.completedBulletinIds,
+    ownedDecorIds: gameState.ownedDecorIds,
+    botEvolutionTier: gameState.botEvolutionTier,
+    botCustomName: gameState.botCustomName,
+    unlockedAchievementIds: gameState.unlockedAchievementIds,
+    resolvedDilemmaIds: gameState.resolvedDilemmaIds,
+    solvedArenaIds: gameState.solvedArenaIds,
+    stack: gameState.stack,
+    market: gameState.market,
+    activeContractIds: gameState.activeContractIds,
+    completedLabs: gameState.completedLabs,
+    resolvedQuestIds: gameState.resolvedQuestIds,
+    unlockedCodexIds: gameState.unlockedCodexIds,
+    financialHistory: gameState.financialHistory,
+    endlessMode: gameState.endlessMode,
+    gameOutcome: gameState.gameOutcome,
+  };
+}
+
+function readSlot(key: string): SlotRecord | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as SlotRecord;
+  } catch {
+    return null;
+  }
+}
 
 export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
   open,
@@ -34,49 +101,57 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
   const [bgmVol, setBgmVolState] = React.useState(() => Math.round(getBgmVolume() * 100));
   const [sfxVol, setSfxVolState] = React.useState(() => Math.round(getSfxVolume() * 100));
   const [statusMsg, setStatusMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
+  const [slots, setSlots] = React.useState<Array<SlotRecord | null>>([null, null, null]);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const refreshSlots = React.useCallback(() => {
+    setSlots(SLOT_KEYS.map((k) => readSlot(k)));
+  }, []);
+
+  React.useEffect(() => {
+    if (open) refreshSlots();
+  }, [open, refreshSlots]);
 
   if (!open) return null;
 
-  const handleExportSave = () => {
-    const cleanSnapshot: Partial<GameState> = {
-      started: gameState.started,
-      route: gameState.route,
+  const handleSaveSlot = (idx: number) => {
+    const rec: SlotRecord = {
+      savedAt: new Date().toLocaleString('zh-CN', { hour12: false }),
       companyName: gameState.companyName,
       week: gameState.week,
-      maxWeeks: gameState.maxWeeks,
       cashRmb: gameState.cashRmb,
-      computeCredits: gameState.computeCredits,
-      reputation: gameState.reputation,
-      fixedWeeklyOpsRmb: gameState.fixedWeeklyOpsRmb,
-      targetCashRmb: gameState.targetCashRmb,
-      currentScene: gameState.currentScene,
-      visitedSceneIds: gameState.visitedSceneIds,
-      ownedOpenModels: gameState.ownedOpenModels,
-      completedAppTaskIds: gameState.completedAppTaskIds,
-      claimedPerkIds: gameState.claimedPerkIds,
-      gpuDiscountUnlocked: gameState.gpuDiscountUnlocked,
-      timeOfDayMinutes: gameState.timeOfDayMinutes,
-      stamina: gameState.stamina,
-      friendship: gameState.friendship,
-      unlockedMementos: gameState.unlockedMementos,
-      seenCutsceneIds: gameState.seenCutsceneIds,
-      claimedFestivalWeeks: gameState.claimedFestivalWeeks,
-      seenCafeCrossoverIds: gameState.seenCafeCrossoverIds,
-      claimedMailIds: gameState.claimedMailIds,
-      giftInventory: gameState.giftInventory,
-      answeredQuizIds: gameState.answeredQuizIds,
-      stack: gameState.stack,
-      market: gameState.market,
-      activeContractIds: gameState.activeContractIds,
-      completedLabs: gameState.completedLabs,
-      resolvedQuestIds: gameState.resolvedQuestIds,
-      unlockedCodexIds: gameState.unlockedCodexIds,
-      financialHistory: gameState.financialHistory,
-      endlessMode: gameState.endlessMode,
-      gameOutcome: gameState.gameOutcome,
+      snapshot: buildFullSnapshot(gameState),
     };
+    try {
+      window.localStorage.setItem(SLOT_KEYS[idx], JSON.stringify(rec));
+      pixelSfx.coin();
+      refreshSlots();
+      setStatusMsg({ ok: true, text: `已存入槽位 ${idx + 1}（${rec.companyName} · W${rec.week}）！` });
+    } catch {
+      setStatusMsg({ ok: false, text: '浏览器本地存储空间不足，请改用 JSON 导出备份。' });
+    }
+  };
 
+  const handleLoadSlot = (idx: number) => {
+    const rec = slots[idx];
+    if (!rec) return;
+    const res = onImportSave(rec.snapshot);
+    setStatusMsg({ ok: res.ok, text: res.ok ? `已读取槽位 ${idx + 1}！` : res.message });
+    if (res.ok) window.setTimeout(() => onClose(), 550);
+  };
+
+  const handleDeleteSlot = (idx: number) => {
+    try {
+      window.localStorage.removeItem(SLOT_KEYS[idx]);
+      refreshSlots();
+      setStatusMsg({ ok: true, text: `已清空存档槽位 ${idx + 1}。` });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleExportSave = () => {
+    const cleanSnapshot = buildFullSnapshot(gameState);
     const blob = new Blob([JSON.stringify(cleanSnapshot, null, 2)], {
       type: 'application/json;charset=utf-8',
     });
@@ -87,7 +162,7 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
     a.click();
     URL.revokeObjectURL(url);
     pixelSfx.coin();
-    setStatusMsg({ ok: true, text: `已导出第 ${gameState.week} 周便携存档 JSON！` });
+    setStatusMsg({ ok: true, text: `已导出第 ${gameState.week} 周完整便携存档 JSON！` });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -118,9 +193,11 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
           <div className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-cyan-400" />
             <div>
-              <h2 className="text-base font-black text-white">系统设置 · 音频调节 · 便携存档与快捷键</h2>
+              <h2 className="text-base font-black text-white">
+                系统设置 · 音频调节 · 3 槽位本地存档 &amp; JSON 导入导出
+              </h2>
               <p className="text-xs text-slate-400">
-                游戏已实时自动保存至浏览器本地；也可随时导出 `.json` 跨设备迁移存档。
+                支持同时保留毕业路线与企业路线多份存档，并支持 `.json` 跨设备迁移。
               </p>
             </div>
           </div>
@@ -177,37 +254,86 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
             </div>
           </div>
 
-          {/* Portable JSON Save Export / Import */}
-          <div className="pixel-panel-dark space-y-3 p-3.5">
-            <div className="flex items-center gap-1.5 font-black text-cyan-300">
-              <Save className="h-4 w-4" />
-              <span>便携云外存档备份（JSON 导入 / 导出）</span>
+          {/* 3-Slot Local Save Manager */}
+          <div className="pixel-panel-dark space-y-2.5 p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 font-black text-cyan-300">
+                <Save className="h-4 w-4" />
+                <span>3 槽位本地多档位管理器（一键存 / 读）</span>
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleExportSave}
+                  className="pixel-btn-cyan flex items-center gap-1 px-2.5 py-1 text-[10px] font-black cursor-pointer"
+                >
+                  <Download className="h-3 w-3" /> 导出 .json
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="pixel-btn-amber flex items-center gap-1 px-2.5 py-1 text-[10px] font-black cursor-pointer"
+                >
+                  <Upload className="h-3 w-3" /> 导入 .json
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleExportSave}
-                className="pixel-btn-cyan flex items-center gap-1.5 px-3.5 py-2 text-xs font-black cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>导出当前存档 (.json)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="pixel-btn-amber flex items-center gap-1.5 px-3.5 py-2 text-xs font-black cursor-pointer"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                <span>导入存档文件恢复进度</span>
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                onChange={handleFileChange}
-                className="hidden"
-              />
+
+            <div className="space-y-1.5">
+              {slots.map((rec, idx) => (
+                <div
+                  key={SLOT_KEYS[idx]}
+                  className="flex flex-wrap items-center justify-between gap-2 border border-slate-800 bg-[#0b1020] p-2.5"
+                >
+                  <div>
+                    <div className="font-black text-white">
+                      槽位 {idx + 1} · {rec ? `${rec.companyName} (第 ${rec.week} 周)` : '空槽位'}
+                    </div>
+                    <div className="font-mono text-[10px] text-slate-400">
+                      {rec
+                        ? `现金 ¥${rec.cashRmb.toLocaleString()} · 保存于 ${rec.savedAt}`
+                        : '点击右侧「存入当前」即可备份此刻进度'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveSlot(idx)}
+                      className="pixel-btn-emerald px-2.5 py-1 text-[10px] font-black cursor-pointer"
+                    >
+                      存入当前
+                    </button>
+                    {rec && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleLoadSlot(idx)}
+                          className="pixel-btn-amber px-2.5 py-1 text-[10px] font-black cursor-pointer"
+                        >
+                          读取
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSlot(idx)}
+                          title="清空槽位"
+                          className="pixel-btn p-1 text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
+
             {statusMsg && (
               <div
                 className={`rounded px-2.5 py-1.5 text-[11px] font-bold ${

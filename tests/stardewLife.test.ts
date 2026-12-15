@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   getBgmVolume,
   getCurrentBgmTrack,
+  getJukeboxOverride,
+  getRainOverride,
   getSfxVolume,
   isRainAmbienceActive,
   pixelSfx,
   setBgmTrack,
   setBgmVolume,
+  setJukeboxOverride,
   setRainAmbience,
+  setRainOverride,
   setSfxVolume,
 } from '@/engine/audio/pixelSfx';
 import {
@@ -122,6 +126,19 @@ describe('Phase A: Stardew Mailbox, Cafe Gift Shop, 14-Founder Loved Gifts & Gui
     expect(isRainAmbienceActive()).toBe(true);
     setRainAmbience(false);
     expect(isRainAmbienceActive()).toBe(false);
+
+    // Lo-Fi Jukebox track & rain manual override lock
+    setJukeboxOverride('cafe');
+    expect(getJukeboxOverride()).toBe('cafe');
+    setBgmTrack('town');
+    expect(getCurrentBgmTrack()).toBe('cafe');
+    setJukeboxOverride(null);
+    setRainOverride(true);
+    expect(getRainOverride()).toBe(true);
+    setRainAmbience(false);
+    expect(isRainAmbienceActive()).toBe(true);
+    setRainOverride(null);
+    setRainAmbience(false);
 
     expect(() => {
       pixelSfx.letterOpen();
