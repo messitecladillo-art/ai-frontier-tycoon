@@ -84,6 +84,7 @@ export const GlobalMarketTerminal: React.FC = () => {
 
   const [activeTab, setActiveTab] = React.useState<MarketTab>('equities');
   const [campFilter, setCampFilter] = React.useState<'all' | MarketCamp>('all');
+  const [sortBy, setSortBy] = React.useState<'default' | 'holdings' | 'gainers' | 'valuation'>('default');
 
   const epoch = WORLD_EPOCHS[market.epochIndex] ?? WORLD_EPOCHS[0];
   const globalCapT = getGlobalAiMarketCapTrillionUsd(market);
@@ -132,9 +133,22 @@ export const GlobalMarketTerminal: React.FC = () => {
     portfolio.futuresMarginRmb +
     portfolio.futuresUnrealizedPnlRmb;
 
-  const companyList = Object.values(market.companies).filter(
-    (c) => campFilter === 'all' || c.camp === campFilter
-  );
+  const companyList = Object.values(market.companies)
+    .filter((c) => campFilter === 'all' || c.camp === campFilter)
+    .sort((a, b) => {
+      if (sortBy === 'holdings') {
+        const ha =
+          (market.portfolio[a.companyId]?.shares ?? 0) +
+          (market.shortPositions[a.companyId]?.shares ?? 0);
+        const hb =
+          (market.portfolio[b.companyId]?.shares ?? 0) +
+          (market.shortPositions[b.companyId]?.shares ?? 0);
+        return hb - ha;
+      }
+      if (sortBy === 'gainers') return b.weeklyChangePct - a.weeklyChangePct;
+      if (sortBy === 'valuation') return b.valuationBillionUsd - a.valuationBillionUsd;
+      return 0;
+    });
 
   const jumpToCompany = (cid: CompanyId) => {
     state.enterScene(cid as WorldSceneId);
@@ -388,11 +402,101 @@ export const GlobalMarketTerminal: React.FC = () => {
                 </button>
               ))}
             </div>
-            <div className="text-[11px] text-slate-300">
-              支持双向交易：<strong className="text-emerald-300">做多（看涨）</strong> &{' '}
-              <strong className="text-rose-300">融券做空（看跌，100%保证金，融券息 {(SHORT_WEEKLY_BORROW_RATE * 100).toFixed(1)}%/周，暴涨75%自动止损）</strong>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'default', label: '默认' },
+                  { id: 'holdings', label: '持仓优先' },
+                  { id: 'gainers', label: '涨幅榜' },
+                  { id: 'valuation', label: '估值榜' },
+                ] as const
+              ).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSortBy(s.id)}
+                  className={`px-2 py-1 text-[11px] font-bold cursor-pointer ${
+                    sortBy === s.id ? 'pixel-btn-amber' : 'pixel-btn text-slate-300'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
             </div>
           </div>
+
+          {/* Bloomberg-Style 4-Sector Normalized AI Bellwether Macro Chart */}
+          {(() => {
+            const bellwethers: Array<{ id: CompanyId; label: string; color: string }> = [
+              { id: 'nvidia', label: 'NVDA 算力基建', color: '#84cc16' },
+              { id: 'openai', label: 'OAI 闭源旗舰', color: '#e2e8f0' },
+              { id: 'deepseek', label: 'DSPK 开源效率', color: '#38bdf8' },
+              { id: 'minimax', label: 'MMAX 多模态', color: '#fb7185' },
+            ];
+            const series = bellwethers.map((b) => {
+              const hist = market.companies[b.id]?.priceHistory ?? [100];
+              const base = hist[0] || 100;
+              const norm = hist.map((p) => Number(((p / base) * 100).toFixed(1)));
+              return { ...b, norm: norm.length >= 2 ? norm : [100, norm[0] ?? 100] };
+            });
+            const allVals = series.flatMap((s) => s.norm);
+            const minV = Math.min(90, ...allVals);
+            const maxV = Math.max(115, ...allVals);
+            const span = Math.max(1, maxV - minV);
+            const W = 720;
+            const H = 104;
+
+            return (
+              <div className="pixel-panel-dark p-3.5">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-black text-cyan-300">
+                    📊 全球 AI 四大阵营风向标走势图（W1 = 100 基准归一化对比 · 支持做多 &amp; 融券做空 {(SHORT_WEEKLY_BORROW_RATE * 100).toFixed(1)}%/周）
+                  </span>
+                  <div className="flex flex-wrap gap-3 font-mono text-[10px]">
+                    {series.map((s) => {
+                      const latest = s.norm[s.norm.length - 1];
+                      const diff = (latest - 100).toFixed(1);
+                      return (
+                        <span key={s.id} style={{ color: s.color }} className="font-bold">
+                          ● {s.label} ({Number(diff) >= 0 ? '+' : ''}
+                          {diff}%)
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+                <svg viewBox={`0 0 ${W} ${H}`} className="h-24 w-full overflow-visible">
+                  <line
+                    x1={10}
+                    y1={H - 12 - ((100 - minV) / span) * (H - 22)}
+                    x2={W - 10}
+                    y2={H - 12 - ((100 - minV) / span) * (H - 22)}
+                    stroke="rgba(148,163,184,0.28)"
+                    strokeDasharray="4 4"
+                  />
+                  {series.map((s) => {
+                    const pts = s.norm
+                      .map((v, i) => {
+                        const x = 14 + (i / Math.max(1, s.norm.length - 1)) * (W - 28);
+                        const y = H - 12 - ((v - minV) / span) * (H - 22);
+                        return `${x.toFixed(1)},${y.toFixed(1)}`;
+                      })
+                      .join(' ');
+                    return (
+                      <polyline
+                        key={s.id}
+                        fill="none"
+                        stroke={s.color}
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                        points={pts}
+                      />
+                    );
+                  })}
+                </svg>
+              </div>
+            );
+          })()}
 
           <div className="grid gap-3 md:grid-cols-2">
             {companyList.map((asset) => {
