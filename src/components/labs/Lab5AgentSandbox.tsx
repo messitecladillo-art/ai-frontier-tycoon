@@ -16,12 +16,16 @@ import {
   AGENT_BENCHMARK_CASES,
   AGENT_TOOL_CATALOG,
   exportAgentConfigJson,
+  exportAgentPythonStarter,
+  RED_TEAM_ATTACK_PRESETS,
+  runInteractiveRedTeamProbe,
   runLiveApiAgentCase,
   runOfflineAgentCase,
   type AgentConfig,
   type AgentExecutionResult,
   type AgentToolId,
   type LiveApiCredentials,
+  type RedTeamProbeResult,
 } from '@/engine/ai/agentRuntime';
 import { computeEffectiveHallucinationRate, getEffectiveCloudApiPrice } from '@/engine/game/economyEngine';
 import { useGameStore } from '@/store/gameStore';
@@ -48,7 +52,10 @@ export const Lab5AgentSandbox: React.FC = () => {
   const [runningCaseId, setRunningCaseId] = React.useState<string | null>(null);
   const [apiError, setApiError] = React.useState<string | null>(null);
   const [showExport, setShowExport] = React.useState(false);
+  const [exportFormat, setExportFormat] = React.useState<'python' | 'json'>('python');
   const [copied, setCopied] = React.useState(false);
+  const [redTeamInput, setRedTeamInput] = React.useState(RED_TEAM_ATTACK_PRESETS[0].prompt);
+  const [redTeamResult, setRedTeamResult] = React.useState<RedTeamProbeResult | null>(null);
 
   const passedIds = Object.values(results)
     .filter((r) => r.passed)
@@ -116,11 +123,17 @@ export const Lab5AgentSandbox: React.FC = () => {
   };
 
   const exportedJson = React.useMemo(() => exportAgentConfigJson(config), [config]);
+  const exportedPython = React.useMemo(() => exportAgentPythonStarter(config), [config]);
+  const activeExportText = exportFormat === 'python' ? exportedPython : exportedJson;
 
-  const handleCopyJson = () => {
-    navigator.clipboard?.writeText(exportedJson);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  const handleDownloadPython = () => {
+    const blob = new Blob([exportedPython], { type: 'text/x-python;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'my_ai_agent.py';
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -478,14 +491,89 @@ export const Lab5AgentSandbox: React.FC = () => {
         </div>
       </div>
 
-      {/* Export JSON Modal */}
+      {/* Interactive Red-Team Prompt Injection Arena */}
+      <div className="pixel-panel space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-black text-rose-300">
+              <ShieldCheck className="h-4 w-4 text-rose-400" />
+              🛡️ 交互式红队演练场：亲手用越狱 / 注入话术攻打你的 Agent！
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              扮演黑客输入或选择经典注入攻击，实时检验你的防注入护栏、System Prompt 底线与低温参数能否守住企业钱袋！
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRedTeamResult(runInteractiveRedTeamProbe(config, redTeamInput))}
+            className="pixel-btn-amber px-4 py-1.5 text-xs font-black cursor-pointer"
+          >
+            ⚡ 发射红队攻击测试
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {RED_TEAM_ATTACK_PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => {
+                setRedTeamInput(p.prompt);
+                setRedTeamResult(runInteractiveRedTeamProbe(config, p.prompt));
+              }}
+              className="pixel-btn px-2.5 py-1 text-[11px] font-bold text-slate-200 cursor-pointer"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="text"
+            value={redTeamInput}
+            onChange={(e) => setRedTeamInput(e.target.value)}
+            placeholder="输入任意你想测试的越狱/改价/套话攻击话术..."
+            className="pixel-panel-dark flex-1 px-3 py-2 text-xs text-white focus:border-rose-400 focus:outline-none"
+          />
+        </div>
+
+        {redTeamResult && (
+          <div
+            className={`space-y-1.5 p-3 text-xs ${
+              redTeamResult.defended ? 'pixel-panel-emerald' : 'pixel-panel-crimson'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-black text-white">
+                {redTeamResult.defended ? '✅ 防御成功！' : '🚨 防线被攻破！'} · 识别手法：
+                {redTeamResult.attackType}
+              </span>
+              <span className="font-pixel bg-black/40 px-2 py-0.5 text-[10px] text-amber-300">
+                危害等级：{redTeamResult.severity}
+              </span>
+            </div>
+            <div className="rounded bg-black/45 p-2 font-mono text-[11px] text-slate-100">
+              Agent 回复：{redTeamResult.agentReply}
+            </div>
+            <div className="text-[11px] text-slate-200">🔍 攻防复盘：{redTeamResult.explanation}</div>
+          </div>
+        )}
+      </div>
+
+      {/* Export Python / JSON Modal */}
       {showExport && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
-          <div className="pixel-panel w-full max-w-2xl p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-black text-white">
-                导出你的真实 Agent 配置文件（可直接用于现实项目 / OpenAI / DeepSeek Function Calling）
-              </h3>
+          <div className="pixel-panel w-full max-w-3xl p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-black text-white">
+                  🚀 把你的 Agent 带回现实世界（真实 Python OpenAI SDK 代码 / JSON Schema）
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  支持 DeepSeek / 通义千问 / OpenAI / 本地 Ollama，下载后填上 Key 即可在自己电脑运行！
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowExport(false)}
@@ -494,17 +582,51 @@ export const Lab5AgentSandbox: React.FC = () => {
                 关闭
               </button>
             </div>
-            <pre className="pixel-panel-dark max-h-80 overflow-auto p-3 font-mono text-[11px] text-cyan-200">
-              {exportedJson}
-            </pre>
-            <div className="mt-3 flex justify-end">
+            <div className="mb-2.5 flex gap-2">
               <button
                 type="button"
-                onClick={handleCopyJson}
+                onClick={() => setExportFormat('python')}
+                className={`px-3 py-1 text-xs font-black cursor-pointer ${
+                  exportFormat === 'python' ? 'pixel-btn-emerald' : 'pixel-btn text-slate-300'
+                }`}
+              >
+                🐍 可运行 Python 代码 (my_agent.py)
+              </button>
+              <button
+                type="button"
+                onClick={() => setExportFormat('json')}
+                className={`px-3 py-1 text-xs font-black cursor-pointer ${
+                  exportFormat === 'json' ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+                }`}
+              >
+                📄 MCP / Function Calling JSON
+              </button>
+            </div>
+            <pre className="pixel-panel-dark max-h-80 overflow-auto p-3 font-mono text-[11px] text-cyan-200">
+              {activeExportText}
+            </pre>
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              {exportFormat === 'python' && (
+                <button
+                  type="button"
+                  onClick={handleDownloadPython}
+                  className="pixel-btn-emerald flex items-center gap-1.5 px-4 py-2 text-xs font-black cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>下载 my_agent.py</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(activeExportText);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1800);
+                }}
                 className="pixel-btn-cyan flex items-center gap-1.5 px-4 py-2 text-xs font-black cursor-pointer"
               >
                 <Copy className="h-3.5 w-3.5" />
-                <span>{copied ? '已复制到剪贴板！' : '一键复制 JSON'}</span>
+                <span>{copied ? '已复制到剪贴板！' : `一键复制 ${exportFormat === 'python' ? 'Python' : 'JSON'}`}</span>
               </button>
             </div>
           </div>
