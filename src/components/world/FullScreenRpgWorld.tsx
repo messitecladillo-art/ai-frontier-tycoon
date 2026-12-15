@@ -1,5 +1,7 @@
 import React from 'react';
 import { ensureAudioUnlocked, pixelSfx } from '@/engine/audio/pixelSfx';
+import {drawFriend, drawPhone, meetPoint, nearbyMeeting, phoneStand} from '@/engine/world/communicationScenery';
+import {contactName} from '@/engine/game/communications';
 import { getPendingBulletinCount } from '@/engine/game/bulletinEngine';
 import { getActiveOutfitId, getOutfitDef, WARDROBE_EVENT } from '@/engine/game/playerWardrobe';
 import {
@@ -88,6 +90,8 @@ interface FullScreenRpgWorldProps {
   onEnterLab: (lab: LabId) => void;
   onOpenMarket: () => void;
   onOpenWorkstation: () => void;
+  onUsePhone: (station:'fixed'|'public')=>void;
+  onMeetFriend: (id:string)=>void;
   onOpenMementos: () => void;
   onOpenMap: () => void;
   onOpenMailbox: () => void;
@@ -120,6 +124,8 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   onEnterLab,
   onOpenMarket,
   onOpenWorkstation,
+  onUsePhone,
+  onMeetFriend,
   onOpenMementos,
   onOpenMap,
   onOpenMailbox,
@@ -293,7 +299,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     window.setTimeout(() => setFadeAlpha(0), 420);
   }, [onSleepInBed]);
 
-  const getHotspots = React.useCallback(
+  const getSceneSpots = React.useCallback(
     (gs: GameState): InteractiveHotspot[] => {
       const scene = gs.currentScene;
       if (scene === 'home') {
@@ -335,7 +341,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             y: 224,
             rx: 56,
             ry: 34,
-            label: '💻 电脑工作台（商业订单与本周账单）',
+            label: '💻 星屿电脑（协作、项目、订单与邮箱）',
             accent: '#f472b6',
             action: onOpenWorkstation,
           },
@@ -662,6 +668,16 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     ]
   );
 
+  const getHotspots = React.useCallback((gs:GameState)=>{
+    const spots=getSceneSpots(gs);
+    const phone=phoneStand(gs);
+    if(phone)spots.unshift({id:'local-phone',x:phone.x,y:phone.y,rx:17,ry:17,
+      label:phone.public?'使用广场公用电话':'使用家用座机',accent:'#f6bb8b',action:()=>onUsePhone(phone.public?'public':'fixed')});
+    const meeting=nearbyMeeting(gs);
+    if(meeting)spots.unshift({id:'friend-'+meeting.id,...meetPoint,rx:22,ry:16,label:'与'+contactName(gs.comms,meeting.person)+'见面',accent:'#fec58d',action:()=>onMeetFriend(meeting.id)});
+    return spots;
+  },[getSceneSpots,onUsePhone,onMeetFriend]);
+
   // Full 4-direction WASD + Arrows + Space/E controller
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -901,6 +917,13 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
 
       const walkFrame = Math.floor(now / 180) % 4;
       const drawList: Array<{ y: number; render: () => void }> = [];
+      const phone=phoneStand(gs);
+      if(phone)drawList.push({y:phone.y,render:()=>drawPhone(ctx,phone,gs.comms.activeCall?.status==='ringing'&&now%600<300)});
+      const friend=nearbyMeeting(gs);
+      if(friend)drawList.push({y:meetPoint.y,render:()=>{
+        drawFriend(ctx,friend.person,a.camX,now);
+        drawSpeechBubble(ctx,meetPoint.x-a.camX-9,meetPoint.y-76,contactName(gs.comms,friend.person).slice(0,8)+' · 赴约','#ffc888');
+      }});
 
       if (onStreet) {
         const list =
@@ -1150,8 +1173,10 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     if (blockedRef.current) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const viewX = ((e.clientX - rect.left) / rect.width) * RPG_W;
-    const viewY = ((e.clientY - rect.top) / rect.height) * RPG_H;
+    const scale=Math.min(rect.width/RPG_W,rect.height/RPG_H);
+    const viewX=(e.clientX-rect.left-(rect.width-RPG_W*scale)/2)/scale;
+    const viewY=(e.clientY-rect.top-(rect.height-RPG_H*scale)/2)/scale;
+    if(viewX<0||viewY<0||viewX>=RPG_W||viewY>=RPG_H)return;
     const a = actorsRef.current;
     const worldX = viewX + a.camX;
     const worldY = viewY;

@@ -1,4 +1,7 @@
 import React from 'react';
+import { isValidSceneId } from '@/engine/game/saveSanitizer';
+import { WorldComms, type Screen } from '@/components/comms/WorldComms';
+import type { LaunchTarget } from '@/components/comms/types';
 import {
   Award,
   BookOpen,
@@ -89,6 +92,9 @@ const GpuCoolingMiniGameModal = React.lazy(() =>
   import('./GpuCoolingMiniGameModal').then((m) => ({ default: m.GpuCoolingMiniGameModal }))
 );
 
+const DeviceHub = React.lazy(() =>
+  import('@/components/comms/DeviceHub').then((m) => ({ default: m.DeviceHub }))
+);
 const FastTravelMapModal = React.lazy(() =>
   import('./FastTravelMapModal').then((m) => ({ default: m.FastTravelMapModal }))
 );
@@ -129,6 +135,42 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
   externalOverlayOpen = false,
 }) => {
   const state = useGameStore();
+  const [screen, setScreen] = React.useState<Screen | null>(null);
+  const [musicFirst, setMusicFirst] = React.useState(false);
+  React.useEffect(() => {
+    if (state.comms.meeting) setScreen(null);
+  }, [state.comms.meeting]);
+  const closeDevice = () => {
+    if (screen?.station && state.comms.activeCall) state.communicate({ type: 'hangup' });
+    setScreen(null);
+  };
+  const launchDeviceApp = (target: LaunchTarget) => {
+    if (target === 'camera') {
+      setScreen((prev) => ({ device: prev?.device ?? 'phone', app: 'photos', thread: 'capture' }));
+      return;
+    }
+    setScreen(null);
+    if (target.startsWith('scene:')) {
+      const scene = target.slice(6);
+      if (isValidSceneId(scene)) state.enterScene(scene);
+      return;
+    }
+    switch (target) {
+      case 'market': return state.setActiveView('market');
+      case 'map':
+      case 'workstation':
+      case 'labs': return setDrawer(target);
+      case 'mailbox': return setMailboxOpen(true);
+      case 'tutor': return setTutorOpen(true);
+      case 'album':
+      case 'music':
+        setMusicFirst(target === 'music');
+        return setDrawer('mementos');
+      case 'bulletin': return setBulletinOpen(true);
+      case 'passport': return onOpenPassport();
+      case 'codex': return onOpenCodex();
+    }
+  };
   const [drawer, setDrawer] = React.useState<OverlayDrawer>('none');
   const [talkingCompanyId, setTalkingCompanyId] = React.useState<CompanyId | null>(null);
   const [activeCrossover, setActiveCrossover] = React.useState<CafeCrossoverScene | null>(null);
@@ -156,7 +198,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
     window.addEventListener(WARDROBE_EVENT, onOutfitChange);
     return () => window.removeEventListener(WARDROBE_EVENT, onOutfitChange);
   }, []);
-  const [questExpanded, setQuestExpanded] = React.useState(true);
+  const [questExpanded, setQuestExpanded] = React.useState(() => window.innerWidth >= 880);
 
   const preview = previewWeeklyEconomics(state);
   const epoch = WORLD_EPOCHS[state.market.epochIndex] ?? WORLD_EPOCHS[0];
@@ -220,6 +262,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
       : Moon;
 
   const anyOverlayOpen =
+    screen !== null || !!state.comms.meeting ||
     externalOverlayOpen ||
     drawer !== 'none' ||
     activeCrossover !== null ||
@@ -249,6 +292,18 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
   // Global RPG keyboard shortcuts (M=Map, J=Mailbox, C=Codex, K=Exchange, P=Polaroid, H=Home, ESC=Close)
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (screen) {
+        if (e.key==='Escape'&&!e.isComposing) {
+          e.preventDefault();
+          if (screen.station || screen.app === 'home' || screen.app === 'lock') closeDevice();
+          else setScreen({ device: screen.device, app: 'home' });
+        }
+        return;
+      }
+      if(state.comms.meeting){
+        if(e.key==='Enter'||e.key==='Escape')state.communicate({type:'finishMeeting'});
+        return;
+      }
       if (
         document.activeElement instanceof HTMLInputElement ||
         document.activeElement instanceof HTMLTextAreaElement ||
@@ -275,6 +330,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
+      if(k==='q'||k==='f'){
+        if(!anyOverlayOpen&&!talkingCompanyId&&!e.repeat){
+          e.preventDefault();
+          setScreen(k==='q'?{device:'phone',app:state.comms.activeCall?'calls':'lock'}:{device:'desktop',app:'home'});
+        }
+        return;
+      }
       if (k === 'm' || k === '1') {
         setDrawer((prev) => (prev === 'map' ? 'none' : 'map'));
       } else if (k === '2') {
@@ -303,7 +365,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [anyOverlayOpen, handleSnapPolaroid, onOpenCodex, state, talkingCompanyId]);
+  }, [anyOverlayOpen, handleSnapPolaroid, onOpenCodex, state, talkingCompanyId,screen]);
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#060913] select-none">
@@ -315,7 +377,9 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         onEnterScene={state.enterScene}
         onEnterLab={state.setActiveView}
         onOpenMarket={() => state.setActiveView('market')}
-        onOpenWorkstation={() => setDrawer('workstation')}
+        onOpenWorkstation={() => setScreen({ device: 'desktop', app: 'home' })}
+        onUsePhone={(station) => setScreen({ device: 'phone', app: 'calls', station })}
+        onMeetFriend={(id) => state.communicate({ type: 'appointment', id, action: 'meet' })}
         onOpenMementos={() => setDrawer('mementos')}
         onOpenMap={() => setDrawer('map')}
         onOpenMailbox={() => setMailboxOpen(true)}
@@ -335,8 +399,23 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         onTickClock={state.tickClock}
       />
 
+      <WorldComms gs={state} show={setScreen} send={state.communicate} visible={!anyOverlayOpen && !talkingCompanyId} />
+      {screen && (
+        <React.Suspense fallback={<div className="fixed inset-0 z-[72] grid place-items-center bg-slate-950/80 text-amber-100">正在打开星屿…</div>}>
+          <DeviceHub
+            gs={state}
+            c={state.comms}
+            {...screen}
+            send={state.communicate}
+            open={(app, thread) => setScreen({ device: screen.device, app, thread })}
+            switchDevice={(device, app, thread) => setScreen({ device, app: app ?? 'home', thread })}
+            launch={launchDeviceApp}
+            close={closeDevice}
+          />
+        </React.Suspense>
+      )}
       {/* ================= DIEGETIC STARDEW-STYLE TOP-LEFT HUD ================= */}
-      <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-2">
+      <div className="world-summary pointer-events-none absolute top-3 left-3 z-20 flex flex-col gap-2">
         <div className="pixel-panel pointer-events-auto flex items-center gap-3 bg-[#0e1326]/92 px-3 py-2 backdrop-blur-xs">
           <button
             type="button"
@@ -465,7 +544,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
       </div>
 
       {/* ================= ULTRA-CLEAN TOP-RIGHT UTILITY STRIP (UNOBSTRUCTED SKY!) ================= */}
-      <div className="pointer-events-auto absolute top-3 right-3 z-20 flex max-w-[54vw] flex-wrap items-center justify-end gap-1.5 sm:max-w-none sm:flex-nowrap">
+      <div className="world-tools pointer-events-auto absolute top-3 right-3 z-20 flex max-w-[54vw] flex-wrap items-center justify-end gap-1.5 sm:max-w-none sm:flex-nowrap">
         <button
           type="button"
           onClick={() => setTutorOpen(true)}
@@ -499,6 +578,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         <button
           type="button"
           onClick={state.sleepInBedToAdvanceWeek}
+          title="睡觉并进入下一周"
           disabled={state.gameOutcome !== 'playing'}
           className="pixel-btn-amber flex items-center gap-1 px-3 py-1.5 text-xs font-black disabled:opacity-50 cursor-pointer"
         >
@@ -677,8 +757,9 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
 
       {/* Subtle Bottom-Left Controls Hint */}
       {!talkingCompanyId && !anyOverlayOpen && (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-10 hidden rounded bg-black/55 px-2 py-1 font-mono text-[9px] text-slate-400 xl:block">
-          [WASD/点击] 走动 · [Space/E] 互动 · [1~9] 快捷栏 · {unlock.currentPhaseLabel}
+        <div className="pointer-events-none absolute bottom-4 left-[145px] z-10 hidden rounded bg-black/55 px-2 py-1 font-mono text-[10px] text-slate-300 xl:block">
+          [WASD] 走动 · [E] 互动 · [1~9] 快捷栏
+          <span className="hidden 2xl:block">{unlock.currentPhaseLabel}</span>
         </div>
       )}
 
@@ -1027,9 +1108,10 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
       <React.Suspense fallback={null}>
         {drawer === 'mementos' && (
           <MemoryAlbumModal
+            musicFirst={musicFirst}
             open
             gameState={state}
-            onClose={() => setDrawer('none')}
+            onClose={() => {setMusicFirst(false);setDrawer('none')}}
             onJumpScene={(s) => {
               setDrawer('none');
               state.enterScene(s);
@@ -1159,6 +1241,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({
         {mailboxOpen && (
           <MailboxModal
             open
+            onReadLetter={(id)=>state.communicate({type:'readLetter',id})}
             gameState={state}
             onClose={() => setMailboxOpen(false)}
             onClaimLetter={state.claimMailboxLetter}

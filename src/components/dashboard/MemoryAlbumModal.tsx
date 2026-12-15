@@ -20,6 +20,7 @@ import type { CompanyId, GameState, WorldSceneId } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
 interface MemoryAlbumModalProps {
+  musicFirst?: boolean;
   open: boolean;
   gameState: GameState;
   onClose: () => void;
@@ -42,13 +43,14 @@ const JUKEBOX_TRACKS: Array<{
 ];
 
 export const MemoryAlbumModal: React.FC<MemoryAlbumModalProps> = ({
+  musicFirst,
   open,
   gameState,
   onClose,
   onJumpScene,
   onReplayCutscene,
 }) => {
-  const [tab, setTab] = React.useState<'mementos' | 'jukebox' | 'timeline'>('mementos');
+  const [tab, setTab] = React.useState<'mementos' | 'jukebox' | 'timeline'>(musicFirst?'jukebox':'mementos');
   const [lockedTrack, setLockedTrack] = React.useState<BgmTrackId | null>(() => getJukeboxOverride());
   const [rainLock, setRainLock] = React.useState<boolean | null>(() => getRainOverride());
   const [pomoPresetMin, setPomoPresetMin] = React.useState<25 | 15 | 5>(25);

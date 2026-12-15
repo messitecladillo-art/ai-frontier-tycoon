@@ -335,7 +335,7 @@ export function getUnlockedMailboxLetters(gs: GameState): MailboxLetter[] {
 
 export function getUnreadMailboxCount(gs: GameState): number {
   const claimed = gs.claimedMailIds ?? [];
-  return getUnlockedMailboxLetters(gs).filter((m) => !claimed.includes(m.id)).length;
+  return getUnlockedMailboxLetters(gs).filter((m) => !claimed.includes(m.id) && !gs.comms?.readLetters.includes(m.id)).length;
 }
 
 export interface GuidedQuestHint {

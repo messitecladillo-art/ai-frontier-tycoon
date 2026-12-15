@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 135" width="1440" height="810" shape-rendering="crispEdges">
+  <title>实验楼的天台</title>
+  <defs>
+    <linearGradient id="night" x2="0" y2="1">
+      <stop stop-color="#131b48"/><stop offset=".4" stop-color="#3c477c"/><stop offset=".81" stop-color="#be7e9b"/><stop offset="1" stop-color="#fca482"/>
+    </linearGradient>
+    <linearGradient id="river" x2="0" y2="1"><stop stop-color="#93688c"/><stop offset="1" stop-color="#233763"/></linearGradient>
+    <radialGradient id="haze"><stop stop-color="#fff7b7" stop-opacity=".6"/><stop offset="1" stop-color="#fff4bf" stop-opacity="0"/></radialGradient>
+    <pattern id="office" width="8" height="10" patternUnits="userSpaceOnUse">
+      <path fill="#474065" d="M0 0h8v10H0z"/><path fill="#e5a079" d="M2 2h2v2H2zM6 7h1v2H6z"/><path fill="#78617d" d="M5 2h2v2H5zM2 7h2v2H2z"/>
+    </pattern>
+    <path id="star" d="M0-2h1v2h2v1H1v2H0V1h-2V0h2z"/>
+    <g id="moon">
+      <circle fill="url(#haze)" r="42"/>
+      <path fill="#ffedb0" d="M-4-12h8v1h3v2h2v2h2v3h1v8h-1v3H9v2H7v2H4v1h-8v-1h-3V9h-2V7h-2V4h-1v-8h1v-3h2v-2h2v-2h3z"/>
+      <path fill="#fffbd7" d="M-4-11h8v1h3v2h2v3h1v7H8v4H5v2H1v1h-7V8h-2V6h-2V3h-1v-7h1v-3h2v-2h4z"/>
+      <path fill="#ffe2a1" d="M4-5h3v3H4zM2-3h3v2H2zM-6 4h4v2h-4zM-4 2h3v2h-3z"/>
+    </g>
+  </defs>
+  <path fill="url(#night)" d="M0 0h240v98H0z"/>
+  <path fill="#ffe9c4" opacity=".76" d="M9 5h1v1h-1zM80 25h1v1h-1zM151 18h1v1h-1zM222 45h1v1h-1zM54 45h1v1h-1zM125 18h1v1h-1zM196 25h1v1h-1zM28 5h1v1h-1zM99 19h1v1h-1zM170 6h1v1h-1zM2 27h1v1h-1zM73 21h1v1h-1zM144 49h1v1h-1zM215 50h1v1h-1zM47 24h1v1h-1zM118 32h1v1h-1zM189 13h1v1h-1zM21 28h1v1h-1zM92 16h1v1h-1zM163 38h1v1h-1zM234 33h1v1h-1zM66 1h1v1h-1zM137 3h1v1h-1zM208 39h1v1h-1zM40 48h1v1h-1zM111 30h1v1h-1zM182 46h1v1h-1zM14 35h1v1h-1zM85 58h1v1h-1zM156 54h1v1h-1zM227 23h1v1h-1zM59 26h1v1h-1zM130 2h1v1h-1zM201 12h1v1h-1zM33 56h1v1h-1zM104 12h1v1h-1zM175 2h1v1h-1zM7 26h1v1h-1zM78 23h1v1h-1zM149 54h1v1h-1zM220 58h1v1h-1zM52 35h1v1h-1zM123 46h1v1h-1zM194 30h1v1h-1zM26 48h1v1h-1zM97 39h1v1h-1zM168 3h1v1h-1zM0 1h1v1h-1zM71 33h1v1h-1zM142 38h1v1h-1zM213 16h1v1h-1zM45 28h1v1h-1zM116 13h1v1h-1zM187 32h1v1h-1zM19 24h1v1h-1zM90 50h1v1h-1zM161 49h1v1h-1zM232 21h1v1h-1z"/>
+  <g fill="#fffbd5"><use href="#star" x="52" y="29"/><use href="#star" x="115" y="18"/><use href="#star" x="202" y="43"/></g>
+  <use href="#moon" x="85" y="28"/>
+  <path fill="#dc9cb0" opacity=".46" d="M0 40h20v-3h13v2h15v3h26v1H0zm126 8h12v-3h17v-2h14v3h22v2h30v1h-95zM64 55h41v1H64zM180 25h30v-3h30v5h-60z"/>
+  <path fill="#876386" d="M0 59h14v5h10v3h13v-3h12v-5h9v-2h12v3h10v5h10v3h13v4h10v-3h8v-4h16v-3h10v3h13v3h12v-3h8v-4h14v-3h18v-4h10v3h18v36H0z"/>
+  <path fill="#675780" d="M0 90v-15h6V90zM7 90v-21h7V90zM14 90v-27h8V90zM21 90v-16h6V90zM28 90v-22h7V90zM35 90v-28h8V90zM42 90v-17h6V90zM49 90v-23h7V90zM56 90v-29h8V90zM63 90v-18h6V90zM70 90v-24h7V90zM77 90v-30h8V90zM84 90v-19h6V90zM91 90v-25h7V90zM98 90v-31h8V90zM105 90v-20h6V90zM112 90v-26h7V90zM119 90v-15h8V90zM126 90v-21h6V90zM133 90v-27h7V90zM140 90v-16h8V90zM147 90v-22h6V90zM154 90v-28h7V90zM161 90v-17h8V90zM168 90v-23h6V90zM175 90v-29h7V90zM182 90v-18h8V90zM189 90v-24h6V90zM196 90v-30h7V90zM203 90v-19h8V90zM210 90v-25h6V90zM217 90v-31h7V90zM224 90v-20h8V90zM231 90v-26h6V90zM238 90v-15h7V90zM245 90v-21h8V90zM252 90v-27h6V90z"/>
+  <path fill="url(#office)" d="M0 87V62h12v7h19V58h8v18h12V66h18v14h21V61h5v-3h5v3h4v15h9V62h16v9h16v-4h9v14h23V60h11V48h12v25h15V57h12v6h13v27H0z"/>
+  <path fill="#f39283" d="M96 55v-1h1v1zM194 45v-2h1v2z"/>
+  <path fill="#2e3059" d="M0 82h16v-2h9v3h36v-1h8v2h53v-4h14v3h34v-2h30v2h40v7H0z"/>
+  <path fill="url(#river)" d="M0 89h240v46H0z"/>
+  <path fill="#fac69f" opacity=".9" d="M2 90h2v1h-2zM33 96h3v1h-3zM64 104h4v1h-4zM95 114h5v1h-5zM126 95h6v1h-6zM157 109h7v1h-7zM188 94h8v1h-8zM219 112h2v1h-2zM10 101h3v1h-3zM41 92h4v1h-4zM72 116h5v1h-5zM103 111h6v1h-6zM134 108h7v1h-7zM165 107h8v1h-8zM196 108h2v1h-2zM227 111h3v1h-3zM18 116h4v1h-4zM49 92h5v1h-5zM80 101h6v1h-6zM111 112h7v1h-7zM142 94h8v1h-8zM173 109h2v1h-2zM204 95h3v1h-3zM235 114h4v1h-4zM26 104h5v1h-5zM57 96h6v1h-6zM88 90h7v1h-7zM119 117h8v1h-8zM150 115h2v1h-2zM181 115h3v1h-3zM212 117h4v1h-4zM3 90h5v1h-5zM34 96h6v1h-6zM65 104h7v1h-7zM96 114h8v1h-8zM127 95h2v1h-2zM158 109h3v1h-3zM189 94h4v1h-4zM220 112h5v1h-5zM11 101h6v1h-6zM42 92h7v1h-7zM73 116h8v1h-8zM104 111h2v1h-2zM135 108h3v1h-3zM166 107h4v1h-4zM197 108h5v1h-5zM228 111h6v1h-6zM19 116h7v1h-7z"/>
+  <path fill="#ffe6b3" d="M80 89h5v1h-5zM81 92h10v1h-10zM82 95h15v1h-15zM83 98h7v1h-7zM76 101h12v1h-12zM77 104h17v1h-17zM78 107h9v1h-9zM79 110h14v1h-14zM72 113h6v1h-6zM73 116h11v1h-11zM74 119h16v1h-16zM75 122h8v1h-8z"/>
+  <!-- East campus. Library roof, antenna, warming tea. -->
+  <path fill="#212845" d="M0 37h13v-6h16v6h20v3h-3v66h48v4h146v25H0zM23 9h1v30h-1zM13 16h20v1H13zm5-3h11v1H18z"/>
+  <path fill="#383655" d="M0 42h41v64H0zM141 66h99v43h-99z"/>
+  <path fill="#181f38" d="M0 47h35v13H0zM0 69h35v14H0zM140 62h100v5H140zM155 70h85v22h-85z"/>
+  <path fill="#ffc37b" d="M0 49h9v8H0zm12 0h9v8h-9zm12 0h9v8h-9zM157 72h15v15h-15zm18 0h15v15h-15zm18 0h6v15h-6z"/>
+  <path fill="#e38f67" d="M0 54h33v1H0zm157 26h42v2h-42zm0 3h5v4h-5zm26-4h4v8h-4z"/>
+  <path fill="#272844" d="M161 59V46h2V36h4v-4h6v-3h16v3h6v4h4v10h2v13h5v5h-50v-5zM184 29h6v-5h6v-4h6v-4h6v-4h6v6h-5v4h-6v4h-7v5h-12z"/>
+  <path fill="#685073" d="M164 43v-7h4v-3h6v-2h8v2h-5v4h-4v6zM161 46h37v2h-37zM160 59h35v1h-35z"/>
+  <path fill="#191d38" d="M0 99h240v4H0zm47-21h93v2H47zm7 0h2v23h-2zm32 0h2v23h-2zm32 0h2v23h-2zM0 115h240v20H0z"/>
+  <path fill="#9c6273" d="M0 99h240v1H0zm0 15h240v2H0z"/>
+  <path fill="#e99b69" d="M55 103h12v10H55zm12 2h4v6h-4v-2h2v-2h-2z"/><path fill="#ffe2ab" d="M55 103h12v2H55zm1 9h11v2H56z"/>
+  <path fill="#ffe2bd" opacity=".65" d="M59 100v-5h2v5zm2-5v-5h2v5zm-2-8h2v3h-2z"/>
+</svg>

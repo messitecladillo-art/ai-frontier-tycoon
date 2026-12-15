@@ -155,6 +155,7 @@ export interface AIStackState {
 }
 
 export interface GameState {
+  comms: import('@/components/comms/types').CommsState;
   started: boolean;
   route: CareerRoute;
   companyName: string;

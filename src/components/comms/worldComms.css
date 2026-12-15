@@ -1,0 +1,255 @@
+.isle-world-dock {
+  position: absolute;
+  z-index: 23;
+  bottom: 15px;
+  left: 13px;
+  display: flex;
+  gap: 5px;
+  align-items: flex-end;
+}
+.isle-world-dock button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 55px;
+  min-height: 54px;
+  padding: 6px;
+  color: #fff1cd;
+  background: #18213af5;
+  border: 2px solid #a38f78;
+  box-shadow:
+    inset 0 2px #ffffff20,
+    0 3px #070d20;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.isle-world-dock svg {
+  color: #ffce8d;
+}
+.isle-world-dock kbd {
+  color: #c3ccdb;
+  font-size: 10px;
+}
+.isle-world-dock button:hover {
+  background: #354461;
+}
+.isle-world-dock i {
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  background: #e97150;
+  color: white;
+  border: 1px solid #ffe4c4;
+  min-width: 18px;
+  line-height: 16px;
+  border-radius: 18px;
+  font-size: 10px;
+  font-style: normal;
+}
+.isle-arrival {
+  position: absolute;
+  bottom: 92px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 28px);
+  z-index: 28;
+  background: #fff2d8;
+  color: #272540;
+  padding: 10px 13px;
+  border: 2px solid #543c43;
+  box-shadow: 0 4px #1e1b34;
+  text-align: left;
+  cursor: pointer;
+  font:
+    14px/1.5 'FusionPixelZH',
+    sans-serif;
+}
+.isle-arrival small {
+  display: block;
+  color: #785549;
+}
+.isle-arrival button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: white;
+  background: #26746a;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.isle-arrival button.red {
+  background: #b54b46;
+}
+.isle-arrival button svg {
+  width: 18px;
+}
+.isle-meeting-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 74;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  background: linear-gradient(transparent, #1311239e);
+  padding: 24px 14px 8vh;
+}
+.isle-meeting-backdrop article {
+  background: #fff1d6;
+  width: min(560px, 100%);
+  padding: 22px 18px;
+  border: 3px solid #583830;
+  box-shadow: 0 4px #28172c;
+  color: #29273f;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.isle-meeting-backdrop h2 {
+  color: #9a4c2a;
+  font-size: 19px;
+  font-weight: 700;
+}
+.isle-meeting-backdrop p {
+  line-height: 1.8;
+  margin: 8px 0 12px;
+}
+.isle-meeting-backdrop button {
+  background: #273755;
+  color: #fff5e7;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.isle-meeting-backdrop article {
+  max-height: 84dvh;
+  overflow: auto;
+}
+.isle-goodbye {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.isle-goodbye button {
+  border: 1px solid #273755;
+  padding: 8px 10px;
+}
+.isle-goodbye button:last-child {
+  background: transparent;
+  color: #273755;
+}
+.isle-goodbye button:hover {
+  background: #a44b32;
+  color: white;
+}
+@media (max-width: 950px) {
+  .isle-world-dock {
+    bottom: 88px;
+    left: 8px;
+    flex-direction: column;
+  }
+  .isle-world-dock button {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  .isle-world-dock button span {
+    display: none;
+  }
+  .isle-arrival {
+    bottom: 148px;
+    left: 56px;
+    max-width: calc(100vw - 64px);
+  }
+}
+@media (max-width: 1100px) {
+  .world-tools button {
+    padding: 6px;
+  }
+  .world-tools button:nth-child(-n + 3) span {
+    display: none;
+  }
+}
+@media (max-width: 880px) {
+  .world-tools {
+    left: 6px;
+    right: 6px;
+    top: 6px;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    max-width: none;
+    gap: 3px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .world-tools button {
+    min-width: 33px;
+    min-height: 32px;
+    flex-shrink: 0;
+    justify-content: center;
+  }
+  .world-tools button span {
+    display: none;
+  }
+  .world-summary {
+    top: 46px;
+    left: 6px;
+    max-width: calc(100vw - 12px);
+    gap: 4px;
+  }
+  .world-summary > div {
+    padding: 4px 7px;
+  }
+  .world-summary > div:first-child {
+    gap: 6px;
+  }
+  .world-summary > div:first-child > button {
+    width: 34px;
+    height: 38px;
+  }
+  .world-summary > div:first-child > div > div {
+    gap: 4px;
+  }
+  .world-summary > div:first-child span {
+    font-size: 10px;
+  }
+  .world-summary > div:first-child .text-sm {
+    font-size: 12px;
+  }
+  .world-summary > div:nth-child(2) > span:not(:first-child) {
+    display: none;
+  }
+  .world-summary > div:last-child {
+    max-height: 100px;
+    overflow: auto;
+  }
+}
+@media (max-width: 880px) and (max-height: 540px) {
+  .world-tools {
+    left: auto;
+    max-width: 55vw;
+  }
+  .world-summary {
+    top: 6px;
+    max-width: 42vw;
+  }
+  .world-summary > div:nth-child(2) {
+    display: none;
+  }
+  .world-summary > div:last-child {
+    max-height: 68px;
+  }
+  .isle-world-dock {
+    flex-direction: row;
+    bottom: 82px;
+  }
+  .isle-arrival {
+    bottom: 80px;
+    left: 105px;
+  }
+}

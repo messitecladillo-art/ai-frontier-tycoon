@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, Cpu, GraduationCap, Play, Rocket, Save, Sparkles, Terminal, Upload } from 'lucide-react';
 import { ROUTE_PROFILES } from '@/engine/game/scenarios';
+import {readGameRecord} from '@/engine/game/communicationStorage';
 import type { CareerRoute, CharacterSpriteId, GameState } from '@/engine/game/types';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 
@@ -296,9 +297,12 @@ export const RouteSelectScreen: React.FC<RouteSelectScreenProps> = ({
                 <button
                   key={slot.idx}
                   type="button"
-                  onClick={() => {
-                    const res = onImportSave(slot.snapshot);
-                    if (!res.ok) setImportError(res.message);
+                  onClick={async () => {
+                    try {
+                      const rec = JSON.parse((await readGameRecord(SLOT_KEYS[slot.idx]))??'null');
+                      const res = onImportSave(rec.snapshot);
+                      if (!res.ok) setImportError(res.message);
+                    } catch { setImportError('未能读取该槽位的通讯档案，请检查浏览器存储。'); }
                   }}
                   className="pixel-panel flex cursor-pointer items-center justify-between gap-2 p-2 text-left transition-colors hover:border-emerald-400"
                 >

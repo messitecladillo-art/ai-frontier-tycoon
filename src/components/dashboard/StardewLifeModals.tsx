@@ -19,6 +19,7 @@ interface MailboxModalProps {
   gameState: GameState;
   onClose: () => void;
   onClaimLetter: (letterId: string) => void;
+  onReadLetter: (letterId: string) => void;
 }
 
 export const MailboxModal: React.FC<MailboxModalProps> = ({
@@ -26,15 +27,19 @@ export const MailboxModal: React.FC<MailboxModalProps> = ({
   gameState,
   onClose,
   onClaimLetter,
+  onReadLetter,
 }) => {
   const letters = getUnlockedMailboxLetters(gameState);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!open) return;
-    const firstUnread = letters.find((m) => !gameState.claimedMailIds.includes(m.id));
+    const firstUnread = letters.find((m) => !gameState.comms.readLetters.includes(m.id));
     setSelectedId(firstUnread?.id ?? letters[letters.length - 1]?.id ?? null);
   }, [open, letters.length]);
+  React.useEffect(() => {
+    if (open && selectedId && !gameState.comms.readLetters.includes(selectedId)) onReadLetter(selectedId);
+  }, [open,selectedId,gameState.comms.readLetters,onReadLetter]);
 
   if (!open) return null;
 
@@ -88,7 +93,7 @@ export const MailboxModal: React.FC<MailboxModalProps> = ({
           {/* Left Letter List */}
           <div className="space-y-1.5 overflow-y-auto border-b border-slate-800 bg-[#0b1020] p-3 md:col-span-5 md:border-r md:border-b-0">
             {[...letters].reverse().map((mail) => {
-              const claimed = gameState.claimedMailIds.includes(mail.id);
+              const claimed = gameState.comms.readLetters.includes(mail.id);
               const selected = activeLetter?.id === mail.id;
               return (
                 <button

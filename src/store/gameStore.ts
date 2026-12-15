@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import type { CommAction } from '@/components/comms/types';
+import { communicationPatch } from '@/engine/game/communicationEvents';
+import { communicationStorage } from '@/engine/game/communicationStorage';
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
@@ -62,6 +65,7 @@ interface GameActions {
 
   // Stardew × To the Moon Life & Story Actions
   tickClock: (deltaMinutes: number) => void;
+  communicate: (action: CommAction) => void;
   waterStudioPlant: () => void;
   petCompanionBot: () => void;
   chatWithFounder: (companyId: CompanyId) => { heartsAfter: number; gainedHeart: boolean };
@@ -225,21 +229,36 @@ const safeMemoryStorage: StateStorage = {
   removeItem: () => {},
 };
 
-function getSafeStorage(): StateStorage {
+function getSafeStorage() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      return window.localStorage;
+      return communicationStorage;
     }
   } catch {
     // Fallback to memory storage
   }
-  return safeMemoryStorage;
+  return createJSONStorage<GameState>(() => safeMemoryStorage);
 }
 
 export const useGameStore = create<GameState & GameActions>()(
   persist(
-    (set, get) => ({
+    (write, get) => {
+      // Route every clock change (including travel, tasks, sleep) through the same scheduler.
+      const set = (patch: Partial<GameState>) => {
+        const before = get();
+        const changed = patch.timeOfDayMinutes !== undefined || patch.week !== undefined ||
+          patch.stack !== undefined || patch.market !== undefined;
+        if (changed && before.started && (!patch.comms || patch.comms === before.comms)) {
+          const combined = { ...before, ...patch };
+          write({ ...patch, ...communicationPatch(combined, { type: 'sync' }) });
+        } else write(patch);
+      };
+      return {
       ...createInitialGameState('grad', false),
+      communicate: (action) => {
+        const patch = communicationPatch(get(), action);
+        if (Object.keys(patch).length) write(patch);
+      },
 
       startRoute: (route, customName, classroomSandbox = false) => {
         const next = createInitialGameState(route, true);
@@ -507,6 +526,7 @@ export const useGameStore = create<GameState & GameActions>()(
           computeCredits: state.computeCredits + (mail.rewardCredits ?? 0),
           giftInventory: nextInv,
           claimedMailIds: [...state.claimedMailIds, letterId],
+          comms: {...state.comms, readLetters: [...new Set([...state.comms.readLetters, letterId])]},
           latestToast: {
             id: Date.now(),
             text: `📬 已收下「${mail.senderName}」的来信心意：${rewardParts.join(' · ')}`,
@@ -2296,10 +2316,11 @@ export const useGameStore = create<GameState & GameActions>()(
           },
         });
       },
-    }),
+      };
+    },
     {
       name: 'ai-frontier-tycoon-v4-save',
-      storage: createJSONStorage(() => getSafeStorage()),
+      storage: getSafeStorage(),
       merge: (persistedState, currentState) => {
         const p = (persistedState as Partial<GameState>) ?? {};
         const clean = sanitizeRestoredGameState(p, currentState);

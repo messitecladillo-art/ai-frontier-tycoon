@@ -5,6 +5,7 @@
  */
 
 import { COMPANY_SCENES } from './worldData';
+import { restoreComms } from './communicationStorage';
 import { createInitialVirtualMarket, type VirtualMarketState } from './virtualMarket';
 import type { CompanyId, GameState, WorldSceneId } from './types';
 
@@ -17,9 +18,9 @@ const STATIC_SCENES = new Set<string>([
   'festival_plaza',
 ]);
 
-function isValidSceneId(scene: unknown): scene is WorldSceneId {
+export function isValidSceneId(scene: unknown): scene is WorldSceneId {
   if (typeof scene !== 'string') return false;
-  return STATIC_SCENES.has(scene) || scene in COMPANY_SCENES;
+  return STATIC_SCENES.has(scene) || Object.hasOwn(COMPANY_SCENES, scene);
 }
 
 function finiteNumber(val: unknown, fallback: number, min?: number, max?: number): number {
@@ -104,6 +105,7 @@ export function validateSavePayload(raw: unknown): { ok: boolean; reason?: strin
   return { ok: true };
 }
 
+
 export function sanitizeRestoredGameState(
   raw: Partial<GameState> | null | undefined,
   base: GameState
@@ -114,7 +116,7 @@ export function sanitizeRestoredGameState(
   const safeScene: WorldSceneId = isValidSceneId(p.currentScene) ? p.currentScene : base.currentScene;
   const safeBotTier = p.botEvolutionTier === 2 || p.botEvolutionTier === 3 ? p.botEvolutionTier : 1;
 
-  return {
+  const restored: GameState = {
     ...base,
     ...p,
     route: p.route === 'enterprise' ? 'enterprise' : p.route === 'grad' ? 'grad' : base.route,
@@ -183,4 +185,6 @@ export function sanitizeRestoredGameState(
       p.gameOutcome === 'victory' || p.gameOutcome === 'bankrupt' ? p.gameOutcome : 'playing',
     market: mergedMarket,
   };
+  restored.comms = restoreComms(p.comms,restored);
+  return restored;
 }

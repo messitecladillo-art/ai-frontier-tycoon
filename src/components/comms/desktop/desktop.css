@@ -1,0 +1,604 @@
+/* The virtual desktop uses its own coordinate space. Content windows never drag outside it. */
+.sdesk-shell {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: min(1450px, 97vw);
+  height: min(960px, 95dvh);
+  border: 4px solid #192038;
+  border-radius: 15px;
+  box-shadow:
+    0 30px 85px #070d2a9c,
+    0 0 0 1px #666389;
+  color: #fff9ec;
+  font:
+    14px/1.55 'FusionPixelZH',
+    sans-serif;
+  user-select: none;
+  background: #485188;
+  overflow: hidden;
+}
+.sdesk-harbour {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  z-index: -1;
+}
+.sdesk-shell button:not(:disabled) {
+  cursor: pointer;
+}
+.sdesk-shell :focus-visible {
+  outline: 2px solid #e58b45;
+  outline-offset: 2px;
+}
+.sdesk-shell :disabled {
+  cursor: default;
+}
+.sdesk-shell svg {
+  flex-shrink: 0;
+}
+.sdesk-bar,
+.sdesk-dock,
+.sdesk-tray {
+  background: #1c2145e8;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 4px 20px #10143116;
+}
+.sdesk-bar,
+.sdesk-bar button,
+.sdesk-modes,
+.sdesk-brand,
+.sdesk-title,
+.sdesk-title button,
+.sdesk-start,
+.sdesk-dock,
+.sdesk-pins,
+.sdesk-search,
+.sdesk-clockcard button,
+.sdesk-pref button,
+.sdesk-pref label,
+.sdesk-dropdown button {
+  display: flex;
+  align-items: center;
+}
+.sdesk-bar {
+  position: relative;
+  z-index: 4;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-bottom: 1px solid #fff2;
+}
+.sdesk-bar button,
+.sdesk-dropdown button {
+  gap: 6px;
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-height: 30px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.sdesk-bar .sdesk-brand {
+  gap: 8px;
+  letter-spacing: 1px;
+  font-size: 14px;
+}
+.sdesk-modes {
+  background: #0f143778;
+  border-radius: 7px;
+  gap: 2px;
+}
+.sdesk-modes button[aria-pressed='true'] {
+  background: #4a4f75;
+  color: #ffe2ac;
+}
+.sdesk-bar button:hover,
+.sdesk-start:hover,
+.sdesk-dropdown button:hover {
+  background: #ffffff1d;
+}
+.sdesk-bar .sdesk-off:hover {
+  background: #aa484c;
+}
+.sdesk-bar .sdesk-in-call {
+  color: #c7ffe5;
+  background: #226652;
+}
+.sdesk-studio {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #ffffff99;
+  font-size: 12px;
+}
+.sdesk-clock {
+  font-family: 'FusionPixelZH', monospace;
+  font-variant-numeric: tabular-nums;
+}
+.sdesk-space {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.sdesk-icons {
+  position: absolute;
+  inset: 18px auto 10px 8px;
+  display: grid;
+  grid-template-rows: repeat(4, minmax(50px, 91px));
+  grid-auto-flow: column;
+  gap: 8px;
+}
+.sdesk-icon,
+.sdesk-tile,
+.sdesk-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  position: relative;
+  border: 1px solid transparent;
+}
+.sdesk-icon {
+  width: 86px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-shadow:
+    0 1px 3px #0d1230,
+    0 1px 8px #0d1230;
+  letter-spacing: 0.05em;
+}
+.sdesk-icon:is(:hover, :focus-visible),
+.sdesk-tile:is(:hover, :focus-visible) {
+  background: #2527544d;
+  border-color: #ffffff45;
+}
+.sdesk-glyph {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  aspect-ratio: 1;
+  isolation: isolate;
+  color: #fff9df;
+  border: 2px solid #25223e;
+  background: var(--ink);
+  border-radius: 11px;
+  box-shadow:
+    inset 0 3px #fff5,
+    inset 0 -4px #10102536,
+    0 2px 0 #1b1c40bf,
+    0 4px 10px #19255242;
+}
+.sdesk-glyph svg {
+  width: 59%;
+  height: 59%;
+  stroke-width: 2;
+  filter: drop-shadow(0 2px 0 #10152a33);
+}
+.sdesk-glyph em {
+  position: absolute;
+  right: -7px;
+  top: -6px;
+  padding: 1px 4px;
+  border: 1px solid #552c50;
+  border-radius: 16px;
+  background: #e85d53;
+  color: white;
+  font: bold 11px/14px monospace;
+  text-shadow: none;
+}
+.sdesk-clockcard {
+  position: absolute;
+  top: 6%;
+  right: 5%;
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 4px;
+  text-shadow: 0 3px 12px #2d224ead;
+  color: #fff8dd;
+}
+.sdesk-clockcard > div {
+  font-size: 15px;
+  letter-spacing: 2px;
+}
+.sdesk-clockcard strong {
+  font:
+    bold clamp(46px, 5.2vw, 85px)/1.1 'FusionPixelZH',
+    monospace;
+  letter-spacing: 1px;
+}
+.sdesk-clockcard button {
+  gap: 8px;
+  max-width: 260px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 13px;
+  background: #24224b99;
+  border: 1px solid #fff2;
+}
+.sdesk-clockcard button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sdesk-clockcard button:hover {
+  background: #212345dd;
+}
+.sdesk-dock {
+  position: relative;
+  z-index: 4;
+  align-self: center;
+  max-width: calc(100% - 16px);
+  border-radius: 14px;
+  margin: 4px 0 8px;
+  padding: 2px 7px;
+  gap: 6px;
+  border: 1px solid #ffffff4a;
+  box-shadow:
+    0 9px 25px #131a3c73,
+    inset 0 -2px #11142b7d;
+}
+.sdesk-start {
+  border-radius: 8px;
+  gap: 6px;
+  padding: 10px;
+  flex-shrink: 0;
+  color: #fff2cc;
+}
+.sdesk-pins {
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  padding-inline: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.sdesk-pin {
+  padding: 8px 2px;
+  flex-shrink: 0;
+}
+.sdesk-pin .sdesk-glyph {
+  width: 39px;
+  transition: transform 0.15s;
+}
+.sdesk-pin:hover .sdesk-glyph {
+  transform: translateY(-3px);
+}
+.sdesk-pin[data-running]::after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  border-radius: 2px;
+  bottom: 0;
+  width: 6px;
+  background: #fff9df78;
+}
+.sdesk-pin.is-active::after {
+  width: 19px;
+  background: #ffd493;
+}
+.sdesk-window {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  width: min(930px, 84%);
+  height: min(750px, 92%);
+  transform: translate(var(--dx), var(--dy));
+  color: #282640;
+  background: #fcf8f0;
+  border: 2px solid #242444;
+  border-radius: 11px;
+  overflow: hidden;
+  box-shadow:
+    0 24px 68px #18133059,
+    0 6px 0 #14152552;
+  z-index: 1;
+}
+.sdesk-window.is-max {
+  width: 100%;
+  height: 100%;
+  transform: none;
+  border: none;
+  border-radius: 0;
+}
+.sdesk-title {
+  flex-shrink: 0;
+  height: 36px;
+  gap: 2px;
+  touch-action: none;
+  padding: 2px 6px 2px 12px;
+  cursor: grab;
+  font-size: 14px;
+  color: #f5e9d5;
+  background: #303356;
+  border-bottom: 1px solid #1a203d;
+}
+.sdesk-title:active {
+  cursor: grabbing;
+}
+.sdesk-title span {
+  flex: 1;
+}
+.sdesk-title button {
+  padding: 6px 8px;
+  border-radius: 5px;
+  justify-content: center;
+}
+.sdesk-title button:hover {
+  background: #fff2;
+}
+.sdesk-title button:last-child:hover {
+  background: #be605b;
+}
+.sdesk-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  user-select: text;
+}
+.sdesk-dismiss {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: #0a0c260e;
+  cursor: default !important;
+}
+.sdesk-tray {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border: 1px solid #ffffff40;
+  border-radius: 13px;
+  box-shadow: 0 14px 60px #0e102751;
+}
+.sdesk-launch {
+  width: min(540px, 97%);
+  max-height: calc(100% - 125px);
+  bottom: 79px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 15px;
+  overflow: hidden;
+}
+.sdesk-launch > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  overflow: auto;
+  min-height: 0;
+}
+.sdesk-launch p {
+  grid-column: 1/-1;
+  padding: 10px;
+}
+.sdesk-search {
+  color: #fef5e3;
+  gap: 12px;
+  padding: 7px 12px;
+  background: #151834aa;
+  border-radius: 7px;
+  border: 1px solid #f3efd629;
+}
+.sdesk-search input {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: inherit;
+  outline: none;
+}
+.sdesk-search:focus-within {
+  border-color: #ffc284;
+}
+.sdesk-search input::placeholder {
+  color: #fcf7eb9d;
+}
+.sdesk-tile {
+  padding: 9px 0;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.sdesk-tile:hover {
+  background: #fff1;
+}
+.sdesk-tile .sdesk-glyph {
+  width: 36px;
+}
+.sdesk-dropdown {
+  right: 9px;
+  top: 46px;
+  min-width: 176px;
+  max-width: 80%;
+  padding: 9px;
+}
+.sdesk-dropdown span {
+  padding: 4px 8px;
+  color: #fdd99e;
+  font-size: 13px;
+}
+.sdesk-dropdown button {
+  width: 100%;
+  gap: 12px;
+  min-height: 34px;
+  white-space: normal;
+  text-align: left;
+}
+.sdesk-pref {
+  overflow: auto;
+  padding: 24px;
+  line-height: 1.6;
+}
+.sdesk-pref h2 {
+  font-weight: 700;
+  font-size: 17px;
+  margin-bottom: 15px;
+}
+.sdesk-pref > div {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.sdesk-pref button,
+.sdesk-pref label {
+  gap: 8px;
+  padding: 11px;
+  border-radius: 8px;
+}
+.sdesk-pref button {
+  background: #e7e3da;
+}
+.sdesk-pref button[aria-pressed='true'] {
+  background: #38395e;
+  color: #fff6e5;
+}
+.sdesk-pref label {
+  cursor: pointer;
+}
+.sdesk-pref input {
+  accent-color: #575789;
+}
+@media (max-width: 820px), (max-height: 610px) {
+  .sdesk-shell {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .sdesk-window {
+    width: 100%;
+    height: 100%;
+    transform: none;
+    border-radius: 0;
+    border: 0;
+  }
+  .sdesk-title {
+    cursor: default;
+    height: 32px;
+  }
+  .sdesk-title button.sdesk-size {
+    display: none;
+  }
+  .sdesk-bar {
+    gap: 4px;
+    padding: 3px 4px;
+    min-height: 36px;
+  }
+  .sdesk-bar button {
+    padding-inline: 6px;
+  }
+  .sdesk-start span,
+  .sdesk-device span,
+  .sdesk-clock span,
+  .sdesk-studio,
+  .sdesk-in-call span {
+    display: none;
+  }
+  .sdesk-modes {
+    margin-right: auto;
+  }
+  .sdesk-dock {
+    margin: 0;
+    border-radius: 0;
+    min-width: 100%;
+    padding: 0 4px;
+    gap: 2px;
+    justify-content: center;
+  }
+  .sdesk-pins {
+    flex: 0 auto;
+    padding: 0 3px;
+    gap: 2px;
+  }
+  .sdesk-pin .sdesk-glyph {
+    width: 32px;
+    border-radius: 8px;
+  }
+  .sdesk-launch {
+    bottom: 55px;
+    max-height: calc(100% - 100px);
+    padding: 8px;
+  }
+  .sdesk-icons {
+    gap: 3px;
+    inset: 6px auto 8px 7px;
+  }
+  .sdesk-icon {
+    width: 72px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .sdesk-glyph {
+    width: 36px;
+  }
+  .sdesk-clockcard {
+    right: 3%;
+    top: 4%;
+  }
+  .sdesk-clockcard button {
+    max-width: 152px;
+    text-align: left;
+  }
+}
+@media (max-width: 480px) {
+  .sdesk-bar button {
+    gap: 3px;
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .sdesk-bar .sdesk-brand b {
+    display: none;
+  }
+  .sdesk-clockcard strong {
+    font-size: 38px;
+  }
+  .sdesk-clockcard button {
+    max-width: 135px;
+  }
+}
+@media (max-width: 369px) {
+  .sdesk-bar {
+    gap: 1px;
+  }
+  .sdesk-modes button svg {
+    display: none;
+  }
+  .sdesk-bar button {
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 460px) {
+  .sdesk-icons {
+    grid-template-rows: repeat(3, 1fr);
+  }
+  .sdesk-icon {
+    width: 67px;
+  }
+  .sdesk-icon .sdesk-glyph {
+    width: 29px;
+    border-radius: 8px;
+  }
+  .sdesk-clockcard {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sdesk-pin .sdesk-glyph {
+    transition: none;
+  }
+}

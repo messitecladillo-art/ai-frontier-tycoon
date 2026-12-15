@@ -69,10 +69,13 @@ export function createInitialStack(): AIStackState {
   };
 }
 
+import { createComms } from './communications';
+
 export function createInitialGameState(route: CareerRoute = 'grad', started = false): GameState {
   const profile = ROUTE_PROFILES[route];
   return {
     started,
+    comms: createComms(),
     route,
     companyName: profile.defaultCompanyName,
     week: 1,

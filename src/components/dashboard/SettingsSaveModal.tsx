@@ -8,6 +8,7 @@ import {
   setSfxVolume,
 } from '@/engine/audio/pixelSfx';
 import type { GameState } from '@/engine/game/types';
+import {readGameRecord,writeGameRecord,removeGameRecord} from '@/engine/game/communicationStorage';
 
 interface SettingsSaveModalProps {
   open: boolean;
@@ -27,6 +28,7 @@ interface SlotRecord {
 const SLOT_KEYS = ['ai-frontier-slot-1', 'ai-frontier-slot-2', 'ai-frontier-slot-3'] as const;
 
 const HOTKEYS: Array<{ key: string; desc: string }> = [
+  { key: 'Q / F', desc: '打开星屿手机 / 电脑，可在设备内切换到手表或平板' },
   { key: 'WASD / 方向键', desc: '四方向自由散步（支持鼠标点击寻路与顶部小地图直行）' },
   { key: 'Space / E', desc: '与靠近的掌门人、信箱、吧台、公告栏或门面互动' },
   { key: '数字键 1 ~ 9', desc: '一键打开底部《星露谷》快捷栏对应功能' },
@@ -35,8 +37,9 @@ const HOTKEYS: Array<{ key: string; desc: string }> = [
   { key: 'H / ESC', desc: '瞬间传送回家 / 关闭当前任意弹窗' },
 ];
 
-function buildFullSnapshot(gameState: GameState): Partial<GameState> {
+export function buildFullSnapshot(gameState: GameState): Partial<GameState> {
   return {
+    comms: gameState.comms,
     started: gameState.started,
     route: gameState.route,
     companyName: gameState.companyName,
@@ -75,7 +78,7 @@ function buildFullSnapshot(gameState: GameState): Partial<GameState> {
     unlockedAchievementIds: gameState.unlockedAchievementIds,
     resolvedDilemmaIds: gameState.resolvedDilemmaIds,
     solvedArenaIds: gameState.solvedArenaIds,
-    stack: gameState.stack,
+    stack: {...gameState.stack, useLiveApi:false, liveApiCreds:{...gameState.stack.liveApiCreds,apiKey:''}},
     market: gameState.market,
     activeContractIds: gameState.activeContractIds,
     completedLabs: gameState.completedLabs,
@@ -126,7 +129,7 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
 
   if (!open) return null;
 
-  const handleSaveSlot = (idx: number) => {
+  const handleSaveSlot = async (idx: number) => {
     const rec: SlotRecord = {
       savedAt: new Date().toLocaleString('zh-CN', { hour12: false }),
       companyName: gameState.companyName,
@@ -135,7 +138,7 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
       snapshot: buildFullSnapshot(gameState),
     };
     try {
-      window.localStorage.setItem(SLOT_KEYS[idx], JSON.stringify(rec));
+      await writeGameRecord(SLOT_KEYS[idx], JSON.stringify(rec));
       pixelSfx.coin();
       refreshSlots();
       setStatusMsg({ ok: true, text: `已存入槽位 ${idx + 1}（${rec.companyName} · W${rec.week}）！` });
@@ -144,17 +147,19 @@ export const SettingsSaveModal: React.FC<SettingsSaveModalProps> = ({
     }
   };
 
-  const handleLoadSlot = (idx: number) => {
-    const rec = slots[idx];
+  const handleLoadSlot = async (idx: number) => {
+    let rec: SlotRecord | null;
+    try {rec=JSON.parse((await readGameRecord(SLOT_KEYS[idx]))??'null')}
+    catch { setStatusMsg({ok:false,text:'无法载入通讯档案，当前进度未变。'});return }
     if (!rec) return;
     const res = onImportSave(rec.snapshot);
     setStatusMsg({ ok: res.ok, text: res.ok ? `已读取槽位 ${idx + 1}！` : res.message });
     if (res.ok) window.setTimeout(() => onClose(), 550);
   };
 
-  const handleDeleteSlot = (idx: number) => {
+  const handleDeleteSlot = async (idx: number) => {
     try {
-      window.localStorage.removeItem(SLOT_KEYS[idx]);
+      await removeGameRecord(SLOT_KEYS[idx]);
       refreshSlots();
       setStatusMsg({ ok: true, text: `已清空存档槽位 ${idx + 1}。` });
     } catch {
