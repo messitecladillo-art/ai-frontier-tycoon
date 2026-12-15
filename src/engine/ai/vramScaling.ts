@@ -212,3 +212,45 @@ export function generateIsoFlopFrontier(computeBudgetFlops = 6e21): ScalingPoint
   rawPoints[bestIdx].isChinchillaOptimal = true;
   return rawPoints;
 }
+
+export interface MoeComparisonResult {
+  totalParamsB: number;
+  activeParamsB: number;
+  activeFractionPct: number;
+  denseFlopsPerTokenG: number;
+  moeFlopsPerTokenG: number;
+  speedupRatio: number;
+  apiCostReductionPct: number;
+  vramNote: string;
+}
+
+/**
+ * Compares a Dense Transformer against a Mixture-of-Experts (MoE) sparse architecture
+ * (e.g., DeepSeek-V3 / Mixtral) with identical total parameter capacity.
+ */
+export function compareDenseVsMoe(
+  totalParamsB: number,
+  activeExperts: number,
+  totalExperts: number
+): MoeComparisonResult {
+  const safeTotal = Math.max(2, totalExperts);
+  const safeActive = Math.max(1, Math.min(safeTotal, activeExperts));
+  // Shared attention + embeddings (~12% always active) + sparse FFN experts (~88% split across experts)
+  const activeFrac = 0.12 + 0.88 * (safeActive / safeTotal);
+  const activeParamsB = Number((totalParamsB * activeFrac).toFixed(1));
+  const denseFlopsPerTokenG = Number((2 * totalParamsB).toFixed(1));
+  const moeFlopsPerTokenG = Number((2 * activeParamsB * 1.08).toFixed(1)); // ~8% router overhead
+  const speedupRatio = Number((denseFlopsPerTokenG / Math.max(0.1, moeFlopsPerTokenG)).toFixed(2));
+  const apiCostReductionPct = Math.round((1 - 1 / speedupRatio) * 100);
+
+  return {
+    totalParamsB,
+    activeParamsB,
+    activeFractionPct: Math.round(activeFrac * 100),
+    denseFlopsPerTokenG,
+    moeFlopsPerTokenG,
+    speedupRatio,
+    apiCostReductionPct: Math.max(0, apiCostReductionPct),
+    vramNote: `注意：MoE 虽只需算 ${activeParamsB}B 活跃参数（提速 ${speedupRatio}×），但全部 ${totalParamsB}B 专家权重仍需常驻显存！`,
+  };
+}

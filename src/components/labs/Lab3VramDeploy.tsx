@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, CheckCircle2, Cpu, Flame, Gauge, Scale, TrendingDown } from 'lucide-react';
 import {
   calculateVramBreakdown,
+  compareDenseVsMoe,
   generateIsoFlopFrontier,
   GPU_CLUSTERS,
   MODEL_SPECS,
@@ -23,6 +24,8 @@ export const Lab3VramDeploy: React.FC = () => {
   const [batchSize, setBatchSize] = React.useState(stack.deployBatchSize);
   const [trafficMTok, setTrafficMTok] = React.useState(Math.max(40, Math.round(preview.totalMillionTokens || 80)));
   const [computeExp, setComputeExp] = React.useState(21.8); // 10^21.8 FLOPs
+  const [moeActiveExperts, setMoeActiveExperts] = React.useState(2);
+  const moeTotalExperts = 16;
 
   const selectedModel = MODEL_SPECS.find((m) => m.id === modelId) ?? MODEL_SPECS[2];
   const selectedGpu = GPU_CLUSTERS.find((g) => g.id === gpuId) ?? GPU_CLUSTERS[0];
@@ -45,6 +48,10 @@ export const Lab3VramDeploy: React.FC = () => {
   const scalingPoints = React.useMemo(
     () => generateIsoFlopFrontier(Math.pow(10, computeExp)),
     [computeExp]
+  );
+  const moeSim = React.useMemo(
+    () => compareDenseVsMoe(selectedModel.paramsB, moeActiveExperts, moeTotalExperts),
+    [selectedModel.paramsB, moeActiveExperts]
   );
   const optimalPoint = scalingPoints.find((p) => p.isChinchillaOptimal) ?? scalingPoints[0];
 
@@ -388,6 +395,43 @@ export const Lab3VramDeploy: React.FC = () => {
               无论算力预算放大多少倍，最优甜点都稳定落在约{' '}
               <strong className="text-emerald-300">每 1 个参数配 20 个训练 Token</strong> 附近！盲目把参数拉到 60B 却只喂极少数据，Loss 反而会反弹恶化。
             </span>
+          </div>
+
+          {/* Dense vs MoE Sparse Activation Simulator */}
+          <div className="pixel-panel-dark space-y-2.5 p-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-black text-sky-300">
+                🐋 Dense 稠密 vs MoE 稀疏专家对比（DeepSeek / Mixtral 核心秘诀）
+              </span>
+              <span className="font-mono text-[11px] font-black text-emerald-300">
+                提速 {moeSim.speedupRatio}× · 省算力 {moeSim.apiCostReductionPct}%
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-slate-300">
+              <span>
+                每次吐字仅唤醒 <strong className="text-amber-300">{moeActiveExperts} / {moeTotalExperts}</strong> 位专家（活跃 {moeSim.activeParamsB}B / 总 {moeSim.totalParamsB}B）
+              </span>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={16}
+              step={1}
+              value={moeActiveExperts}
+              onChange={(e) => setMoeActiveExperts(Number(e.target.value))}
+              className="lab-slider w-full"
+            />
+            <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
+              <div className="bg-slate-900/90 p-2">
+                <div className="text-slate-400">稠密 Dense 每词计算量</div>
+                <div className="font-black text-rose-300">{moeSim.denseFlopsPerTokenG} GFLOPs</div>
+              </div>
+              <div className="bg-slate-900/90 p-2">
+                <div className="text-slate-400">稀疏 MoE 每词计算量</div>
+                <div className="font-black text-emerald-300">{moeSim.moeFlopsPerTokenG} GFLOPs</div>
+              </div>
+            </div>
+            <div className="text-[10px] text-amber-200/90">{moeSim.vramNote}</div>
           </div>
 
           {breakdown.isOom && (
