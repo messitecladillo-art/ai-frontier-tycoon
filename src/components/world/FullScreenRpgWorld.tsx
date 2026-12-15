@@ -1,5 +1,6 @@
 import React from 'react';
 import { ensureAudioUnlocked, pixelSfx } from '@/engine/audio/pixelSfx';
+import { getPendingBulletinCount } from '@/engine/game/bulletinEngine';
 import {
   getActiveCafeCrossovers,
   getActiveTownFestival,
@@ -88,6 +89,7 @@ interface FullScreenRpgWorldProps {
   onOpenMap: () => void;
   onOpenMailbox: () => void;
   onOpenCafeShop: () => void;
+  onOpenBulletin: () => void;
   onTalkToFounder: (companyId: CompanyId) => void;
   onOpenCafeCrossover: (crossover: CafeCrossoverScene) => void;
   onOpenFestivalStage: () => void;
@@ -117,6 +119,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
   onOpenMap,
   onOpenMailbox,
   onOpenCafeShop,
+  onOpenBulletin,
   onTalkToFounder,
   onOpenCafeCrossover,
   onOpenFestivalStage,
@@ -509,6 +512,19 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             };
           }),
           {
+            id: 'plaza_bulletin',
+            x: 112,
+            y: 266,
+            rx: 46,
+            ry: 34,
+            label:
+              getPendingBulletinCount(gs) > 0
+                ? `📋 智算小镇公告栏 (${getPendingBulletinCount(gs)} 个本周悬赏待接！)`
+                : '📋 智算小镇公告栏（本周悬赏已完成）',
+            accent: '#fbbf24',
+            action: onOpenBulletin,
+          },
+          {
             id: 'exit_plaza_home',
             x: 88,
             y: 332,
@@ -577,6 +593,7 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
       handleSleepTransition,
       onEnterLab,
       onEnterScene,
+      onOpenBulletin,
       onOpenCafeCrossover,
       onOpenCafeShop,
       onOpenFestivalStage,
@@ -921,6 +938,11 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
         });
         if (fest && !blockedRef.current) {
           drawSpeechBubble(ctx, 320, 124, `🎉 ${fest.title} 进行中！（靠近舞台领津贴）`, fest.bannerColor);
+        }
+        const pendingBul = getPendingBulletinCount(gs);
+        if (pendingBul > 0 && !blockedRef.current) {
+          const bob = Math.round(Math.sin(now / 260) * 2);
+          drawSpeechBubble(ctx, 112, 224 + bob, `📋 ${pendingBul} 个新悬赏!`, '#fbbf24');
         }
       } else if (isCompanyScene(gs.currentScene)) {
         const company = COMPANY_SCENES[gs.currentScene];

@@ -191,6 +191,12 @@ export interface GameState {
   giftInventory: Partial<Record<string, number>>;
   giftedThisWeekIds: CompanyId[];
   answeredQuizIds: string[];
+  completedBulletinIds: string[];
+  ownedDecorIds: string[];
+  botEvolutionTier: 1 | 2 | 3;
+  botCustomName: string;
+  pettedCatToday: boolean;
+  unlockedAchievementIds: string[];
 
   stack: AIStackState;
   market: VirtualMarketState;

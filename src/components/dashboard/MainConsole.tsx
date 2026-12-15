@@ -1,9 +1,11 @@
 import React from 'react';
 import {
+  Award,
   BookOpen,
   Briefcase,
   Calendar,
   CheckCircle2,
+  ClipboardList,
   Coffee,
   Coins,
   Compass,
@@ -31,6 +33,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { getPendingBulletinCount } from '@/engine/game/bulletinEngine';
 import { previewWeeklyEconomics } from '@/engine/game/economyEngine';
 import {
   getActiveTownFestival,
@@ -62,6 +65,7 @@ import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { FullScreenRpgWorld } from '@/components/world/FullScreenRpgWorld';
 import { RpgDialogueBox } from '@/components/world/RpgDialogueBox';
 import { SceneInteractionDeck } from '@/components/world/SceneInteractionDeck';
+import { BulletinBoardModal } from './BulletinBoardModal';
 import { MemoryAlbumModal } from './MemoryAlbumModal';
 import { SettingsSaveModal } from './SettingsSaveModal';
 import { StackCrossSection } from './StackCrossSection';
@@ -79,7 +83,7 @@ function isCompanyScene(scene: WorldSceneId): scene is CompanyId {
   return scene in COMPANY_SCENES;
 }
 
-export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
+export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex, onOpenPassport }) => {
   const state = useGameStore();
   const [drawer, setDrawer] = React.useState<OverlayDrawer>('none');
   const [talkingCompanyId, setTalkingCompanyId] = React.useState<CompanyId | null>(null);
@@ -88,6 +92,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
   const [festivalModalOpen, setFestivalModalOpen] = React.useState(false);
   const [mailboxOpen, setMailboxOpen] = React.useState(false);
   const [cafeShopOpen, setCafeShopOpen] = React.useState(false);
+  const [bulletinOpen, setBulletinOpen] = React.useState(false);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [questExpanded, setQuestExpanded] = React.useState(true);
 
@@ -121,6 +126,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
   const activeFestival = getActiveTownFestival(state.week);
   const festivalClaimed = state.claimedFestivalWeeks.includes(state.week);
   const unreadMailCount = getUnreadMailboxCount(state);
+  const pendingBulletinCount = getPendingBulletinCount(state);
   const guidedQuest = getNextGuidedQuest(state);
 
   // Close dialogue automatically if scene changes
@@ -155,6 +161,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
     festivalModalOpen ||
     mailboxOpen ||
     cafeShopOpen ||
+    bulletinOpen ||
     settingsOpen ||
     state.activeCutsceneId !== null ||
     state.pendingWeeklyReportWeek !== null ||
@@ -178,6 +185,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         setFestivalModalOpen(false);
         setMailboxOpen(false);
         setCafeShopOpen(false);
+        setBulletinOpen(false);
         setSettingsOpen(false);
         return;
       }
@@ -214,6 +222,7 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         onOpenMap={() => setDrawer('map')}
         onOpenMailbox={() => setMailboxOpen(true)}
         onOpenCafeShop={() => setCafeShopOpen(true)}
+        onOpenBulletin={() => setBulletinOpen(true)}
         onTalkToFounder={(cid) => setTalkingCompanyId(cid)}
         onOpenCafeCrossover={(co) => {
           setActiveCrossover(co);
@@ -403,6 +412,17 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
 
         <button
           type="button"
+          onClick={() => setBulletinOpen(true)}
+          className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+            pendingBulletinCount > 0 ? 'pixel-btn-emerald' : 'pixel-btn text-slate-200'
+          }`}
+        >
+          <ClipboardList className="h-3.5 w-3.5" />
+          <span>悬赏{pendingBulletinCount > 0 ? `(${pendingBulletinCount})` : ''}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setMailboxOpen(true)}
           className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-black cursor-pointer ${
             unreadMailCount > 0 ? 'pixel-btn-amber' : 'pixel-btn text-slate-200'
@@ -410,6 +430,15 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         >
           <Mail className="h-3.5 w-3.5" />
           <span>信箱{unreadMailCount > 0 ? `(${unreadMailCount})` : ''}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenPassport}
+          className="pixel-btn flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-200 cursor-pointer"
+        >
+          <Award className="h-3.5 w-3.5 text-amber-400" />
+          <span>护照</span>
         </button>
 
         <button
@@ -1145,6 +1174,13 @@ export const MainConsole: React.FC<MainConsoleProps> = ({ onOpenCodex }) => {
         onClose={() => setCafeShopOpen(false)}
         onBuyGift={state.buyGiftAtCafe}
         onDrinkEspresso={state.drinkCafeEspresso}
+      />
+
+      <BulletinBoardModal
+        open={bulletinOpen}
+        gameState={state}
+        onClose={() => setBulletinOpen(false)}
+        onCompleteCommission={state.completeBulletinCommission}
       />
 
       <SettingsSaveModal

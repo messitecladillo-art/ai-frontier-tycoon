@@ -3,6 +3,7 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import type { AgentConfig, LiveApiCredentials } from '@/engine/ai/agentRuntime';
 import { calculateVramBreakdown, GPU_CLUSTERS, MODEL_SPECS, type QuantizationLevel } from '@/engine/ai/vramScaling';
 import { pixelSfx, setBgmMuted, setSfxMuted } from '@/engine/audio/pixelSfx';
+import { BULLETIN_COMMISSIONS } from '@/engine/game/bulletinEngine';
 import { CAFE_CROSSOVERS, getActiveTownFestival } from '@/engine/game/npcSchedule';
 import {
   CAFE_ESPRESSO_PRICE_RMB,
@@ -65,6 +66,7 @@ interface GameActions {
     giftId: GiftId
   ) => { ok: boolean; tier?: 'loved' | 'liked'; reactionLine: string; heartsAfter: number };
   recordQuizAnswer: (questionId: string, rewardCredits: number) => { firstTime: boolean };
+  completeBulletinCommission: (commissionId: string) => { ok: boolean; message: string };
   importSaveState: (raw: Partial<GameState>) => { ok: boolean; message: string };
   setActiveView: (view: ViewMode) => void;
   enterScene: (scene: WorldSceneId) => void;
@@ -568,6 +570,31 @@ export const useGameStore = create<GameState & GameActions>()(
         return { firstTime: true };
       },
 
+      completeBulletinCommission: (commissionId) => {
+        const state = get();
+        const item = BULLETIN_COMMISSIONS.find((b) => b.id === commissionId);
+        if (!item) return { ok: false, message: '未找到悬赏委托' };
+        const key = `${state.week}:${commissionId}`;
+        if ((state.completedBulletinIds ?? []).includes(key)) {
+          return { ok: false, message: '本周已完成该公告栏委托' };
+        }
+        pixelSfx.levelUp();
+        set({
+          cashRmb: state.cashRmb + item.rewardCashRmb,
+          computeCredits: state.computeCredits + item.rewardCredits,
+          reputation: Math.min(100, state.reputation + item.rewardReputation),
+          stamina: Math.max(0, state.stamina - 10),
+          timeOfDayMinutes: Math.min(1410, state.timeOfDayMinutes + 40),
+          completedBulletinIds: [...(state.completedBulletinIds ?? []), key],
+          latestToast: {
+            id: Date.now(),
+            text: `📋 完成小镇悬赏「${item.title}」！+¥${item.rewardCashRmb.toLocaleString()} · +${item.rewardCredits}⚡ · 声望 +${item.rewardReputation}`,
+            tone: 'emerald',
+          },
+        });
+        return { ok: true, message: '交付成功' };
+      },
+
       importSaveState: (raw) => {
         if (!raw || typeof raw !== 'object' || typeof raw.week !== 'number' || typeof raw.cashRmb !== 'number') {
           return { ok: false, message: '存档 JSON 格式无效（缺少核心字段）' };
@@ -598,6 +625,12 @@ export const useGameStore = create<GameState & GameActions>()(
           giftInventory: raw.giftInventory ?? {},
           giftedThisWeekIds: raw.giftedThisWeekIds ?? [],
           answeredQuizIds: raw.answeredQuizIds ?? [],
+          completedBulletinIds: raw.completedBulletinIds ?? [],
+          ownedDecorIds: raw.ownedDecorIds ?? [],
+          botEvolutionTier: raw.botEvolutionTier ?? 1,
+          botCustomName: raw.botCustomName ?? '小像素 Bot',
+          pettedCatToday: false,
+          unlockedAchievementIds: raw.unlockedAchievementIds ?? [],
           claimedFestivalWeeks: raw.claimedFestivalWeeks ?? [],
           seenCafeCrossoverIds: raw.seenCafeCrossoverIds ?? [],
           market: mergedMarket,
@@ -1973,6 +2006,12 @@ export const useGameStore = create<GameState & GameActions>()(
           giftInventory: p.giftInventory ?? {},
           giftedThisWeekIds: p.giftedThisWeekIds ?? [],
           answeredQuizIds: p.answeredQuizIds ?? [],
+          completedBulletinIds: p.completedBulletinIds ?? [],
+          ownedDecorIds: p.ownedDecorIds ?? [],
+          botEvolutionTier: p.botEvolutionTier ?? 1,
+          botCustomName: p.botCustomName ?? '小像素 Bot',
+          pettedCatToday: p.pettedCatToday ?? false,
+          unlockedAchievementIds: p.unlockedAchievementIds ?? [],
           market: mergedMarket,
         };
       },
