@@ -288,6 +288,48 @@ export function drawHomeDynamicOverlays(
     ctx.restore();
   }
 
+  // 2b. Wave 22: Animated Diegetic Stock & Compute Wall Monitors (LV.2 Dual Screens / LV.3 Curved Wall)
+  if (stage >= 2 && gs.market) {
+    const idxVal = gs.market.globalComputeIndex ?? 100;
+    const bull = idxVal >= 100;
+    const scanPhase = (now / 42) % 1;
+    const pulseAlpha = 0.28 + ((Math.sin(now / 380) + 1) / 2) * 0.36;
+    const mainGlow = bull
+      ? `rgba(52, 211, 153, ${pulseAlpha.toFixed(2)})`
+      : `rgba(251, 113, 133, ${pulseAlpha.toFixed(2)})`;
+    const scanLineColor = bull ? 'rgba(110, 231, 183, 0.42)' : 'rgba(253, 164, 175, 0.42)';
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (stage === 2) {
+      // LV.2 Dual Wall Monitors: [484..537, 92..123] and [551..603, 92..123]
+      const scanX1 = 486 + Math.floor(((now / 36) % 48));
+      const scanX2 = 553 + Math.floor(((now / 36 + 24) % 48));
+      ctx.fillStyle = scanLineColor;
+      ctx.fillRect(scanX1, 93, 2, 28);
+      ctx.fillRect(scanX2, 93, 2, 28);
+      // Glowing live dot at latest candlestick tip
+      ctx.fillStyle = mainGlow;
+      ctx.fillRect(531, bull ? 98 : 114, 4, 4);
+      ctx.fillRect(598, bull ? 98 : 114, 4, 4);
+    } else {
+      // LV.3 Curved Panoramic Wall Screen: main chart [492..570, 66..126]
+      const scanX = 494 + Math.floor(((now / 32) % 74));
+      ctx.fillStyle = scanLineColor;
+      ctx.fillRect(scanX, 68, 2, 54);
+      // Animated 6-bar mini live compute volume meter on lower right
+      for (let b = 0; b < 6; b++) {
+        const bh = 4 + Math.floor(((Math.sin(now / 260 + b * 1.1) + 1) / 2) * 9);
+        ctx.fillStyle = mainGlow;
+        ctx.fillRect(496 + b * 12, 121 - bh, 6, bh);
+      }
+      // Corner status beacon
+      ctx.fillStyle = bull ? '#34d399' : '#fb7185';
+      ctx.fillRect(594, 78 + Math.round(scanPhase * 2), 3, 3);
+    }
+    ctx.restore();
+  }
+
   // 3. Dew sparkle on watered monstera plant!
   if (gs.wateredPlantToday && Math.floor(now / 350) % 2 === 0) {
     const px = stage === 1 ? 252 : 212;

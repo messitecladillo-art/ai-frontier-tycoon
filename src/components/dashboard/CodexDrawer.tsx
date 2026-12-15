@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AudioWaveform,
   Award,
   BookOpen,
   Brain,
@@ -60,6 +61,12 @@ const DiffusionLabPanel = React.lazy(() =>
 const EmbeddingSpacePanel = React.lazy(() =>
   import('./EmbeddingSpacePanel').then((m) => ({ default: m.EmbeddingSpacePanel }))
 );
+const AudioVoiceLabPanel = React.lazy(() =>
+  import('./AudioVoiceLabPanel').then((m) => ({ default: m.AudioVoiceLabPanel }))
+);
+const PromptClinicPanel = React.lazy(() =>
+  import('./PromptClinicPanel').then((m) => ({ default: m.PromptClinicPanel }))
+);
 
 interface CodexDrawerProps {
   open: boolean;
@@ -79,6 +86,7 @@ type HubTab =
   | 'museum'
   | 'diffusion'
   | 'embedding'
+  | 'voice'
   | 'diploma';
 
 const DEMO_BPE_MERGES = runBpeSteps(createBpeTrainer(DEFAULT_BPE_CORPUS), 24).merges;
@@ -410,7 +418,7 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
               }`}
             >
               <Copy className="h-3.5 w-3.5" />
-              <span>12 套生活提示词</span>
+              <span>提示词急诊室 & 12 模板</span>
             </button>
             <button
               type="button"
@@ -441,6 +449,16 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>词向量空间 (Embedding)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('voice')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer ${
+                hubTab === 'voice' ? 'pixel-btn-cyan' : 'pixel-btn text-slate-300'
+              }`}
+            >
+              <AudioWaveform className="h-3.5 w-3.5" />
+              <span>语音与防诈骗 (Audio)</span>
             </button>
             <button
               type="button"
@@ -1142,6 +1160,11 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
                 ))}
               </div>
               <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+                <React.Suspense
+                  fallback={<div className="p-4 text-center text-xs text-cyan-300">正在打开提示词急诊室...</div>}
+                >
+                  <PromptClinicPanel />
+                </React.Suspense>
                 {list.map((tpl) => {
                   const isCopied = copiedPromptId === tpl.id;
                   return (
@@ -1307,6 +1330,17 @@ export const CodexDrawer: React.FC<CodexDrawerProps> = ({
           >
             <EmbeddingSpacePanel />
           </React.Suspense>
+        )}
+
+        {/* ================= TAB 8B: MULTIMODAL AUDIO & ANTI-VOICE-CLONING LAB ================= */}
+        {hubTab === 'voice' && (
+          <div className="flex-1 overflow-y-auto p-4">
+            <React.Suspense
+              fallback={<div className="p-8 text-center text-xs text-cyan-300">正在加载多模态 AI 语音实验室...</div>}
+            >
+              <AudioVoiceLabPanel />
+            </React.Suspense>
+          </div>
         )}
 
         {/* ================= TAB 9: PIXEL AI LITERACY DIPLOMA POSTER ================= */}
