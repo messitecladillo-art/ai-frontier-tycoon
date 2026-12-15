@@ -473,31 +473,30 @@ export function drawStreetDynamicOverlays(
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Warm glowing upper office windows & storefront spill over each company facade
+    // Warm glowing storefront windows & doorway spill directly on each company facade (below plaqueY=128)
     companies.forEach((c, idx) => {
       const sx = Math.round(STREET_DOOR_X[c.id] - camX);
       if (sx < -90 || sx > RPG_W + 90) return;
-      const flicker = 0.22 + ((Math.sin(now / 1500 + idx * 1.7) + 1) / 2) * 0.16;
+      const flicker = 0.24 + ((Math.sin(now / 1500 + idx * 1.7) + 1) / 2) * 0.14;
 
-      // Two rows of cozy pixel office window panes on the building upper facade
-      [-28, -10, 8, 26].forEach((ox, wi) => {
-        const litUpper = (idx + wi) % 3 !== 0;
-        if (litUpper) {
-          ctx.fillStyle = `rgba(254, 240, 138, ${(flicker * 0.92).toFixed(2)})`;
-          ctx.fillRect(sx + ox - 4, 82, 9, 11);
-        }
-        ctx.fillStyle = `rgba(253, 186, 116, ${(flicker * 0.78).toFixed(2)})`;
-        ctx.fillRect(sx + ox - 4, 102, 9, 10);
-      });
+      // Soft warm ambient glow over upper storefront glass (y=158..190) — blends organically with pixel buildings
+      const winGlow = ctx.createRadialGradient(sx, 174, 6, sx, 178, 36);
+      winGlow.addColorStop(0, `rgba(254, 240, 138, ${(flicker * 0.85).toFixed(2)})`);
+      winGlow.addColorStop(0.55, `rgba(251, 191, 36, ${(flicker * 0.36).toFixed(2)})`);
+      winGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+      ctx.fillStyle = winGlow;
+      ctx.beginPath();
+      ctx.arc(sx, 176, 36, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Soft warm doorway glow spilling onto the pavement
-      const doorGlow = ctx.createRadialGradient(sx, 206, 4, sx, 224, 42);
-      doorGlow.addColorStop(0, `rgba(253, 224, 71, ${(flicker * 0.95).toFixed(2)})`);
-      doorGlow.addColorStop(0.55, 'rgba(251, 146, 60, 0.10)');
+      // Soft warm doorway glow spilling onto the promenade sidewalk (y=215..248)
+      const doorGlow = ctx.createRadialGradient(sx, 224, 4, sx, 238, 44);
+      doorGlow.addColorStop(0, `rgba(253, 224, 71, ${(flicker * 0.92).toFixed(2)})`);
+      doorGlow.addColorStop(0.55, 'rgba(251, 146, 60, 0.12)');
       doorGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
       ctx.fillStyle = doorGlow;
       ctx.beginPath();
-      ctx.arc(sx, 214, 42, 0, Math.PI * 2);
+      ctx.arc(sx, 230, 44, 0, Math.PI * 2);
       ctx.fill();
     });
 
