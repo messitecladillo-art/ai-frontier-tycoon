@@ -48,6 +48,7 @@ import type { CompanyId, WorldSceneId } from '@/engine/game/types';
 import { useGameStore } from '@/store/gameStore';
 import { PixelSpritePortrait } from '@/components/studio/PixelSpritePortrait';
 import { EndgameArenaAndNegotiation } from './EndgameArenaAndNegotiation';
+import { MarketStressTestPanel } from './MarketStressTestPanel';
 import { TradeLedgerAlertsPanel } from './TradeLedgerAlertsPanel';
 
 type MarketTab = 'equities' | 'futures' | 'capital' | 'regions' | 'tokens' | 'advisor' | 'endgame';
@@ -1418,6 +1419,7 @@ export const GlobalMarketTerminal: React.FC = () => {
       {/* ================= TAB 6: AI QUANT STRATEGIST, SECTORS & CHRONICLE ================= */}
       {activeTab === 'advisor' && (
         <section className="space-y-4">
+          <MarketStressTestPanel market={market} cashRmb={cashRmb} />
           <div className="pixel-panel-cyan p-4">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div className="pixel-panel-dark flex h-20 w-20 shrink-0 items-center justify-center">

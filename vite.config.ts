@@ -36,7 +36,9 @@ export default defineConfig({
             id.includes('/src/engine/game/npcSchedule') ||
             id.includes('/src/engine/game/scenarios') ||
             id.includes('/src/engine/game/aiLiteracyQuiz') ||
-            id.includes('/src/engine/game/modelRadar')
+            id.includes('/src/engine/game/modelRadar') ||
+            id.includes('/src/engine/game/dilemmaEvents') ||
+            id.includes('/src/engine/game/arenaBattle')
           ) {
             return 'game-lore-data';
           }
