@@ -42,6 +42,21 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
   const latestChronicle = gameState.market.chronicle[0];
   const activePolicy = getActivePolicyShock(gameState.market);
   const completedLabsCount = Object.values(gameState.completedLabs).filter(Boolean).length;
+  const maxHearts = Math.max(0, ...Object.values(gameState.friendship).map((v) => v ?? 0));
+  const personalHeadline = gameState.market.ownModel.launched
+    ? `📰 《智算晨报》头版：黑马「${gameState.companyName}」自研旗舰 ${gameState.market.ownModel.modelName} 稳居全球 Arena #${gameState.market.ownModel.arenaRank}！`
+    : completedLabsCount >= 6
+    ? `📰 《智算晨报》头版：全能奇才「${gameState.companyName}」全通 Stanford CS336 六大底层实验台！`
+    : (gameState.solvedArenaIds ?? []).length >= 6
+    ? `📰 《智算晨报》头版：「${gameState.companyName}」盲测全胜封神，被赞全镇最锐利的 AI 鉴伪评审！`
+    : maxHearts >= 5
+    ? `📰 《智算晨报》头版：佳话传遍三区！「${gameState.companyName}」与全球 AI 掌门人结下 5♥ 终极羁绊！`
+    : (gameState.ownedDecorIds ?? []).includes('orange_cat_turing')
+    ? `📰 《智算晨报》花边：「${gameState.companyName}」收养的像素橘猫「图灵」荣登小镇最萌算力吉祥物！`
+    : gameState.stack.ownedGpuIds.length > 0
+    ? `📰 《智算晨报》快讯：新锐工作室「${gameState.companyName}」点亮自有 GPU 集群，正式迈入本地推理时代！`
+    : `📰 《智算晨报》观察：新邻居「${gameState.companyName}」在三大街区稳步崛起，正用人话拆解 AI 黑盒！`;
+
   const unlock = getMidLateUnlockStatus({
     week: gameState.week,
     ownedGpuIds: gameState.stack.ownedGpuIds,
@@ -91,6 +106,11 @@ export const WeeklyReportModal: React.FC<WeeklyReportModalProps> = ({
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Personalized Town Newspaper Front Page */}
+        <div className="mt-3 border-l-2 border-amber-400 bg-amber-950/30 px-3 py-1.5 text-[11px] font-bold text-amber-100">
+          {personalHeadline}
         </div>
 
         {/* Receipt Breakdown */}

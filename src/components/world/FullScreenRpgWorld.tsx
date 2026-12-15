@@ -28,6 +28,7 @@ import {
   drawStreetMinimapRadar,
   drawStudioBackground,
   drawWeatherAndLightingOverlay,
+  getGameSeason,
   getHomeStage,
   getSceneArtId,
   RPG_H,
@@ -898,13 +899,26 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
             : gs.currentScene === 'street_east'
             ? EAST_COMPANIES
             : FRONTIER_COMPANIES;
-        list.forEach((c) => {
-          const wx = STREET_DOOR_X[c.id] + 24;
+        const seasonId = getGameSeason(gs.week).id;
+        const seasonSuffix: Record<'spring' | 'summer' | 'autumn' | 'winter', string> = {
+          spring: '🌸 春风正好，进来喝杯茶聊聊新模型！',
+          summer: '☀️ 盛夏算力满载，小心机房散热哦！',
+          autumn: '🍁 秋叶飘落，最适合静心打磨架构了！',
+          winter: '❄️ 下雪啦，快进屋烤着显卡暖风聊聊！',
+        };
+        list.forEach((c, idx) => {
+          const baseDoorX = STREET_DOOR_X[c.id] + 24;
+          const isNear = Math.abs(a.px - STREET_DOOR_X[c.id]) < 68;
+          // Gentle living storefront patrol when player isn't talking right in front
+          const patrolPhase = now / 1700 + idx * 1.37;
+          const patrolOffset = isNear ? 0 : Math.round(Math.sin(patrolPhase) * 18);
+          const wx = baseDoorX + patrolOffset;
           const sx = wx - a.camX;
           if (sx < -48 || sx > RPG_W + 48) return;
           const sy = 242;
-          const isNear = Math.abs(a.px - STREET_DOOR_X[c.id]) < 62;
-          const facing: 0 | 1 = a.px >= wx ? 0 : 1;
+          const patrolDir: 0 | 1 = Math.cos(patrolPhase) >= 0 ? 0 : 1;
+          const facing: 0 | 1 = isNear ? (a.px >= wx ? 0 : 1) : patrolDir;
+          const moving = !isNear && Math.abs(Math.cos(patrolPhase)) > 0.25;
           drawList.push({
             y: sy,
             render: () => {
@@ -915,12 +929,12 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
                 sx,
                 sy,
                 facing,
-                isNear ? walkFrame : 0,
+                moving ? walkFrame : 0,
                 c.accentColor
               );
               if (isNear && !blockedRef.current) {
-                const quotes = FOUNDER_STORIES[c.id].dailyIdleQuotes;
-                const q = quotes[Math.floor(now / 4500) % quotes.length];
+                const quotes = [...FOUNDER_STORIES[c.id].dailyIdleQuotes, seasonSuffix[seasonId]];
+                const q = quotes[Math.floor(now / 4200) % quotes.length];
                 drawSpeechBubble(ctx, sx, sy - 76, `${c.npcName}：${q}`, c.accentColor);
               }
             },
@@ -1135,6 +1149,18 @@ export const FullScreenRpgWorld: React.FC<FullScreenRpgWorldProps> = ({
     }
 
     const onStreet = isStreetScene(gameState.currentScene);
+    // Clickable 960px Top-Center Street Minimap Fast-Walk!
+    if (onStreet && viewX >= 204 && viewX <= 436 && viewY >= 8 && viewY <= 34) {
+      const ratio = Math.max(0, Math.min(1, (viewX - 214) / 212));
+      const destX = Math.max(36, Math.min(STREET_WORLD_W - 36, Math.round(ratio * STREET_WORLD_W)));
+      pixelSfx.door();
+      a.pendingAction = null;
+      a.targetX = destX;
+      a.targetY = 278;
+      a.ripples.push({ x: destX, y: 278, bornAt: performance.now() });
+      return;
+    }
+
     const worldW = onStreet ? STREET_WORLD_W : RPG_W;
     const spots = getHotspots(gameState);
     const hit = spots.find(
